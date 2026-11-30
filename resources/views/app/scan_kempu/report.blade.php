@@ -149,6 +149,65 @@
             background: #475569;
             box-shadow: 0 0 0 2px #cbd5e1;
         }
+
+        /* Photo Thumbnails in Table & Timeline */
+        .photo-thumb-group {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .photo-thumb-mini {
+            width: 32px;
+            height: 32px;
+            object-fit: cover;
+            border-radius: 4px;
+            border: 1px solid #cbd5e1;
+            cursor: pointer;
+            transition: all 0.15s ease-in-out;
+            background-color: #f8fafc;
+        }
+
+        .photo-thumb-mini:hover {
+            transform: scale(1.15);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.15);
+            z-index: 2;
+            border-color: #2563eb;
+        }
+
+        .btn-photo-preview {
+            padding: 2px 7px;
+            font-size: 11px;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .gallery-photo-card {
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            overflow: hidden;
+            background-color: #ffffff;
+            transition: all 0.2s ease;
+        }
+
+        .gallery-photo-card:hover {
+            border-color: #2563eb;
+            box-shadow: 0 4px 12px rgba(37,99,235,0.12);
+        }
+
+        .gallery-photo-img {
+            width: 100%;
+            height: 120px;
+            object-fit: cover;
+            cursor: pointer;
+            background-color: #f1f5f9;
+        }
+
+        #modalPhotoViewer {
+            z-index: 1065 !important;
+        }
     </style>
 @endsection
 
@@ -378,28 +437,36 @@
                             </div>
                         </div>
 
-                        <!-- Secondary Row: Date Pickers & Search -->
+                        <!-- Secondary Row: Date Pickers, Photo Filter & Search -->
                         <div class="row g-3 align-items-end mt-1 pt-3">
-                            <div class="col-md-3 col-sm-6">
+                            <div class="col-lg-2 col-md-3 col-sm-6">
                                 <label class="filter-label">Dari Tanggal</label>
                                 <input type="date" class="form-control form-control-sm" id="filterStartDate"
                                     value="{{ date('Y-m-d') }}">
                             </div>
-                            <div class="col-md-3 col-sm-6">
+                            <div class="col-lg-2 col-md-3 col-sm-6">
                                 <label class="filter-label">Sampai Tanggal</label>
                                 <input type="date" class="form-control form-control-sm" id="filterEndDate"
                                     value="{{ date('Y-m-d') }}">
                             </div>
-                            <div class="col-md-4 col-sm-8">
+                            <div class="col-lg-2 col-md-3 col-sm-6">
+                                <label class="filter-label"><i class="ri-camera-3-line text-info me-1"></i> Foto Filling</label>
+                                <select class="form-select form-select-sm" id="filterHasPhoto">
+                                    <option value="all">Semua Data</option>
+                                    <option value="yes">Ada Foto</option>
+                                    <option value="no">Tanpa Foto</option>
+                                </select>
+                            </div>
+                            <div class="col-lg-4 col-md-9 col-sm-6">
                                 <label class="filter-label">Pencarian Cepat</label>
                                 <div class="input-group input-group-sm">
                                     <span class="input-group-text bg-white"><i
                                             class="ri-search-line text-muted"></i></span>
                                     <input type="text" class="form-control" id="filterSearch"
-                                        placeholder="Cari ID Kempu, RFID, No SPB, Catatan, atau Petugas...">
+                                        placeholder="Cari ID Kempu, RFID, No SPB, No PO, Catatan, Petugas...">
                                 </div>
                             </div>
-                            <div class="col-md-2 col-sm-4">
+                            <div class="col-lg-2 col-md-3 col-sm-6">
                                 <label class="filter-label">Tampilkan</label>
                                 <select class="form-select form-select-sm" id="filterPerPage">
                                     <option value="10">10 Baris</option>
@@ -419,22 +486,24 @@
                                 <table class="table table-hover align-middle table-nowrap mb-0" id="tableHistory">
                                     <thead class="table-light">
                                         <tr class="fs-12 text-uppercase text-muted">
-                                            <th class="text-center" style="width: 50px;">No</th>
-                                            <th style="width: 140px;">Waktu Scan</th>
+                                            <th class="text-center" style="width: 45px;">No</th>
+                                            <th style="width: 130px;">Waktu Scan</th>
                                             <th>ID Kempu &amp; RFID</th>
                                             <th>Klasifikasi QC</th>
                                             <th>Aksi Pemeriksaan</th>
+                                            <th>No. PO</th>
+                                            <th class="text-center">Foto Filling</th>
                                             <th>Perpindahan Lokasi</th>
                                             <th class="text-center">Siklus Reused</th>
                                             <th class="text-center">Hasil</th>
                                             <th>Catatan</th>
                                             <th>Petugas QC</th>
-                                            <th class="text-center" style="width: 80px;">Aksi</th>
+                                            <th class="text-center" style="width: 70px;">Aksi</th>
                                         </tr>
                                     </thead>
                                     <tbody id="tbodyHistory">
                                         <tr>
-                                            <td colspan="11" class="text-center py-5 text-muted">
+                                            <td colspan="13" class="text-center py-5 text-muted">
                                                 <div class="spinner-border spinner-border-sm text-primary me-2"
                                                     role="status"></div>
                                                 Memuat data riwayat QC...
@@ -459,20 +528,22 @@
                                 <table class="table table-hover align-middle table-nowrap mb-0" id="tableCurrent">
                                     <thead class="table-light">
                                         <tr class="fs-12 text-uppercase text-muted">
-                                            <th class="text-center" style="width: 50px;">No</th>
+                                            <th class="text-center" style="width: 45px;">No</th>
                                             <th>ID Kempu</th>
                                             <th>RFID</th>
                                             <th>Lokasi Fisik</th>
                                             <th>Status Saat Ini</th>
+                                            <th>No. PO Filling</th>
+                                            <th class="text-center">Foto Filling</th>
                                             <th class="text-center">Siklus Reused</th>
                                             <th>Terakhir Diperiksa</th>
                                             <th>Keterangan / SPB</th>
-                                            <th class="text-center" style="width: 80px;">Aksi</th>
+                                            <th class="text-center" style="width: 70px;">Aksi</th>
                                         </tr>
                                     </thead>
                                     <tbody id="tbodyCurrent">
                                         <tr>
-                                            <td colspan="9" class="text-center py-5 text-muted">
+                                            <td colspan="11" class="text-center py-5 text-muted">
                                                 <div class="spinner-border spinner-border-sm text-primary me-2"
                                                     role="status"></div>
                                                 Memuat data kempu aktif...
@@ -501,7 +572,7 @@
     <!-- Modal Detail Timeline History Kempu -->
     <div class="modal fade" id="modalTimelineHistory" tabindex="-1" aria-labelledby="modalTimelineTitle"
         aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-dialog modal-dialog-centered modal-xl">
             <div class="modal-content shadow-lg border-0">
                 <div class="modal-header border-bottom py-3 px-4 bg-light">
                     <div>
@@ -512,12 +583,47 @@
                         <div class="text-muted fs-12 mt-1">
                             RFID: <strong id="modalKempuRfidDetail" class="font-monospace">-</strong> &bull; Lokasi
                             Terkini: <span class="badge bg-primary" id="modalKempuLocDetail">-</span> &bull; Status: <span
-                                class="badge bg-secondary" id="modalKempuStatusDetail">-</span>
+                                class="badge bg-secondary" id="modalKempuStatusDetail">-</span> &bull; No. PO: <span class="badge bg-light text-primary border" id="modalKempuPoDetail">-</span>
                         </div>
                     </div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
-                <div class="modal-body p-4" style="max-height: 70vh; overflow-y: auto;">
+                <div class="modal-body p-4" style="max-height: 75vh; overflow-y: auto;">
+                    <!-- DOKUMENTASI FOTO PENGISIAN (FILLING KEMPU) AKTIF -->
+                    <div class="card border mb-4" id="sectionFillingPhotos">
+                        <div class="card-header bg-light d-flex align-items-center justify-content-between py-2">
+                            <h6 class="mb-0 fs-13 fw-bold text-dark">
+                                <i class="ri-camera-3-line text-info me-1"></i> Dokumentasi Foto Pengisian (Filling Kempu Saat Ini)
+                            </h6>
+                            <span class="badge bg-soft-info text-info fs-11" id="fillingPhotosPoBadge">PO: -</span>
+                        </div>
+                        <div class="card-body p-3">
+                            <div class="row g-3" id="fillingPhotosGrid">
+                                <!-- Populated dynamically by JS -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ARSIP FOTO SIKLUS REUSED TERDAHULU (JIKA ADA) -->
+                    <div id="sectionCycleHistoryPhotos" class="mb-4" style="display: none;">
+                        <div class="accordion" id="accordionCyclePhotos">
+                            <div class="accordion-item border rounded">
+                                <h2 class="accordion-header" id="headingCyclePhotos">
+                                    <button class="accordion-button collapsed py-2 fs-13 fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#collapseCyclePhotos" aria-expanded="false" aria-controls="collapseCyclePhotos">
+                                        <i class="ri-folder-image-line me-2 text-primary"></i> Arsip Foto Pengisian per Siklus Reused Sebelumnya
+                                    </button>
+                                </h2>
+                                <div id="collapseCyclePhotos" class="accordion-collapse collapse" aria-labelledby="headingCyclePhotos" data-bs-parent="#accordionCyclePhotos">
+                                    <div class="accordion-body p-3" id="cycleHistoryPhotosContent">
+                                        <!-- Populated by JS -->
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <h6 class="fw-bold mb-3 text-body fs-13"><i class="ri-git-commit-line me-1"></i> Log Riwayat Pelacakan:</h6>
+
                     <div class="timeline-container" id="timelineContainer">
                         <div class="text-center py-4 text-muted">
                             <div class="spinner-border spinner-border-sm text-primary me-2"></div>
@@ -531,6 +637,39 @@
             </div>
         </div>
     </div>
+
+    <!-- MODAL PHOTO VIEWER / LIGHTBOX PREVIEW -->
+    <div class="modal fade" id="modalPhotoViewer" tabindex="-1" aria-labelledby="modalPhotoViewerLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content border-0 shadow-lg">
+                <div class="modal-header bg-dark text-white py-2">
+                    <h6 class="modal-title fs-14 fw-bold" id="modalPhotoViewerLabel">
+                        <i class="ri-image-line me-1"></i> Dokumentasi Foto Filling Kempu
+                    </h6>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-3 text-center bg-black">
+                    <div class="d-flex align-items-center justify-content-center" style="min-height: 400px; max-height: 550px;">
+                        <img src="" id="photoViewerMainImg" class="img-fluid rounded" style="max-height: 520px; object-fit: contain;" alt="Foto Filling Kempu">
+                    </div>
+                </div>
+                <div class="modal-footer bg-light d-flex align-items-center justify-content-between py-2">
+                    <div class="text-start">
+                        <span class="fw-bold text-dark fs-13 d-block" id="photoViewerTitle">Foto 1: Kondisi Kempu</span>
+                        <small class="text-muted fs-11" id="photoViewerSubtitle">ID Kempu: - | No PO: -</small>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="btn-group btn-group-sm" id="photoViewerNavButtons" role="group">
+                            <!-- Nav buttons for Foto 1-4 -->
+                        </div>
+                        <a href="#" target="_blank" id="btnPhotoViewerOpenRaw" class="btn btn-outline-secondary btn-sm" title="Buka Gambar Asli">
+                            <i class="ri-external-link-line me-1"></i> Tab Baru
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
 @endsection
 
 @section('scripts')
@@ -540,6 +679,53 @@
         const ROUTE_REPORT_EXPORT = "{{ route('scan-kempu.report.export') }}";
         const ROUTE_REPORT_STATS = "{{ route('scan-kempu.report.stats') }}";
         const ROUTE_HISTORY_BASE = "{{ url('/scan-kempu/traceability/history') }}";
+
+        // Foto Labels standard (Before & After 8 Foto, dan Legacy 4 Foto)
+        const PHOTO_TITLES = {
+            'foto_before_1': 'Foto Before 1: Kondisi Luar Kempu (Sebelum Isi)',
+            'foto_before_2': 'Foto Before 2: Valve / Katup / Tutup Bawah (Sebelum Isi)',
+            'foto_before_3': 'Foto Before 3: Plat Identitas / Segel (Sebelum Isi)',
+            'foto_before_4': 'Foto Before 4: Tutup Atas / Indikator (Sebelum Isi)',
+            'foto_after_1': 'Foto After 1: Kondisi Luar Kempu (Setelah Isi)',
+            'foto_after_2': 'Foto After 2: Valve / Katup Tersegel (Setelah Isi)',
+            'foto_after_3': 'Foto After 3: Plat Identitas / Label PO (Setelah Isi)',
+            'foto_after_4': 'Foto After 4: Tutup Atas Tersegel (Setelah Isi)',
+            'foto_1': 'Foto 1: Kondisi Luar Kempu',
+            'foto_2': 'Foto 2: Valve / Katup / Tutup Bawah',
+            'foto_3': 'Foto 3: Plat Identitas / Segel',
+            'foto_4': 'Foto 4: Tutup Atas / Indikator Isi',
+        };
+
+        function getCleanPhotoKeys(photos) {
+            if (!photos) return [];
+            const allKeys = Object.keys(photos).filter(k => photos[k]);
+            const hasBeforeOrAfter = allKeys.some(k => k.startsWith('foto_before_') || k.startsWith('foto_after_'));
+            if (hasBeforeOrAfter) {
+                const ordered = [
+                    'foto_before_1', 'foto_before_2', 'foto_before_3', 'foto_before_4',
+                    'foto_after_1', 'foto_after_2', 'foto_after_3', 'foto_after_4'
+                ];
+                return ordered.filter(k => photos[k]);
+            }
+            return allKeys;
+        }
+
+        function getPhotoShortLabel(key) {
+            if (key.startsWith('foto_before_')) return 'Before ' + key.replace('foto_before_', '');
+            if (key.startsWith('foto_after_')) return 'After ' + key.replace('foto_after_', '');
+            if (key.startsWith('foto_')) return 'Foto ' + key.replace('foto_', '');
+            return key.toUpperCase();
+        }
+
+        // Helper: Resolve Photo URL through digimon_v2 Photo Proxy to avoid CORS
+        function resolvePhotoUrl(rawUrlOrPath) {
+            if (!rawUrlOrPath) return '';
+            if (typeof rawUrlOrPath !== 'string') return '';
+            if (rawUrlOrPath.includes('/scan-kempu/report/photo')) {
+                return rawUrlOrPath;
+            }
+            return `{{ route('scan-kempu.report.photo') }}?path=${encodeURIComponent(rawUrlOrPath)}`;
+        }
 
         $(document).ready(function() {
             let currentViewMode = 'history'; // 'history' | 'current'
@@ -598,7 +784,7 @@
             });
 
             // Filter changes
-            $('#filterQcCategory, #filterActionResult, #filterPerPage').on('change', function() {
+            $('#filterQcCategory, #filterActionResult, #filterHasPhoto, #filterPerPage').on('change', function() {
                 resetPage();
                 loadReportData();
             });
@@ -621,6 +807,7 @@
             $('#btnResetFilter').on('click', function() {
                 $('#filterQcCategory').val('all');
                 $('#filterActionResult').val('all');
+                $('#filterHasPhoto').val('all');
                 $('#filterSearch').val('');
                 $('#filterPerPage').val('20');
 
@@ -654,6 +841,7 @@
                     action_result: $('#filterActionResult').val(),
                     start_date: $('#filterStartDate').val(),
                     end_date: $('#filterEndDate').val(),
+                    has_photo: $('#filterHasPhoto').val(),
                     search: $('#filterSearch').val().trim(),
                     per_page: $('#filterPerPage').val(),
                     page: (currentViewMode === 'history' ? currentPageHistory : currentPageCurrent)
@@ -695,7 +883,7 @@
             function loadReportData() {
                 const params = buildQueryParams();
                 const tbody = currentViewMode === 'history' ? $('#tbodyHistory') : $('#tbodyCurrent');
-                const colSpan = currentViewMode === 'history' ? 11 : 9;
+                const colSpan = currentViewMode === 'history' ? 13 : 11;
 
                 tbody.html(`
                     <tr>
@@ -751,7 +939,7 @@
                 if (!items || items.length === 0) {
                     tbody.html(`
                         <tr>
-                            <td colspan="11" class="text-center py-5 text-muted">
+                            <td colspan="13" class="text-center py-5 text-muted">
                                 <i class="ri-inbox-line fs-32 d-block text-muted mb-2"></i>
                                 Tidak ada catatan riwayat scan QC ditemukan.
                             </td>
@@ -810,6 +998,29 @@
                         (item.metadata && (item.metadata.operator_name || item.metadata.operator_email)) ||
                         'System';
 
+                    // No PO
+                    const noPo = item.no_po || (item.metadata && item.metadata.no_po) || (item.master_kempu?.latest_cycle_filling?.no_po) || (item.master_kempu?.main?.no_po) || '-';
+
+                    // Foto Filling
+                    const photos = item.photo_urls || (item.metadata && item.metadata.photos) || (item.master_kempu?.latest_cycle_filling?.photo_urls) || (item.master_kempu?.main?.photo_urls) || {};
+                    let photosCell = '<span class="text-muted fs-11">-</span>';
+                    const photoKeys = getCleanPhotoKeys(photos);
+
+                    if (photoKeys.length > 0) {
+                        const firstPhotoKey = photoKeys[0];
+                        const firstPhotoUrl = resolvePhotoUrl(photos[firstPhotoKey]);
+                        const photosJsonEscaped = JSON.stringify(photos).replace(/"/g, '&quot;');
+
+                        photosCell = `
+                            <div class="photo-thumb-group">
+                                <img src="${firstPhotoUrl}" class="photo-thumb-mini" onclick="openPhotoViewer('${item.id_kempu}', '${noPo}', ${photosJsonEscaped}, '${firstPhotoKey}')" title="Klik untuk lihat foto" alt="Foto">
+                                <button type="button" class="btn btn-sm btn-outline-info btn-photo-preview rounded-pill" onclick="openPhotoViewer('${item.id_kempu}', '${noPo}', ${photosJsonEscaped}, '${firstPhotoKey}')">
+                                    <i class="ri-camera-3-line"></i> ${photoKeys.length} Foto
+                                </button>
+                            </div>
+                        `;
+                    }
+
                     const row = `
                         <tr>
                             <td class="text-center text-muted fs-12">${startIndex + idx + 1}</td>
@@ -820,6 +1031,8 @@
                             </td>
                             <td>${qcCategoryBadge}</td>
                             <td><strong class="text-dark fs-12">${item.action || '-'}</strong></td>
+                            <td><span class="font-monospace fw-semibold text-dark fs-12">${noPo}</span></td>
+                            <td class="text-center">${photosCell}</td>
                             <td class="fs-12 text-muted">
                                 <span>${item.from_location || '-'}</span> &rarr; <strong class="text-dark">${item.to_location || '-'}</strong>
                             </td>
@@ -862,7 +1075,7 @@
                 if (!items || items.length === 0) {
                     tbody.html(`
                         <tr>
-                            <td colspan="9" class="text-center py-5 text-muted">
+                            <td colspan="11" class="text-center py-5 text-muted">
                                 <i class="ri-inbox-line fs-32 d-block text-muted mb-2"></i>
                                 Tidak ada kempu aktif di lokasi QC saat ini.
                             </td>
@@ -896,6 +1109,27 @@
                             minute: '2-digit'
                         }) : '-';
 
+                    // No PO & Photos
+                    const noPo = (item.latest_cycle_filling && item.latest_cycle_filling.no_po) || main.no_po || '-';
+                    const photos = (item.latest_cycle_filling && item.latest_cycle_filling.photo_urls) || main.photo_urls || {};
+                    let photosCell = '<span class="text-muted fs-11">-</span>';
+                    const photoKeys = getCleanPhotoKeys(photos);
+
+                    if (photoKeys.length > 0) {
+                        const firstPhotoKey = photoKeys[0];
+                        const firstPhotoUrl = resolvePhotoUrl(photos[firstPhotoKey]);
+                        const photosJsonEscaped = JSON.stringify(photos).replace(/"/g, '&quot;');
+
+                        photosCell = `
+                            <div class="photo-thumb-group">
+                                <img src="${firstPhotoUrl}" class="photo-thumb-mini" onclick="openPhotoViewer('${item.id_kempu}', '${noPo}', ${photosJsonEscaped}, '${firstPhotoKey}')" title="Klik untuk lihat foto" alt="Foto">
+                                <button type="button" class="btn btn-sm btn-outline-info btn-photo-preview rounded-pill" onclick="openPhotoViewer('${item.id_kempu}', '${noPo}', ${photosJsonEscaped}, '${firstPhotoKey}')">
+                                    <i class="ri-camera-3-line"></i> ${photoKeys.length} Foto
+                                </button>
+                            </div>
+                        `;
+                    }
+
                     const row = `
                         <tr>
                             <td class="text-center text-muted fs-12">${startIndex + idx + 1}</td>
@@ -903,6 +1137,8 @@
                             <td class="font-monospace fs-12 text-muted">${item.rfid || '-'}</td>
                             <td><span class="badge bg-light text-dark border px-2 py-1 fs-12">${loc}</span></td>
                             <td><span class="badge bg-soft-primary text-primary px-2 py-1 fs-12">${status}</span></td>
+                            <td><span class="font-monospace fw-semibold text-dark fs-12">${noPo}</span></td>
+                            <td class="text-center">${photosCell}</td>
                             <td class="text-center" style="min-width: 90px;">
                                 <span class="fw-bold fs-12">${reused}/21x</span>
                                 <div class="progress-reused mt-1">
@@ -999,6 +1235,95 @@
                 });
             }
 
+            // =========================================================================
+            // PHOTO VIEWER / LIGHTBOX MODAL HANDLER
+            // =========================================================================
+            let activeModalPhotos = {};
+            let activeModalIdKempu = '';
+            let activeModalNoPo = '';
+
+            window.switchPhotoViewerTab = function(key) {
+                if (!activeModalPhotos || !activeModalPhotos[key]) return;
+
+                const resolvedUrl = resolvePhotoUrl(activeModalPhotos[key]);
+                $('#photoViewerMainImg').attr('src', resolvedUrl);
+                $('#btnPhotoViewerOpenRaw').attr('href', resolvedUrl);
+                $('#photoViewerTitle').text(PHOTO_TITLES[key] || getPhotoShortLabel(key));
+
+                $('#photoViewerNavButtons .btn').each(function() {
+                    const btnKey = $(this).data('key');
+                    const isBefore = btnKey && btnKey.startsWith('foto_before_');
+                    const isAfter = btnKey && btnKey.startsWith('foto_after_');
+                    const baseClass = isBefore ? 'btn-outline-primary' : (isAfter ? 'btn-outline-success' : 'btn-outline-secondary');
+                    const activeClass = isBefore ? 'btn-primary text-white' : (isAfter ? 'btn-success text-white' : 'btn-secondary text-white');
+
+                    if (btnKey === key) {
+                        $(this).removeClass('btn-outline-primary btn-outline-success btn-outline-secondary').addClass(activeClass);
+                    } else {
+                        $(this).removeClass('btn-primary btn-success btn-secondary text-white').addClass(baseClass);
+                    }
+                });
+            };
+
+            window.openPhotoViewer = function(idKempu, noPo, photos, selectedKey) {
+                if (!photos || Object.keys(photos).length === 0) return;
+
+                const validKeys = getCleanPhotoKeys(photos);
+                if (validKeys.length === 0) return;
+
+                activeModalPhotos = photos;
+                activeModalIdKempu = idKempu;
+                activeModalNoPo = noPo;
+
+                const currentKey = selectedKey && photos[selectedKey] ? selectedKey : validKeys[0];
+                const resolvedUrl = resolvePhotoUrl(photos[currentKey]);
+
+                $('#photoViewerMainImg').attr('src', resolvedUrl);
+                $('#btnPhotoViewerOpenRaw').attr('href', resolvedUrl);
+                $('#photoViewerTitle').text(PHOTO_TITLES[currentKey] || getPhotoShortLabel(currentKey));
+                $('#photoViewerSubtitle').text(`ID Kempu: ${idKempu} | No PO: ${noPo || '-'}`);
+
+                const navContainer = $('#photoViewerNavButtons');
+                navContainer.empty();
+
+                validKeys.forEach(key => {
+                    const label = getPhotoShortLabel(key);
+                    const isBefore = key.startsWith('foto_before_');
+                    const isAfter = key.startsWith('foto_after_');
+                    const baseClass = isBefore ? 'btn-outline-primary' : (isAfter ? 'btn-outline-success' : 'btn-outline-secondary');
+                    const activeClass = isBefore ? 'btn-primary text-white' : (isAfter ? 'btn-success text-white' : 'btn-secondary text-white');
+                    const btnClass = (key === currentKey) ? activeClass : baseClass;
+
+                    navContainer.append(`
+                        <button type="button" id="photoBtn_${key}" data-key="${key}" class="btn btn-sm ${btnClass} px-2" onclick="switchPhotoViewerTab('${key}')">
+                            ${label}
+                        </button>
+                    `);
+                });
+
+                const modalEl = document.getElementById('modalPhotoViewer');
+                let photoModal = bootstrap.Modal.getInstance(modalEl);
+                if (!photoModal) {
+                    photoModal = new bootstrap.Modal(modalEl);
+                }
+                photoModal.show();
+            };
+
+            // Event handler untuk membersihkan overlay modal backdrop agar tidak menumpuk / freeze
+            $('#modalPhotoViewer').on('hidden.bs.modal', function () {
+                if ($('#modalTimelineHistory').hasClass('show')) {
+                    $('body').addClass('modal-open');
+                } else {
+                    $('.modal-backdrop').remove();
+                    $('body').removeClass('modal-open').css('overflow', '');
+                }
+            });
+
+            $('#modalTimelineHistory').on('hidden.bs.modal', function () {
+                $('.modal-backdrop').remove();
+                $('body').removeClass('modal-open').css('overflow', '');
+            });
+
             // Click: Buka Modal Timeline History
             $(document).on('click', '.btn-timeline', function() {
                 const idKempu = $(this).data('id');
@@ -1019,13 +1344,172 @@
                         if (res.status && res.kempu) {
                             const k = res.kempu;
                             const hList = res.histories || [];
+                            const main = k.main || {};
 
                             $('#modalKempuRfidDetail').text(k.rfid || '-');
-                            $('#modalKempuLocDetail').text(k.main?.current_location || k
-                                .current_location || '-');
-                            $('#modalKempuStatusDetail').text(k.main?.current_status || k
-                                .current_status || '-');
+                            $('#modalKempuLocDetail').text(main.current_location || k.current_location || '-');
+                            $('#modalKempuStatusDetail').text(main.current_status || k.current_status || '-');
 
+                            const currentPo = k.latest_cycle_filling?.no_po || main.no_po || '-';
+                            $('#modalKempuPoDetail').text(currentPo);
+
+                            // 1. RENDER CURRENT FILLING PHOTOS (8 FOTO: BEFORE & AFTER)
+                            const fillingPhotos = k.latest_cycle_filling?.photo_urls || main.photo_urls || {};
+                            const fillingPo = currentPo;
+                            const isDraft = (main.current_status === 'PROD_FILLING_DRAFT') || (k.latest_cycle_filling?.is_draft);
+
+                            let badgePoHtml = `PO: ${fillingPo}`;
+                            if (isDraft) {
+                                badgePoHtml += ` <span class="badge bg-warning text-dark ms-1"><i class="ri-file-edit-line me-1"></i>Draft Tersimpan</span>`;
+                            }
+                            $('#fillingPhotosPoBadge').html(badgePoHtml);
+
+                            const fillingGrid = $('#fillingPhotosGrid');
+                            fillingGrid.empty();
+
+                            const hasBeforeAfter = Object.keys(fillingPhotos).some(k => k.startsWith('foto_before_') || k.startsWith('foto_after_'));
+                            const fillingPhotosJson = JSON.stringify(fillingPhotos).replace(/"/g, '&quot;');
+
+                            function renderSinglePhotoCard(key, defaultTitle, badgeType = 'info') {
+                                const photoUrl = fillingPhotos[key];
+                                const title = PHOTO_TITLES[key] || defaultTitle;
+                                const shortLabel = getPhotoShortLabel(key);
+
+                                if (photoUrl) {
+                                    const resolvedUrl = resolvePhotoUrl(photoUrl);
+                                    return `
+                                        <div class="col-md-3 col-6">
+                                            <div class="gallery-photo-card shadow-sm h-100 border rounded bg-white">
+                                                <div class="position-relative">
+                                                    <img src="${resolvedUrl}" class="gallery-photo-img rounded-top" onclick="openPhotoViewer('${k.id_kempu}', '${fillingPo}', ${fillingPhotosJson}, '${key}')" alt="${title}" style="cursor: pointer; object-fit: cover; height: 110px; width: 100%;">
+                                                    <span class="badge bg-dark bg-opacity-75 text-white position-absolute top-0 end-0 m-1 fs-10">
+                                                        <i class="ri-zoom-in-line"></i> Perbesar
+                                                    </span>
+                                                    <span class="badge bg-${badgeType} position-absolute bottom-0 start-0 m-1 fs-10">
+                                                        ${shortLabel}
+                                                    </span>
+                                                </div>
+                                                <div class="p-2 text-center bg-white border-top">
+                                                    <small class="fw-semibold text-dark d-block text-truncate fs-11" title="${title}">${title}</small>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    `;
+                                } else {
+                                    return `
+                                        <div class="col-md-3 col-6">
+                                            <div class="gallery-photo-card h-100 bg-light border border-dashed rounded d-flex flex-column align-items-center justify-content-center p-2 text-muted text-center" style="min-height: 140px;">
+                                                <i class="ri-image-line fs-24 text-muted mb-1"></i>
+                                                <small class="fs-11 fw-medium text-dark">${shortLabel}</small>
+                                                <span class="badge bg-light text-muted border fs-10 mt-1">Belum Ada Foto</span>
+                                            </div>
+                                        </div>
+                                    `;
+                                }
+                            }
+
+                            if (hasBeforeAfter) {
+                                let beforeCards = '';
+                                let afterCards = '';
+                                for (let i = 1; i <= 4; i++) {
+                                    beforeCards += renderSinglePhotoCard(`foto_before_${i}`, `Before ${i}`, 'primary');
+                                    afterCards += renderSinglePhotoCard(`foto_after_${i}`, `After ${i}`, 'success');
+                                }
+
+                                fillingGrid.append(`
+                                    <div class="col-12 mb-2">
+                                        <div class="card border border-primary-subtle shadow-none bg-light mb-3" style="border-radius: 8px;">
+                                            <div class="card-header bg-primary bg-opacity-10 py-1 px-3 d-flex align-items-center justify-content-between border-bottom border-primary-subtle">
+                                                <span class="fs-12 fw-bold text-primary">
+                                                    <i class="ri-camera-line me-1"></i> 1. Foto BEFORE Filling (Sebelum Pengisian)
+                                                </span>
+                                                <span class="badge bg-primary text-white fs-10">4 Slot Foto</span>
+                                            </div>
+                                            <div class="card-body p-2">
+                                                <div class="row g-2">
+                                                    ${beforeCards}
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div class="card border border-success-subtle shadow-none bg-light mb-0" style="border-radius: 8px;">
+                                            <div class="card-header bg-success bg-opacity-10 py-1 px-3 d-flex align-items-center justify-content-between border-bottom border-success-subtle">
+                                                <span class="fs-12 fw-bold text-success">
+                                                    <i class="ri-camera-fill me-1"></i> 2. Foto AFTER Filling (Setelah Pengisian Selesai)
+                                                </span>
+                                                <span class="badge bg-success text-white fs-10">4 Slot Foto</span>
+                                            </div>
+                                            <div class="card-body p-2">
+                                                <div class="row g-2">
+                                                    ${afterCards}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                `);
+                            } else {
+                                // Fallback Legacy 4 Foto
+                                for (let i = 1; i <= 4; i++) {
+                                    fillingGrid.append(renderSinglePhotoCard(`foto_${i}`, `Foto ${i}`, 'info'));
+                                }
+                            }
+
+                            // 2. RENDER CYCLE FILLING ARSIP (JIKA MEMILIKI LEBIH DARI 1 SIKLUS FILLING)
+                            const cycleFillings = k.cycle_fillings || [];
+                            const cycleAccordion = $('#sectionCycleHistoryPhotos');
+                            const cycleContent = $('#cycleHistoryPhotosContent');
+                            cycleContent.empty();
+
+                            if (cycleFillings.length > 0) {
+                                cycleAccordion.show();
+                                cycleFillings.forEach((cycle) => {
+                                    const cReused = cycle.reused_count ?? '-';
+                                    const cPo = cycle.no_po ?? '-';
+                                    const cDate = cycle.filled_at ? new Date(cycle.filled_at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '-';
+                                    const cPhotos = cycle.photo_urls || {};
+                                    const cValidKeys = getCleanPhotoKeys(cPhotos);
+
+                                    let photosHtml = '';
+                                    if (cValidKeys.length > 0) {
+                                        const cPhotosJson = JSON.stringify(cPhotos).replace(/"/g, '&quot;');
+                                        cValidKeys.forEach(key => {
+                                            const cResolved = resolvePhotoUrl(cPhotos[key]);
+                                            const shortLbl = getPhotoShortLabel(key);
+                                            const isBefore = key.startsWith('foto_before_');
+                                            const badgeColor = isBefore ? 'primary' : (key.startsWith('foto_after_') ? 'success' : 'secondary');
+                                            photosHtml += `
+                                                <div class="d-inline-block me-2 mb-2 text-center">
+                                                    <div class="position-relative">
+                                                        <img src="${cResolved}" class="photo-thumb-mini border" style="width: 52px; height: 52px; object-fit: cover; cursor: pointer;" onclick="openPhotoViewer('${k.id_kempu}', '${cPo}', ${cPhotosJson}, '${key}')" title="${PHOTO_TITLES[key] || key}">
+                                                        <span class="badge bg-${badgeColor} position-absolute bottom-0 start-0 m-0" style="font-size: 8px;">${shortLbl}</span>
+                                                    </div>
+                                                </div>
+                                            `;
+                                        });
+                                    } else {
+                                        photosHtml = '<span class="text-muted fs-12 fst-italic">Tidak ada foto terlampir pada siklus ini.</span>';
+                                    }
+
+                                    cycleContent.append(`
+                                        <div class="border rounded p-3 mb-2 bg-light">
+                                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                                <div>
+                                                    <span class="badge bg-primary fs-11 me-1">Siklus: ${cReused}x Reused</span>
+                                                    <span class="badge bg-light text-dark border fs-11">No. PO: <strong>${cPo}</strong></span>
+                                                </div>
+                                                <small class="text-muted fs-11"><i class="ri-time-line me-1"></i>${cDate}</small>
+                                            </div>
+                                            <div class="d-flex flex-wrap align-items-center mt-2">
+                                                ${photosHtml}
+                                            </div>
+                                        </div>
+                                    `);
+                                });
+                            } else {
+                                cycleAccordion.hide();
+                            }
+
+                            // 3. RENDER TIMELINE LIST
                             if (hList.length === 0) {
                                 $('#timelineContainer').html(
                                     '<div class="text-center py-4 text-muted">Belum ada catatan riwayat tracking untuk kempu ini.</div>'
@@ -1062,6 +1546,25 @@
                                         .metadata.operator_email)) ||
                                     'System';
 
+                                // Foto jika ada pada step ini
+                                const stepPhotos = h.photo_urls || (h.metadata && h.metadata.photos) || {};
+                                const stepValidKeys = Object.keys(stepPhotos).filter(k => stepPhotos[k]);
+                                let stepPhotosHtml = '';
+                                if (stepValidKeys.length > 0) {
+                                    const stepPhotosJson = JSON.stringify(stepPhotos).replace(/"/g, '&quot;');
+                                    stepPhotosHtml = '<div class="d-flex flex-wrap align-items-center gap-2 mt-2 pt-1 border-top">';
+                                    stepValidKeys.forEach(k => {
+                                        const resUrl = resolvePhotoUrl(stepPhotos[k]);
+                                        stepPhotosHtml += `
+                                            <div class="d-inline-flex align-items-center gap-1 border rounded px-2 py-1 bg-white" role="button" onclick="openPhotoViewer('${k.id_kempu}', '${h.no_po || '-'}', ${stepPhotosJson}, '${k}')">
+                                                <img src="${resUrl}" class="photo-thumb-mini" style="width: 24px; height: 24px;">
+                                                <small class="fs-10 text-muted">${PHOTO_TITLES[k] || k}</small>
+                                            </div>
+                                        `;
+                                    });
+                                    stepPhotosHtml += '</div>';
+                                }
+
                                 html += `
                                     <div class="timeline-item">
                                         <div class="timeline-dot ${dotClass}"></div>
@@ -1083,6 +1586,7 @@
                                                 <div class="fs-11 text-muted">
                                                     <i class="ri-user-line me-1"></i> Petugas: <strong class="text-dark">${actor}</strong>
                                                 </div>
+                                                ${stepPhotosHtml}
                                             </div>
                                         </div>
                                     </div>
