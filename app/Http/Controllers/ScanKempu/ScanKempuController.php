@@ -296,4 +296,48 @@ class ScanKempuController extends Controller
             return redirect()->back()->with('error', 'Gagal mengunduh report: ' . $e->getMessage());
         }
     }
+
+    /**
+     * Proxy untuk Memuat Foto Filling Kempu dari Server Warehouse
+     */
+    public function photoProxy(Request $request)
+    {
+        $path = $request->input('path') ?: $request->input('url');
+        if (!$path) {
+            abort(404);
+        }
+
+        // Jika input adalah URL lengkap, ambil path storage
+        if (filter_var($path, FILTER_VALIDATE_URL)) {
+            $parsed = parse_url($path);
+            $path = $parsed['path'] ?? '';
+        }
+
+        // Sanitasi path traversal
+        if (str_contains($path, '..')) {
+            abort(400);
+        }
+
+        $path = ltrim($path, '/');
+        if (!str_starts_with($path, 'storage/')) {
+            $path = 'storage/' . $path;
+        }
+
+        $baseUrl = rtrim(preg_replace('#/api/?$#', '', $this->warehouseApi), '/');
+        $fullUrl = $baseUrl . '/' . $path;
+
+        try {
+            $response = Http::timeout(10)->get($fullUrl);
+            if ($response->successful()) {
+                return response($response->body(), 200, [
+                    'Content-Type'  => $response->header('Content-Type') ?: 'image/jpeg',
+                    'Cache-Control' => 'public, max-age=86400',
+                ]);
+            }
+        } catch (\Throwable $e) {
+            // fallback
+        }
+
+        abort(404);
+    }
 }
