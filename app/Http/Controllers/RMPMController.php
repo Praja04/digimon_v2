@@ -1206,30 +1206,13 @@ class RMPMController extends Controller
         DB::beginTransaction();
 
         try {
-            $fieldArrays = [
-                $request->brix ?? [],
-                $request->ph ?? [],
-                $request->ka ?? [],
-                $request['%ka'] ?? [],
-                $request->kotoran ?? [],
-                $request->nacl ?? [],
-                $request['%nacl'] ?? [],
-                $request->berat_jenis ?? [],
-                $request->suhu ?? [],
-                $request->aw ?? [],
-                $request->viskositas ?? [],
-                $request->tn ?? [],
-                $request['%tn'] ?? [],
-                $request->gross_weight ?? [],
-                $request->organo ?? [],
-                $request->warna ?? [],
-                $request->aroma ?? [],
-                $request->fisik ?? [],
-                $request->rasa ?? [],
-                $request->no_beaker ?? [],
-                $request->no_cawan ?? [],
-            ];
-            $counts = array_map('count', $fieldArrays);
+            $dynamicArrays = [];
+            foreach ($request->all() as $rKey => $rVal) {
+                if (is_array($rVal) && !in_array($rKey, ['attachments'], true)) {
+                    $dynamicArrays[] = $rVal;
+                }
+            }
+            $counts = !empty($dynamicArrays) ? array_map('count', $dynamicArrays) : [1];
             $jumlah = max(1, ...$counts);
 
             $statusToSave = $isDraft ? 'draft' : 'final';
@@ -1309,7 +1292,8 @@ class RMPMController extends Controller
                         $val = $request->fisik[$i] ?? null;
                     } else {
                         $slug = Str::slug($paramName, '_');
-                        $val = $request->{$slug}[$i] ?? null;
+                        $dynArr = $request->input($slug);
+                        $val = is_array($dynArr) ? ($dynArr[$i] ?? null) : null;
                     }
 
                     if ($val !== null && $val !== '') {

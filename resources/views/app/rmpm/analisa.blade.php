@@ -2935,6 +2935,51 @@
         }
     }
 
+    function populateDynamicCustomFields(fields, rec, idx) {
+        const handledNames = new Set([
+            'brix', 'ph', 'kotoran', 'ka', '%ka', 'kadar_air', 'nacl', '%nacl', 'tn', '%tn',
+            'gross_weight', 'berat_jenis', 'suhu', 'aw', 'viskositas',
+            'fisik', 'warna', 'aroma', 'organo', 'rasa'
+        ]);
+        (fields || []).forEach(f => {
+            if (!f || f.disabled || f.type === 'readonly' || f.type === 'organo-select') return;
+            const baseKey = (f.key || '').replace('[]', '');
+            if (handledNames.has(f.name) || handledNames.has(baseKey)) return;
+
+            let rawVal = rec[f.name];
+            if ((rawVal === undefined || rawVal === null) && baseKey && rec[baseKey] !== undefined) {
+                rawVal = rec[baseKey];
+            }
+            if (rawVal === undefined || rawVal === null || rawVal === '') return;
+
+            const $el = $(`[name="${f.key}"]`).eq(idx);
+            if (!$el.length) return;
+            if ($el.is('select')) {
+                setSelectDropdownVal($el, rawVal, f.masterKey || f.name);
+            } else if (f.type === 'number') {
+                $el.val(formatCommaVal(rawVal));
+            } else {
+                $el.val(rawVal);
+            }
+        });
+    }
+
+    function collectDynamicFieldValues(fields, rowIdx, targetObj) {
+        (fields || []).forEach(f => {
+            if (!f || f.disabled || f.type === 'readonly' || f.type === 'organo-select' || !f.key) return;
+            const baseKey = f.key.replace('[]', '');
+            if (!f.name || targetObj[f.name] !== undefined) return;
+            const $els = $(`[name="${f.key}"]`);
+            if ($els.length) {
+                const val = $els.eq(rowIdx).val() || null;
+                targetObj[f.name] = val;
+                if (baseKey && baseKey !== f.name && targetObj[baseKey] === undefined) {
+                    targetObj[baseKey] = val;
+                }
+            }
+        });
+    }
+
     function populateExistingShortTerm(kategori, customJumlah = null) {
         if (!SERVER_SHORT_TERM || !SERVER_SHORT_TERM.length) return false;
         const matching = SERVER_SHORT_TERM.filter(item => (item.kategori || 'incoming') === (kategori || 'incoming'));
@@ -2974,6 +3019,14 @@
                 if (rec.ph !== null && rec.ph !== undefined) {
                     $('input[name="ph[]"]').eq(idx).val(formatCommaVal(rec.ph));
                 }
+                if (rec.gross_weight !== null && rec.gross_weight !== undefined) $('input[name="gross_weight[]"]').eq(idx).val(formatCommaVal(rec.gross_weight));
+                if (rec.berat_jenis !== null && rec.berat_jenis !== undefined) $('input[name="berat_jenis[]"]').eq(idx).val(formatCommaVal(rec.berat_jenis));
+                if (rec.suhu !== null && rec.suhu !== undefined) $('input[name="suhu[]"]').eq(idx).val(formatCommaVal(rec.suhu));
+                if (rec.aw !== null && rec.aw !== undefined) $('input[name="aw[]"]').eq(idx).val(formatCommaVal(rec.aw));
+                if (rec.viskositas !== null && rec.viskositas !== undefined) $('input[name="viskositas[]"]').eq(idx).val(formatCommaVal(rec.viskositas));
+                if (rec.nacl !== null && rec.nacl !== undefined) $('input[name="%nacl[]"], input[name="nacl[]"]').eq(idx).val(formatCommaVal(rec.nacl));
+                if (rec.tn !== null && rec.tn !== undefined) $('input[name="%tn[]"], input[name="tn[]"]').eq(idx).val(formatCommaVal(rec.tn));
+                if (rec.fisik !== null && rec.fisik !== undefined) $('input[name="fisik[]"]').eq(idx).val(formatCommaVal(rec.fisik));
                 if (rec.no_beaker) {
                     $('select[name="no_beaker[]"]').eq(idx).html(getBeakerOptions(rec.no_beaker)).val(rec.no_beaker);
                     const phys = getPhysicalNoFromCode(rec.no_beaker);
@@ -3024,6 +3077,7 @@
                     const $container = $('.organo-cell-container').eq(idx);
                     applyOrganoValueToCell($container, rec.organo);
                 }
+                populateDynamicCustomFields(SHORT_TERM_FIELDS, rec, idx);
 
                 calculateRowKotoran(idx);
                 calculateRowKa(idx);
@@ -3089,6 +3143,7 @@
                     const $container = $('.organo-cell-container').eq(idx);
                     applyOrganoValueToCell($container, rec.organo);
                 }
+                populateDynamicCustomFields(GARAM_GULA_FIELDS, rec, idx);
 
                 // 3. Tab 2: Lembar % Kotoran (Hitungan Beaker)
                 if (rec.no_beaker) {
@@ -4314,6 +4369,7 @@
                                         if (f.name === 'organo') return `<td><div id="tblOrganoPercent" class="d-flex flex-wrap gap-1 align-items-center">-</div></td>`;
                                         if (f.name === '%nacl') return `<td><span id="tblAvgNacl" class="text-primary fw-bold">-</span></td>`;
                                         if (f.name === 'gross_weight') return `<td><span id="tblAvgWeight" class="text-primary fw-bold">-</span></td>`;
+                                        if (f.type === 'number' && !f.disabled) return `<td><span id="tblAvgDyn_${f.name}" class="text-primary fw-bold">-</span></td>`;
                                         return `<td><span class="text-muted small">-</span></td>`;
                                     }).join('')}
                                 </tr>
@@ -4510,6 +4566,7 @@
                         if (f.name === 'organo') return `<td><div id="tblOrganoPercentGG" class="d-flex flex-wrap gap-1 align-items-center">-</div></td>`;
                         if (f.name === '%nacl') return `<td><span id="tblAvgNaclGG" class="text-primary fw-bold">-</span></td>`;
                         if (f.name === 'gross_weight') return `<td><span id="tblAvgWeightGG" class="text-primary fw-bold">-</span></td>`;
+                        if (f.type === 'number' && !f.disabled) return `<td><span id="tblAvgDyn_${f.name}" class="text-primary fw-bold">-</span></td>`;
                         return `<td><span class="text-muted small">-</span></td>`;
                     }).join('')}
                 </tr>
@@ -5325,6 +5382,16 @@
                 $('#statOrganoPercent').html('<span class="text-muted small">-</span>');
             }
         }
+
+        const activeFields = (currentType === 'short-term') ? SHORT_TERM_FIELDS : GARAM_GULA_FIELDS;
+        (activeFields || []).forEach(f => {
+            if (!f || f.type !== 'number' || f.disabled) return;
+            const $target = $(`#tblAvgDyn_${f.name}`);
+            if (!$target.length) return;
+            const avgDyn = calcColumnAvg(f.key);
+            const unitSuffix = f.unit ? (f.unit === '%' ? '%' : ' ' + f.unit) : '';
+            $target.text(avgDyn !== null ? fmt(avgDyn) + unitSuffix : '-');
+        });
     }
 
     function calcColumnAvg(colName) {
@@ -6913,7 +6980,7 @@
             SERVER_SHORT_TERM = SERVER_SHORT_TERM.filter(item => (item.kategori || 'incoming') !== kategori);
 
             for (let i = 0; i < jumlah; i++) {
-                SERVER_SHORT_TERM.push({
+                const rowObj = {
                     kategori: kategori,
                     status: 'draft',
                     disposisi: $('select[name="disposisi"]').val() || null,
@@ -6921,12 +6988,30 @@
                     keterangan: $('textarea[name="keterangan"]').val() || null,
                     brix: $('input[name="brix[]"]').eq(i).val() || null,
                     ph: $('input[name="ph[]"]').eq(i).val() || null,
-                });
+                    ka: $('input[name="%ka[]"], input[name="ka[]"]').eq(i).val() || null,
+                    '%ka': $('input[name="%ka[]"], input[name="ka[]"]').eq(i).val() || null,
+                    kotoran: $('input[name="kotoran[]"]').eq(i).val() || null,
+                    nacl: $('input[name="%nacl[]"], input[name="nacl[]"]').eq(i).val() || null,
+                    '%nacl': $('input[name="%nacl[]"], input[name="nacl[]"]').eq(i).val() || null,
+                    tn: $('input[name="%tn[]"], input[name="tn[]"]').eq(i).val() || null,
+                    '%tn': $('input[name="%tn[]"], input[name="tn[]"]').eq(i).val() || null,
+                    berat_jenis: $('input[name="berat_jenis[]"]').eq(i).val() || null,
+                    suhu: $('input[name="suhu[]"]').eq(i).val() || null,
+                    aw: $('input[name="aw[]"]').eq(i).val() || null,
+                    viskositas: $('input[name="viskositas[]"]').eq(i).val() || null,
+                    gross_weight: $('input[name="gross_weight[]"]').eq(i).val() || null,
+                    fisik: $('input[name="fisik[]"]').eq(i).val() || null,
+                    warna: $('select[name="warna[]"]').eq(i).val() || $('input[name="warna[]"]').eq(i).val() || null,
+                    aroma: $('select[name="aroma[]"]').eq(i).val() || $('input[name="aroma[]"]').eq(i).val() || null,
+                    organo: $('.organo-cell-container').eq(i).find('input.organo-hidden-val').val() || null,
+                };
+                collectDynamicFieldValues(SHORT_TERM_FIELDS, i, rowObj);
+                SERVER_SHORT_TERM.push(rowObj);
             }
         } else if (type === 'garam-gula' || type === 'bahan-kering' || type === 'bahan-cair') {
             const arr = [];
             for (let i = 0; i < jumlah; i++) {
-                arr.push({
+                const rowObj = {
                     kategori: kategori || 'incoming',
                     status: 'draft',
                     disposisi: $('select[name="disposisi"]').val() || null,
@@ -6959,7 +7044,9 @@
                     berat_beaker_250: $('input[name="berat_beaker_250[]"]').eq(i).val() || null,
                     timbang_a: $('input[name="timbang_a[]"]').eq(i).val() || null,
                     timbang_b: $('input[name="timbang_b[]"]').eq(i).val() || null,
-                });
+                };
+                collectDynamicFieldValues(GARAM_GULA_FIELDS, i, rowObj);
+                arr.push(rowObj);
             }
             if (type === 'garam-gula') SERVER_GARAM_GULA = arr;
             if (type === 'bahan-kering') SERVER_BAHAN_KERING = arr;
