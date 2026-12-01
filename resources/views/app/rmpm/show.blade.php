@@ -722,7 +722,7 @@
                                                         @elseif ($f['type'] === 'number')
                                                             <td class="{{ in_array($f['name'], ['brix', 'ph', 'kotoran', 'ka', '%ka', '%nacl', 'gross_weight']) ? 'text-primary' : '' }}">
                                                                 @if ($colVal !== null && is_numeric($colVal))
-                                                                    {{ number_format((float)$colVal, ($f['name'] === 'kotoran' ? 3 : 2)) . (!empty($f['unit']) ? ($f['unit'] === '%' ? '%' : ' ' . $f['unit']) : '') }}
+                                                                    {{ number_format((float)$colVal, ($f['name'] === 'kotoran' ? 3 : 2), ',', '.') . (!empty($f['unit']) ? ($f['unit'] === '%' ? '%' : ' ' . $f['unit']) : '') }}
                                                                 @else
                                                                     {{ $colVal ?? '-' }}
                                                                 @endif
@@ -825,13 +825,13 @@
                                                     </td>
                                                     @foreach ($displayFields as $f)
                                                         @if ($f['name'] === 'brix')
-                                                            <td class="text-primary">{{ $avgBrix !== null ? number_format($avgBrix, 2) : '-' }}</td>
+                                                            <td class="text-primary">{{ $avgBrix !== null ? number_format($avgBrix, 2, ',', '.') : '-' }}</td>
                                                         @elseif ($f['name'] === 'ph')
-                                                            <td class="text-primary">{{ $avgPh !== null ? number_format($avgPh, 2) : '-' }}</td>
+                                                            <td class="text-primary">{{ $avgPh !== null ? number_format($avgPh, 2, ',', '.') : '-' }}</td>
                                                         @elseif ($f['name'] === 'kotoran')
-                                                            <td class="text-primary">{{ $avgKotoran !== null ? number_format($avgKotoran, 3) : '-' }}</td>
+                                                            <td class="text-primary">{{ $avgKotoran !== null ? number_format($avgKotoran, 3, ',', '.') : '-' }}</td>
                                                         @elseif ($f['name'] === 'ka' || $f['name'] === '%ka')
-                                                            <td class="text-primary">{{ $avgKa !== null ? number_format($avgKa, 2) . '%' : '-' }}</td>
+                                                            <td class="text-primary">{{ $avgKa !== null ? number_format($avgKa, 2, ',', '.') . '%' : '-' }}</td>
                                                         @elseif ($f['name'] === 'organo')
                                                             <td>
                                                                 <div class="d-flex flex-wrap gap-1">
@@ -850,10 +850,10 @@
                                                             </td>
                                                         @elseif ($f['name'] === '%nacl')
                                                             @php $avgNaclVal = $calcItems->pluck('%nacl')->filter(fn($v) => is_numeric($v))->map(fn($v) => (float)$v)->avg(); @endphp
-                                                            <td class="text-primary">{{ $avgNaclVal !== null ? number_format($avgNaclVal, 2) . '%' : '-' }}</td>
+                                                            <td class="text-primary">{{ $avgNaclVal !== null ? number_format($avgNaclVal, 2, ',', '.') . '%' : '-' }}</td>
                                                         @elseif ($f['name'] === 'gross_weight')
                                                             @php $avgGwVal = $calcItems->pluck('gross_weight')->filter(fn($v) => is_numeric($v))->map(fn($v) => (float)$v)->avg(); @endphp
-                                                            <td class="text-primary">{{ $avgGwVal !== null ? number_format($avgGwVal, 2) . ' kg' : '-' }}</td>
+                                                            <td class="text-primary">{{ $avgGwVal !== null ? number_format($avgGwVal, 2, ',', '.') . ' kg' : '-' }}</td>
                                                         @elseif ($f['type'] === 'number')
                                                             @php
                                                             $numColVals = $calcItems->pluck($f['name'])->filter(fn($v) => is_numeric($v))->map(fn($v) => (float)$v);
@@ -861,7 +861,7 @@
                                                             @endphp
                                                             <td class="text-primary">
                                                                 @if ($avgCol !== null)
-                                                                    {{ number_format((float)$avgCol, ($f['name'] === 'kotoran' ? 3 : 2)) . (!empty($f['unit']) ? ($f['unit'] === '%' ? '%' : ' ' . $f['unit']) : '') }}
+                                                                    {{ number_format((float)$avgCol, ($f['name'] === 'kotoran' ? 3 : 2), ',', '.') . (!empty($f['unit']) ? ($f['unit'] === '%' ? '%' : ' ' . $f['unit']) : '') }}
                                                                 @else
                                                                     -
                                                                 @endif
@@ -1172,7 +1172,7 @@
                                                         @elseif ($f['type'] === 'number')
                                                             <td class="text-primary">
                                                                 @if ($colVal !== null && is_numeric($colVal))
-                                                                    {{ number_format((float)$colVal, ($f['name'] === 'kotoran' ? 3 : 2)) . (!empty($f['unit']) ? ($f['unit'] === '%' ? '%' : ' ' . $f['unit']) : '') }}
+                                                                    {{ number_format((float)$colVal, ($f['name'] === 'kotoran' ? 3 : 2), ',', '.') . (!empty($f['unit']) ? ($f['unit'] === '%' ? '%' : ' ' . $f['unit']) : '') }}
                                                                 @else
                                                                     {{ $colVal ?? '-' }}
                                                                 @endif
@@ -1227,14 +1227,14 @@
                                                     @foreach ($displayFields as $f)
                                                         @if ($f['name'] === 'brix')
                                                             @php $avgBrixGG = $analisa_garam_gula->pluck('brix')->filter(fn($v) => is_numeric($v))->map(fn($v) => (float)$v)->avg(); @endphp
-                                                            <td class="text-primary">{{ $avgBrixGG !== null ? number_format($avgBrixGG, 2) : '-' }}</td>
+                                                            <td class="text-primary">{{ $avgBrixGG !== null ? number_format($avgBrixGG, 2, ',', '.') : '-' }}</td>
                                                         @elseif ($f['name'] === 'ph')
                                                             @php $avgPhGG = $analisa_garam_gula->pluck('ph')->filter(fn($v) => is_numeric($v))->map(fn($v) => (float)$v)->avg(); @endphp
-                                                            <td class="text-primary">{{ $avgPhGG !== null ? number_format($avgPhGG, 2) : '-' }}</td>
+                                                            <td class="text-primary">{{ $avgPhGG !== null ? number_format($avgPhGG, 2, ',', '.') : '-' }}</td>
                                                         @elseif ($f['name'] === 'kotoran')
-                                                            <td class="text-primary">{{ $avgKotoranGG !== null ? number_format($avgKotoranGG, 3) : '-' }}</td>
+                                                            <td class="text-primary">{{ $avgKotoranGG !== null ? number_format($avgKotoranGG, 3, ',', '.') : '-' }}</td>
                                                         @elseif ($f['name'] === 'ka' || $f['name'] === '%ka')
-                                                            <td class="text-primary">{{ $avgKaGG !== null ? number_format($avgKaGG, 2) . '%' : '-' }}</td>
+                                                            <td class="text-primary">{{ $avgKaGG !== null ? number_format($avgKaGG, 2, ',', '.') . '%' : '-' }}</td>
                                                         @elseif ($f['name'] === 'organo')
                                                             <td>
                                                                 <div class="d-flex flex-wrap gap-1">
@@ -1252,9 +1252,9 @@
                                                                 </div>
                                                             </td>
                                                         @elseif ($f['name'] === '%nacl')
-                                                            <td class="text-primary">{{ $avgNaclGG !== null ? number_format($avgNaclGG, 2) . '%' : '-' }}</td>
+                                                            <td class="text-primary">{{ $avgNaclGG !== null ? number_format($avgNaclGG, 2, ',', '.') . '%' : '-' }}</td>
                                                         @elseif ($f['name'] === 'gross_weight')
-                                                            <td class="text-primary">{{ $avgWeightGG !== null ? number_format($avgWeightGG, 2) . ' kg' : '-' }}</td>
+                                                            <td class="text-primary">{{ $avgWeightGG !== null ? number_format($avgWeightGG, 2, ',', '.') . ' kg' : '-' }}</td>
                                                         @else
                                                             <td class="text-muted small">-</td>
                                                         @endif
@@ -1329,7 +1329,7 @@
                                                         @elseif ($f['type'] === 'number')
                                                             <td class="text-primary">
                                                                 @if ($colVal !== null && is_numeric($colVal))
-                                                                    {{ number_format((float)$colVal, ($f['name'] === 'kotoran' ? 3 : 2)) . (!empty($f['unit']) ? ($f['unit'] === '%' ? '%' : ' ' . $f['unit']) : '') }}
+                                                                    {{ number_format((float)$colVal, ($f['name'] === 'kotoran' ? 3 : 2), ',', '.') . (!empty($f['unit']) ? ($f['unit'] === '%' ? '%' : ' ' . $f['unit']) : '') }}
                                                                 @else
                                                                     {{ $colVal ?? '-' }}
                                                                 @endif
@@ -1369,7 +1369,7 @@
                                                             $numValsBK = $analisa_bahan_kering->pluck($f['name'])->filter(fn($v) => is_numeric($v))->map(fn($v) => (float)$v);
                                                             $avgVal = $numValsBK->isNotEmpty() ? $numValsBK->avg() : null;
                                                             @endphp
-                                                            <td class="text-primary">{{ $avgVal !== null ? number_format($avgVal, ($f['name'] === 'kotoran' ? 3 : 2)) . (!empty($f['unit']) ? ($f['unit'] === '%' ? '%' : ' ' . $f['unit']) : '') : '-' }}</td>
+                                                            <td class="text-primary">{{ $avgVal !== null ? number_format($avgVal, ($f['name'] === 'kotoran' ? 3 : 2), ',', '.') . (!empty($f['unit']) ? ($f['unit'] === '%' ? '%' : ' ' . $f['unit']) : '') : '-' }}</td>
                                                         @elseif ($f['name'] === 'organo')
                                                             <td>
                                                                 @php
@@ -1453,7 +1453,7 @@
                                                         @elseif ($f['type'] === 'number')
                                                             <td class="text-primary">
                                                                 @if ($colVal !== null && is_numeric($colVal))
-                                                                    {{ number_format((float)$colVal, ($f['name'] === 'kotoran' ? 3 : 2)) . (!empty($f['unit']) ? ($f['unit'] === '%' ? '%' : ' ' . $f['unit']) : '') }}
+                                                                    {{ number_format((float)$colVal, ($f['name'] === 'kotoran' ? 3 : 2), ',', '.') . (!empty($f['unit']) ? ($f['unit'] === '%' ? '%' : ' ' . $f['unit']) : '') }}
                                                                 @else
                                                                     {{ $colVal ?? '-' }}
                                                                 @endif
@@ -1493,7 +1493,7 @@
                                                             $numValsBC = $analisa_bahan_cair->pluck($f['name'])->filter(fn($v) => is_numeric($v))->map(fn($v) => (float)$v);
                                                             $avgVal = $numValsBC->isNotEmpty() ? $numValsBC->avg() : null;
                                                             @endphp
-                                                            <td class="text-primary">{{ $avgVal !== null ? number_format($avgVal, ($f['name'] === 'kotoran' ? 3 : 2)) . (!empty($f['unit']) ? ($f['unit'] === '%' ? '%' : ' ' . $f['unit']) : '') : '-' }}</td>
+                                                            <td class="text-primary">{{ $avgVal !== null ? number_format($avgVal, ($f['name'] === 'kotoran' ? 3 : 2), ',', '.') . (!empty($f['unit']) ? ($f['unit'] === '%' ? '%' : ' ' . $f['unit']) : '') : '-' }}</td>
                                                         @elseif ($f['name'] === 'organo')
                                                             <td>
                                                                 @php
@@ -1574,7 +1574,7 @@
                                                         @elseif ($f['type'] === 'number')
                                                             <td class="text-primary">
                                                                 @if ($colVal !== null && is_numeric($colVal))
-                                                                    {{ number_format((float)$colVal, ($f['name'] === 'kotoran' ? 3 : 2)) . (!empty($f['unit']) ? ($f['unit'] === '%' ? '%' : ' ' . $f['unit']) : '') }}
+                                                                    {{ number_format((float)$colVal, ($f['name'] === 'kotoran' ? 3 : 2), ',', '.') . (!empty($f['unit']) ? ($f['unit'] === '%' ? '%' : ' ' . $f['unit']) : '') }}
                                                                 @else
                                                                     {{ $colVal ?? '-' }}
                                                                 @endif
@@ -1687,7 +1687,7 @@
                                                             @endphp
                                                             <td class="text-primary">
                                                                 @if ($avgCol !== null)
-                                                                    {{ number_format((float)$avgCol, ($f['name'] === 'kotoran' ? 3 : 2)) . (!empty($f['unit']) ? ($f['unit'] === '%' ? '%' : ' ' . $f['unit']) : '') }}
+                                                                    {{ number_format((float)$avgCol, ($f['name'] === 'kotoran' ? 3 : 2), ',', '.') . (!empty($f['unit']) ? ($f['unit'] === '%' ? '%' : ' ' . $f['unit']) : '') }}
                                                                 @else
                                                                     -
                                                                 @endif

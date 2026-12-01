@@ -1313,6 +1313,12 @@ class RMPMController extends Controller
                     }
 
                     if ($val !== null && $val !== '') {
+                        $valTrim = trim((string) $val);
+                        if (preg_match('/^-?\d+,\d+$/', $valTrim)) {
+                            $valTrim = str_replace(',', '.', $valTrim);
+                        }
+                        $val = $valTrim;
+
                         $isSesuai = true;
                         if ($std->min_standar !== null && is_numeric($val) && (float)$val < (float)$std->min_standar) {
                             $isSesuai = false;
@@ -1384,12 +1390,16 @@ class RMPMController extends Controller
                         }
                     }
                     if (!$isAlreadySaved && $pVal !== null && $pVal !== '') {
+                        $pValTrim = trim((string) $pVal);
+                        if (preg_match('/^-?\d+,\d+$/', $pValTrim)) {
+                            $pValTrim = str_replace(',', '.', $pValTrim);
+                        }
                         $detailsBatch[] = [
                             'transaksi_id'      => $transaksi->id,
                             'sampel_ke'         => $sampelKe,
                             'master_standar_id' => null,
                             'parameter'         => $pName,
-                            'nilai'             => (string)$pVal,
+                            'nilai'             => (string)$pValTrim,
                             'is_sesuai'         => true,
                             'created_at'        => now(),
                             'updated_at'        => now(),

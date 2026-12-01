@@ -1487,6 +1487,16 @@
         return html;
     }
 
+    function formatCommaVal(rawVal) {
+        if (rawVal === undefined || rawVal === null) return '';
+        let s = rawVal.toString().trim();
+        if (!s) return '';
+        if (/^-?\d+(\.\d+)?$/.test(s)) {
+            return s.replace('.', ',');
+        }
+        return s.replace(/(\d)\.(\d)/g, '$1,$2');
+    }
+
     // Rapid Numeric Parser: Automatically divides by 100 for rapid typing without dot if >= 1000 (e.g. 22838 -> 228.38, 3985 -> 39.85)
     function parseRapidNumericValue(rawVal) {
         if (rawVal === undefined || rawVal === null) return NaN;
@@ -1842,7 +1852,7 @@
                     calculateRowKotoran(idx);
                     const $inputRingkasan = $('#paneRingkasan tbody tr').eq(idx).find('.input-kotoran, input[name="kotoran[]"]');
                     const val = $inputRingkasan.val();
-                    if (val && !isNaN(parseFloat(val))) {
+                    if (val && !isNaN(parseFloat(val.toString().replace(',', '.')))) {
                         hasValidCalc = true;
                     } else if (!invalidReason) {
                         const $r = $(this);
@@ -1879,7 +1889,7 @@
                     calculateRowKa(idx);
                     const $inputRingkasan = $('#paneRingkasan tbody tr').eq(idx).find('.input-ka, input[name="%ka[]"], input[name="ka[]"]');
                     const val = $inputRingkasan.val();
-                    if (val && !isNaN(parseFloat(val))) {
+                    if (val && !isNaN(parseFloat(val.toString().replace(',', '.')))) {
                         hasValidCalc = true;
                     } else if (!invalidReason) {
                         const $r = $(this);
@@ -2495,16 +2505,17 @@
             e.preventDefault();
         });
 
-        // Auto-sanitize numeric fields on typing / pasting (comma to dot, strip all non-numeric chars)
+        // Auto-sanitize numeric fields on typing / pasting (preserve comma decimal separator, strip all non-numeric chars)
         $(document).on('input', '.numeric-clean-input', function() {
             let val = $(this).val();
             if (!val) return;
             const pos = this.selectionStart;
-            val = val.replace(/,/g, '.');
-            val = val.replace(/[^0-9.]/g, '');
-            const parts = val.split('.');
-            if (parts.length > 2) {
-                val = parts[0] + '.' + parts.slice(1).join('');
+            val = val.replace(/[^0-9.,]/g, '');
+            const sepMatch = val.match(/[.,]/);
+            if (sepMatch) {
+                const firstIdx = sepMatch.index;
+                const firstSep = sepMatch[0];
+                val = val.slice(0, firstIdx) + firstSep + val.slice(firstIdx + 1).replace(/[.,]/g, '');
             }
             if ($(this).val() !== val) {
                 $(this).val(val);
@@ -2958,10 +2969,10 @@
             matching.forEach((rec, idx) => {
                 if (idx >= count) return;
                 if (rec.brix !== null && rec.brix !== undefined) {
-                    $('input[name="brix[]"]').eq(idx).val(rec.brix);
+                    $('input[name="brix[]"]').eq(idx).val(formatCommaVal(rec.brix));
                 }
                 if (rec.ph !== null && rec.ph !== undefined) {
-                    $('input[name="ph[]"]').eq(idx).val(rec.ph);
+                    $('input[name="ph[]"]').eq(idx).val(formatCommaVal(rec.ph));
                 }
                 if (rec.no_beaker) {
                     $('select[name="no_beaker[]"]').eq(idx).html(getBeakerOptions(rec.no_beaker)).val(rec.no_beaker);
@@ -2974,13 +2985,13 @@
                     $('#tableLembarKotoran tbody tr').eq(idx).find('.val-tare-250').text(t250 ? t250 + 'g' : '-');
                 }
                 if (rec.timbang_a !== null && rec.timbang_a !== undefined) {
-                    $('input[name="timbang_a[]"]').eq(idx).val(rec.timbang_a);
+                    $('input[name="timbang_a[]"]').eq(idx).val(formatCommaVal(rec.timbang_a));
                 }
                 if (rec.timbang_b !== null && rec.timbang_b !== undefined) {
-                    $('input[name="timbang_b[]"]').eq(idx).val(rec.timbang_b);
+                    $('input[name="timbang_b[]"]').eq(idx).val(formatCommaVal(rec.timbang_b));
                 }
                 if (rec.kotoran !== null && rec.kotoran !== undefined) {
-                    $('input[name="kotoran[]"]').eq(idx).val(rec.kotoran);
+                    $('input[name="kotoran[]"]').eq(idx).val(formatCommaVal(rec.kotoran));
                 }
                 if (rec.rasa) {
                     $('select[name="rasa[]"]').eq(idx).val(rec.rasa);
@@ -2996,10 +3007,10 @@
                     $('#tableLembarKa tbody tr').eq(idx).find('.val-tare-cawan').text(tCawan ? tCawan + 'g' : '-');
                 }
                 if (rec.timbang_aa !== null && rec.timbang_aa !== undefined) {
-                    $('input[name="timbang_aa[]"]').eq(idx).val(rec.timbang_aa);
+                    $('input[name="timbang_aa[]"]').eq(idx).val(formatCommaVal(rec.timbang_aa));
                 }
                 if (rec.ka !== null && rec.ka !== undefined) {
-                    $('input[name="ka[]"]').eq(idx).val(rec.ka);
+                    $('input[name="ka[]"]').eq(idx).val(formatCommaVal(rec.ka));
                 }
                 if (rec.warna !== null && rec.warna !== undefined && rec.warna !== '') {
                     if ($('select[name="warna[]"]').length) setSelectDropdownVal($('select[name="warna[]"]').eq(idx), rec.warna, 'warna');
@@ -3054,16 +3065,16 @@
                 if (idx >= count) return;
 
                 // 1. Numeric Ringkasan Fields
-                if (rec.brix !== null && rec.brix !== undefined) $('input[name="brix[]"]').eq(idx).val(rec.brix);
-                if (rec.ph !== null && rec.ph !== undefined) $('input[name="ph[]"]').eq(idx).val(rec.ph);
-                if (rec.gross_weight !== null && rec.gross_weight !== undefined) $('input[name="gross_weight[]"]').eq(idx).val(rec.gross_weight);
-                if (rec.berat_jenis !== null && rec.berat_jenis !== undefined) $('input[name="berat_jenis[]"]').eq(idx).val(rec.berat_jenis);
-                if (rec.suhu !== null && rec.suhu !== undefined) $('input[name="suhu[]"]').eq(idx).val(rec.suhu);
-                if (rec.aw !== null && rec.aw !== undefined) $('input[name="aw[]"]').eq(idx).val(rec.aw);
-                if (rec.viskositas !== null && rec.viskositas !== undefined) $('input[name="viskositas[]"]').eq(idx).val(rec.viskositas);
-                if (rec.nacl !== null && rec.nacl !== undefined) $('input[name="%nacl[]"], input[name="nacl[]"]').eq(idx).val(rec.nacl);
-                if (rec.tn !== null && rec.tn !== undefined) $('input[name="%tn[]"], input[name="tn[]"]').eq(idx).val(rec.tn);
-                if (rec.fisik !== null && rec.fisik !== undefined) $('input[name="fisik[]"]').eq(idx).val(rec.fisik);
+                if (rec.brix !== null && rec.brix !== undefined) $('input[name="brix[]"]').eq(idx).val(formatCommaVal(rec.brix));
+                if (rec.ph !== null && rec.ph !== undefined) $('input[name="ph[]"]').eq(idx).val(formatCommaVal(rec.ph));
+                if (rec.gross_weight !== null && rec.gross_weight !== undefined) $('input[name="gross_weight[]"]').eq(idx).val(formatCommaVal(rec.gross_weight));
+                if (rec.berat_jenis !== null && rec.berat_jenis !== undefined) $('input[name="berat_jenis[]"]').eq(idx).val(formatCommaVal(rec.berat_jenis));
+                if (rec.suhu !== null && rec.suhu !== undefined) $('input[name="suhu[]"]').eq(idx).val(formatCommaVal(rec.suhu));
+                if (rec.aw !== null && rec.aw !== undefined) $('input[name="aw[]"]').eq(idx).val(formatCommaVal(rec.aw));
+                if (rec.viskositas !== null && rec.viskositas !== undefined) $('input[name="viskositas[]"]').eq(idx).val(formatCommaVal(rec.viskositas));
+                if (rec.nacl !== null && rec.nacl !== undefined) $('input[name="%nacl[]"], input[name="nacl[]"]').eq(idx).val(formatCommaVal(rec.nacl));
+                if (rec.tn !== null && rec.tn !== undefined) $('input[name="%tn[]"], input[name="tn[]"]').eq(idx).val(formatCommaVal(rec.tn));
+                if (rec.fisik !== null && rec.fisik !== undefined) $('input[name="fisik[]"]').eq(idx).val(formatCommaVal(rec.fisik));
 
                 // 2. Dropdown / Categorical Fields
                 if (rec.warna !== null && rec.warna !== undefined && rec.warna !== '') {
@@ -3090,10 +3101,10 @@
                     $('#tableLembarKotoran tbody tr').eq(idx).find('.val-tare-500').text(t500 ? t500 + 'g' : '-');
                     $('#tableLembarKotoran tbody tr').eq(idx).find('.val-tare-250').text(t250 ? t250 + 'g' : '-');
                 }
-                if (rec.timbang_a !== null && rec.timbang_a !== undefined) $('input[name="timbang_a[]"]').eq(idx).val(rec.timbang_a);
-                if (rec.timbang_b !== null && rec.timbang_b !== undefined) $('input[name="timbang_b[]"]').eq(idx).val(rec.timbang_b);
+                if (rec.timbang_a !== null && rec.timbang_a !== undefined) $('input[name="timbang_a[]"]').eq(idx).val(formatCommaVal(rec.timbang_a));
+                if (rec.timbang_b !== null && rec.timbang_b !== undefined) $('input[name="timbang_b[]"]').eq(idx).val(formatCommaVal(rec.timbang_b));
                 if (rec.kotoran !== null && rec.kotoran !== undefined) {
-                    $('input[name="kotoran[]"]').eq(idx).val(rec.kotoran);
+                    $('input[name="kotoran[]"]').eq(idx).val(formatCommaVal(rec.kotoran));
                 }
                 if (rec.rasa) $('select[name="rasa[]"]').eq(idx).val(rec.rasa);
                 if (rec.aroma_pengotor) $('select[name="aroma_pengotor[]"]').eq(idx).val(rec.aroma_pengotor);
@@ -3106,9 +3117,9 @@
                     $('input[name="berat_cawan[]"]').eq(idx).val(tCawan);
                     $('#tableLembarKa tbody tr').eq(idx).find('.val-tare-cawan').text(tCawan ? tCawan + 'g' : '-');
                 }
-                if (rec.timbang_aa !== null && rec.timbang_aa !== undefined) $('input[name="timbang_aa[]"]').eq(idx).val(rec.timbang_aa);
+                if (rec.timbang_aa !== null && rec.timbang_aa !== undefined) $('input[name="timbang_aa[]"]').eq(idx).val(formatCommaVal(rec.timbang_aa));
                 if (rec.ka !== null && rec.ka !== undefined) {
-                    $('input[name="%ka[]"], input[name="ka[]"]').eq(idx).val(rec.ka);
+                    $('input[name="%ka[]"], input[name="ka[]"]').eq(idx).val(formatCommaVal(rec.ka));
                 }
 
                 // Recalculate row results
@@ -5116,7 +5127,7 @@
                     $badge.removeClass().addClass('badge bg-warning text-dark fs-7').html(`<i class="ri-alert-line me-1"></i>Anomali (Net B250 ${netB.toFixed(2)}g > Net B500 ${netA.toFixed(2)}g)`);
                 } else {
                     const kotoranVal = ((netA - netB) / netA) * 100;
-                    const formatted = kotoranVal.toFixed(2);
+                    const formatted = kotoranVal.toFixed(2).replace('.', ',');
 
                     $tabRingkasanInput.val(formatted).trigger('input').trigger('change');
                     if ($tabRingkasanInput.length) {
@@ -5189,7 +5200,7 @@
                     $badge.removeClass().addClass('badge bg-warning text-dark fs-7').html(`<i class="ri-alert-line me-1"></i>Anomali (Net ${netBobot.toFixed(2)}g > 5.00g)`);
                 } else {
                     const kaVal = ((5.00 - netBobot) / 5.00) * 100;
-                    const formatted = kaVal.toFixed(2);
+                    const formatted = kaVal.toFixed(2).replace('.', ',');
 
                     $tabRingkasanInput.val(formatted).trigger('input').trigger('change');
                     if ($tabRingkasanInput.length) {
@@ -5219,23 +5230,24 @@
     // LIVE CALCULATIONS (AVERAGE & ORGANO %)
     // ─────────────────────────────────────────────
     function calculateStatistics() {
+        const fmt = (num, dec = 2) => num.toFixed(dec).replace('.', ',');
         if (currentType === 'short-term') {
             // 1. Average Brix
             const avgBrix = calcColumnAvg('brix[]');
-            $('#statAvgBrix').text(avgBrix !== null ? avgBrix.toFixed(2) : '-');
-            $('#tblAvgBrix').text(avgBrix !== null ? avgBrix.toFixed(2) : '-');
+            $('#statAvgBrix').text(avgBrix !== null ? fmt(avgBrix) : '-');
+            $('#tblAvgBrix').text(avgBrix !== null ? fmt(avgBrix) : '-');
 
             // 2. Average pH
             const avgPh = calcColumnAvg('ph[]');
-            $('#statAvgPh').text(avgPh !== null ? avgPh.toFixed(2) : '-');
-            $('#tblAvgPh').text(avgPh !== null ? avgPh.toFixed(2) : '-');
+            $('#statAvgPh').text(avgPh !== null ? fmt(avgPh) : '-');
+            $('#tblAvgPh').text(avgPh !== null ? fmt(avgPh) : '-');
 
             // 3. Average Kotoran
             const isKotoranNumber = SHORT_TERM_FIELDS.some(f => (f.name === 'kotoran' || f.key === 'kotoran[]') && f.type === 'number');
             if (isKotoranNumber) {
                 const avgKotoran = calcColumnAvg('kotoran[]');
-                $('#statAvgKotoran').text(avgKotoran !== null ? avgKotoran.toFixed(2) + '%' : '-');
-                $('#tblAvgKotoran').text(avgKotoran !== null ? avgKotoran.toFixed(2) + '%' : '-');
+                $('#statAvgKotoran').text(avgKotoran !== null ? fmt(avgKotoran) + '%' : '-');
+                $('#tblAvgKotoran').text(avgKotoran !== null ? fmt(avgKotoran) + '%' : '-');
             } else {
                 $('#statAvgKotoran').text('-');
                 $('#tblAvgKotoran').text('-');
@@ -5243,8 +5255,8 @@
 
             // 4. Average KA
             const avgKa = calcColumnAvg('ka[]');
-            $('#statAvgKa').text(avgKa !== null ? avgKa.toFixed(2) + '%' : '-');
-            $('#tblAvgKa').text(avgKa !== null ? avgKa.toFixed(2) + '%' : '-');
+            $('#statAvgKa').text(avgKa !== null ? fmt(avgKa) + '%' : '-');
+            $('#tblAvgKa').text(avgKa !== null ? fmt(avgKa) + '%' : '-');
 
             // 5. Organo Percentage Breakdown
             const organoStats = calcOrganoPercentage('organo[]');
@@ -5269,32 +5281,32 @@
             }
         } else if (currentType === 'garam-gula' || currentType === 'bahan-kering' || currentType === 'bahan-cair') {
             const avgBrix = calcColumnAvg('brix[]');
-            $('#tblAvgBrixGG').text(avgBrix !== null ? avgBrix.toFixed(2) : '-');
-            $('#statAvgBrix').text(avgBrix !== null ? avgBrix.toFixed(2) : '-');
+            $('#tblAvgBrixGG').text(avgBrix !== null ? fmt(avgBrix) : '-');
+            $('#statAvgBrix').text(avgBrix !== null ? fmt(avgBrix) : '-');
 
             const avgPh = calcColumnAvg('ph[]');
-            $('#tblAvgPhGG').text(avgPh !== null ? avgPh.toFixed(2) : '-');
-            $('#statAvgPh').text(avgPh !== null ? avgPh.toFixed(2) : '-');
+            $('#tblAvgPhGG').text(avgPh !== null ? fmt(avgPh) : '-');
+            $('#statAvgPh').text(avgPh !== null ? fmt(avgPh) : '-');
 
             const avgKa = calcColumnAvg('%ka[]');
-            $('#tblAvgKaGG').text(avgKa !== null ? avgKa.toFixed(2) + '%' : '-');
-            $('#statAvgKa').text(avgKa !== null ? avgKa.toFixed(2) + '%' : '-');
+            $('#tblAvgKaGG').text(avgKa !== null ? fmt(avgKa) + '%' : '-');
+            $('#statAvgKa').text(avgKa !== null ? fmt(avgKa) + '%' : '-');
 
             const isKotoranNumberGG = GARAM_GULA_FIELDS.some(f => (f.name === 'kotoran' || f.key === 'kotoran[]') && f.type === 'number');
             if (isKotoranNumberGG) {
                 const avgKotoran = calcColumnAvg('kotoran[]');
-                $('#tblAvgKotoranGG').text(avgKotoran !== null ? avgKotoran.toFixed(2) + '%' : '-');
-                $('#statAvgKotoran').text(avgKotoran !== null ? avgKotoran.toFixed(2) + '%' : '-');
+                $('#tblAvgKotoranGG').text(avgKotoran !== null ? fmt(avgKotoran) + '%' : '-');
+                $('#statAvgKotoran').text(avgKotoran !== null ? fmt(avgKotoran) + '%' : '-');
             } else {
                 $('#tblAvgKotoranGG').text('-');
                 $('#statAvgKotoran').text('-');
             }
 
             const avgNacl = calcColumnAvg('%nacl[]');
-            $('#tblAvgNaclGG').text(avgNacl !== null ? avgNacl.toFixed(2) + '%' : '-');
+            $('#tblAvgNaclGG').text(avgNacl !== null ? fmt(avgNacl) + '%' : '-');
 
             const avgWeight = calcColumnAvg('gross_weight[]');
-            $('#tblAvgWeightGG').text(avgWeight !== null ? avgWeight.toFixed(2) + ' kg' : '-');
+            $('#tblAvgWeightGG').text(avgWeight !== null ? fmt(avgWeight) + ' kg' : '-');
 
             const organoStats = calcOrganoPercentage('organo[]');
             if (organoStats.total > 0) {
@@ -5406,11 +5418,12 @@
         if (!str) return '';
         // Remove outer quotes e.g. "65,5"
         str = str.replace(/^["']|["']$/g, '').trim();
-        // Replace commas with dots
+        // Normalize commas to dots for reliable parsing, then return comma-formatted string for display/Spreadsheet/SAP
         str = str.replace(/,/g, '.');
         // Extract numeric digits with optional decimal point (e.g. "65.5 °Bx" -> "65.5", "pH 5.5" -> "5.5", "0.05%" -> "0.05")
         const match = str.match(/-?\d+(?:\.\d+)?/);
-        return match ? match[0] : str.replace(/[^0-9.-]/g, '');
+        const cleaned = match ? match[0] : str.replace(/[^0-9.-]/g, '');
+        return formatCommaVal(cleaned);
     }
 
     function isHeaderRow(rowCols) {
@@ -6016,9 +6029,13 @@
                     if (field.type === 'organo-select') {
                         val = $td.find('.input-organo-final').val() || '';
                     } else if (field.type === 'readonly') {
-                        val = $td.find('.badge').text().replace(/[^0-9.-]/g, '') || $td.text().trim();
+                        val = $td.find('.badge').text().replace(/[^0-9.,-]/g, '') || $td.text().trim();
+                        val = formatCommaVal(val);
                     } else {
                         val = $td.find(`[name="${field.key}"]`).val() || '';
+                        if (field.type === 'number') {
+                            val = formatCommaVal(val);
+                        }
                     }
                 }
                 rowVals.push(val);
@@ -6688,6 +6705,25 @@
         $disabledInputs.prop('disabled', false);
         const formData = new FormData(document.getElementById('formAnalisa'));
         $disabledInputs.prop('disabled', true);
+
+        // Normalize comma decimals to dot before sending to backend
+        const normalizedFieldNames = new Set();
+        $('#formAnalisa').find('.numeric-clean-input').each(function() {
+            const name = $(this).attr('name');
+            if (!name || normalizedFieldNames.has(name)) return;
+            normalizedFieldNames.add(name);
+            const $sameNamed = $('#formAnalisa').find(`[name="${name}"]`);
+            if ($sameNamed.length && formData.has(name)) {
+                formData.delete(name);
+                $sameNamed.each(function() {
+                    let v = $(this).val() || '';
+                    if (/^-?\d+,\d+$/.test(v.trim())) {
+                        v = v.trim().replace(',', '.');
+                    }
+                    formData.append(name, v);
+                });
+            }
+        });
         formData.set('save_action', actionType);
         formData.set('is_auto_save', isAutoSave ? '1' : '0');
         formData.set('kategori', currentKategori);
