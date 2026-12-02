@@ -1281,7 +1281,7 @@
         $.ajax({
             url: "{{ route('master-standar-rm.get-by-jenis') }}",
             type: "GET",
-            data: { jenis: JENIS },
+            data: { jenis: JENIS, identitas_id: IDENTITAS_ID },
             dataType: "json",
             success: function(resp) {
                 if (resp && resp.status && resp.standards) {

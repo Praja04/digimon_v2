@@ -486,7 +486,7 @@ class RMPMController extends Controller
             ->where('id_identitas', $id)
             ->first();
 
-        $dynamicFields = $this->getDynamicFieldsForMaterial($identitas->jenis);
+        $dynamicFields = $this->getDynamicFieldsForMaterial($identitas->jenis, (int) $identitas->id);
 
         return view(
             'app.rmpm.show',
@@ -640,14 +640,10 @@ class RMPMController extends Controller
             ],
         ];
 
-        // Preload Master Standards for this material using SQL DISTINCT
+        // Preload Master Standards for this material (prioritaskan snapshot standar di transaksi jika sudah pernah disimpan)
         $jb = $this->resolveMasterJenisBahan($identitas->jenis);
         $standards = $jb
-            ? MasterStandarRm::where('status', true)
-            ->where('id_jenis_bahan', $jb->id)
-            ->select('parameter', 'min_standar', 'max_standar', 'target_text', 'uom', 'jenis_standar')
-            ->distinct()
-            ->get()
+            ? MasterStandarRm::resolveForIdentitas((int) $identitas->id, $jb->id)
             : collect();
 
         $standardsMap = [];
@@ -707,7 +703,7 @@ class RMPMController extends Controller
             ],
         ];
 
-        $dynamicFields = $this->getDynamicFieldsForMaterial($identitas->jenis);
+        $dynamicFields = $this->getDynamicFieldsForMaterial($identitas->jenis, (int) $identitas->id);
 
         // Preload Master Groups (Group A, B, C, D, K, P, etc.) - fokus hanya id dan grup
         $groupQuery = MasterGroupRm::where('status', true);
@@ -1278,7 +1274,7 @@ class RMPMController extends Controller
             $identitasObj = IdentitasRM::find($request->id_identitas);
             $jb = $this->resolveMasterJenisBahan($identitasObj?->jenis);
             $masterStandards = $jb
-                ? MasterStandarRm::where('status', true)->where('id_jenis_bahan', $jb->id)->get()
+                ? MasterStandarRm::resolveForIdentitas($identitasObj?->id ? (int) $identitasObj->id : null, $jb->id)
                 : collect();
 
             $detailsBatch = [];
@@ -1350,6 +1346,11 @@ class RMPMController extends Controller
                             'sampel_ke'         => $sampelKe,
                             'master_standar_id' => $std->id,
                             'parameter'         => $paramName,
+                            'jenis_standar'     => $std->jenis_standar,
+                            'min_standar'       => $std->min_standar,
+                            'max_standar'       => $std->max_standar,
+                            'target_text'       => $std->target_text,
+                            'uom'               => $std->uom,
                             'nilai'             => (string)$val,
                             'is_sesuai'         => $isSesuai,
                             'created_at'        => now(),
@@ -1417,6 +1418,11 @@ class RMPMController extends Controller
                             'sampel_ke'         => $sampelKe,
                             'master_standar_id' => null,
                             'parameter'         => $pName,
+                            'jenis_standar'     => null,
+                            'min_standar'       => null,
+                            'max_standar'       => null,
+                            'target_text'       => null,
+                            'uom'               => null,
                             'nilai'             => (string)$pValTrim,
                             'is_sesuai'         => true,
                             'created_at'        => now(),
@@ -1462,6 +1468,11 @@ class RMPMController extends Controller
                         ],
                         [
                             'master_standar_id' => $d['master_standar_id'],
+                            'jenis_standar'     => $d['jenis_standar'] ?? null,
+                            'min_standar'       => $d['min_standar'] ?? null,
+                            'max_standar'       => $d['max_standar'] ?? null,
+                            'target_text'       => $d['target_text'] ?? null,
+                            'uom'               => $d['uom'] ?? null,
                             'nilai'             => $d['nilai'],
                             'is_sesuai'         => $d['is_sesuai'],
                         ]
@@ -1727,19 +1738,14 @@ class RMPMController extends Controller
         return null;
     }
 
-    public function getDynamicFieldsForMaterial($jenis): array
+    public function getDynamicFieldsForMaterial($jenis, ?int $identitasId = null): array
     {
         $cleanJenis = strtoupper(trim((string)$jenis));
         $jb = $this->resolveMasterJenisBahan($jenis);
 
         $standards = collect();
         if ($jb) {
-            // DISTINCT SQL: Ambil parameter unik dari database master standar
-            $standards = MasterStandarRm::where('status', true)
-                ->where('id_jenis_bahan', $jb->id)
-                ->select('parameter', 'jenis_standar', 'min_standar', 'max_standar', 'target_text', 'uom')
-                ->distinct()
-                ->get();
+            $standards = MasterStandarRm::resolveForIdentitas($identitasId, $jb->id);
         }
 
         $isGaram = str_contains($cleanJenis, 'GARAM');
