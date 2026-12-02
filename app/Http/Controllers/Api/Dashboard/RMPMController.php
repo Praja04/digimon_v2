@@ -1082,7 +1082,7 @@ class RMPMController extends Controller
     {
         $jb = $this->resolveMasterJenisBahan($rm->jenis);
         $masterStandards = $jb
-            ? MasterStandarRm::where('status', true)->where('id_jenis_bahan', $jb->id)->get()
+            ? MasterStandarRm::resolveForIdentitas((int) $rm->id, $jb->id)
             : collect();
 
         $tx = $rm->transaksiAnalisa->first();
@@ -1591,9 +1591,22 @@ class RMPMController extends Controller
 
                 if ($val !== null && $val !== '' && is_numeric($val)) {
                     $numVal = (float)$val;
+
+                    // Ambil standar dari snapshot tersimpan di DB transaksi jika ada, fallback ke master aktif
+                    $hasDbSnapshot = $d && MasterStandarRm::hasDetailSnapshot($d);
+                    $curMin = $hasDbSnapshot
+                        ? ($d->min_standar !== null ? (float)$d->min_standar : null)
+                        : $min;
+                    $curMax = $hasDbSnapshot
+                        ? ($d->max_standar !== null ? (float)$d->max_standar : null)
+                        : $max;
+                    $curUom = ($hasDbSnapshot && $d->uom !== null && trim((string)$d->uom) !== '')
+                        ? trim((string)$d->uom)
+                        : $uom;
+
                     $isCompliant = true;
-                    if ($min !== null && $numVal < $min) $isCompliant = false;
-                    if ($max !== null && $numVal > $max) $isCompliant = false;
+                    if ($curMin !== null && $numVal < $curMin) $isCompliant = false;
+                    if ($curMax !== null && $numVal > $curMax) $isCompliant = false;
 
                     if ($isCompliant) $inSpecCount++;
                     $numericValues[] = $numVal;
@@ -1613,7 +1626,7 @@ class RMPMController extends Controller
                         'full_date'    => $fullDate,
                         'supplier'     => $rm->supplier ?? '-',
                         'value'        => $numVal,
-                        'formatted'    => "{$numVal}" . ($uom ? " {$uom}" : ''),
+                        'formatted'    => "{$numVal}" . ($curUom ? " {$curUom}" : ''),
                         'is_compliant' => $isCompliant,
                         'status_text'  => $isCompliant ? 'Sesuai Standar' : 'Menyimpang (Out of Spec)',
                         'disposisi'    => $tx->disposisi ?: 'Pending',

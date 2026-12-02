@@ -17,13 +17,20 @@ class AnalisaRMSampleDetail extends Model
         'sampel_ke',
         'master_standar_id',
         'parameter',
+        'jenis_standar',
+        'min_standar',
+        'max_standar',
+        'target_text',
+        'uom',
         'nilai',
         'is_sesuai',
     ];
 
     protected $casts = [
-        'sampel_ke' => 'integer',
-        'is_sesuai' => 'boolean',
+        'sampel_ke'   => 'integer',
+        'min_standar' => 'float',
+        'max_standar' => 'float',
+        'is_sesuai'   => 'boolean',
     ];
 
     public function transaksi(): BelongsTo

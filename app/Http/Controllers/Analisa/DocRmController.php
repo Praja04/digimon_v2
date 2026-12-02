@@ -384,14 +384,12 @@ class DocRmController extends Controller
             'spv'       => null,
         ];
 
-        // Standar Mutu Dinamis untuk keperluan acuan / info
-        $cleanJenis = strtoupper(trim((string)$identitas->jenis));
+        // Standar Mutu Dinamis untuk keperluan acuan / info (prioritaskan snapshot standar di transaksi analisa)
         try {
-            $standards = MasterStandarRm::where('status', true)
-                ->whereHas('jenisBahan', function ($q) use ($cleanJenis) {
-                    $q->whereRaw('UPPER(nama) = ?', [$cleanJenis]);
-                })
-                ->get();
+            $jb = app(RMPMController::class)->resolveMasterJenisBahan($identitas->jenis);
+            $standards = $jb
+                ? MasterStandarRm::resolveForIdentitas((int) $identitas->id, $jb->id)
+                : collect();
         } catch (\Throwable $e) {
             $standards = collect();
         }

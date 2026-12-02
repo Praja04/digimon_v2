@@ -267,19 +267,14 @@ class MasterStandarRmController extends Controller
     {
         $jenisName = $request->input('jenis');
         $jenisId = $request->input('id_jenis_bahan');
+        $identitasId = $request->filled('identitas_id') ? (int) $request->input('identitas_id') : null;
 
-        $query = MasterStandarRm::where('status', true);
-
-        if ($jenisId) {
-            $query->where('id_jenis_bahan', $jenisId);
-        } elseif ($jenisName) {
-            $cleanName = strtoupper(trim($jenisName));
-            $query->whereHas('jenisBahan', function ($q) use ($cleanName) {
-                $q->whereRaw('UPPER(nama) = ?', [$cleanName]);
-            });
+        if (!$jenisId && $jenisName) {
+            $jb = app(RMPMController::class)->resolveMasterJenisBahan($jenisName);
+            $jenisId = $jb?->id;
         }
 
-        $standards = $query->get();
+        $standards = MasterStandarRm::resolveForIdentitas($identitasId, $jenisId ? (int) $jenisId : null);
 
         $map = [];
         foreach ($standards as $s) {
