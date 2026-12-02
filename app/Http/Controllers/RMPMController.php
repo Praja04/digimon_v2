@@ -574,14 +574,20 @@ class RMPMController extends Controller
 
         $beakerQuery = DB::table('analisa_rm_sample_glasswares')
             ->join('analisa_rm_transaksi', 'analisa_rm_sample_glasswares.transaksi_id', '=', 'analisa_rm_transaksi.id')
-            ->whereDate('analisa_rm_sample_glasswares.created_at', today())
+            ->where(function ($q) {
+                $q->whereDate('analisa_rm_sample_glasswares.updated_at', today())
+                  ->orWhereDate('analisa_rm_sample_glasswares.created_at', today());
+            })
             ->whereNotNull('no_beaker')
             ->where('no_beaker', '!=', '')
             ->where('analisa_rm_transaksi.id_identitas', '!=', $id);
 
         $cawanQuery = DB::table('analisa_rm_sample_glasswares')
             ->join('analisa_rm_transaksi', 'analisa_rm_sample_glasswares.transaksi_id', '=', 'analisa_rm_transaksi.id')
-            ->whereDate('analisa_rm_sample_glasswares.created_at', today())
+            ->where(function ($q) {
+                $q->whereDate('analisa_rm_sample_glasswares.updated_at', today())
+                  ->orWhereDate('analisa_rm_sample_glasswares.created_at', today());
+            })
             ->whereNotNull('no_cawan')
             ->where('no_cawan', '!=', '')
             ->where('analisa_rm_transaksi.id_identitas', '!=', $id);
