@@ -180,14 +180,22 @@ class LaporanKalkulasiSheetExport implements WithEvents, WithTitle
         $sheet->getStyle('G8:I8')->getFont()->setBold(true);
         $sheet->getStyle('G8:I8')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
-        // Standar Mutu
-        $phMinSpec = $docData['ph_min_std'] ?? ($isGulaKelapa ? 5.30 : 5.50);
-        $phMaxSpec = $docData['ph_max_std'] ?? 6.50;
+        // Standar Mutu (langsung dari $docData hasil resolusi snapshot database)
+        $phMinSpec = (float) ($docData['ph_min_std'] ?? ($isGulaKelapa ? 5.30 : 5.50));
+        $phMaxSpec = (float) ($docData['ph_max_std'] ?? 6.50);
         $phStdText = 'pH (STD : ' . ($docData['ph_std_label'] ?? (number_format($phMinSpec, 2, ',', '.') . ' - ' . number_format($phMaxSpec, 2, ',', '.'))) . ')';
-        $brixStdText = 'Brix (STD : ' . ($docData['brix_std_label'] ?? 'Min, 8,7') . ')';
-        $kotStdText = '%Kotoran (STD : ' . ($docData['kot_std_label'] ?? 'Max, 10% w/w') . ')';
-        $kaMaxSpec = $docData['ka_max_std'] ?? 8.0;
-        $kaStdText = '%Kadar Air (STD : ' . ($docData['ka_std_label'] ?? ('Max, ' . number_format($kaMaxSpec, 0, ',', '.') . '%')) . ')';
+
+        $brixMinSpec = (float) ($docData['brix_min_std'] ?? 8.7);
+        $brixStdText = 'Brix (STD : ' . ($docData['brix_std_label'] ?? 'Min. 8,7') . ')';
+
+        $kotMaxSpec = (float) ($docData['kot_max_std'] ?? 10.0);
+        $kotMaxLabel = $docData['kot_max_label'] ?? number_format($kotMaxSpec, 0, ',', '.');
+        $kotUpperLabel = $docData['kot_upper_label'] ?? '14';
+        $kotStdText = '%Kotoran (STD : ' . ($docData['kot_std_label'] ?? 'Max. 10% w/w') . ')';
+
+        $kaMaxSpec = (float) ($docData['ka_max_std'] ?? ($isGulaTebu ? 3.0 : 8.0));
+        $kaMaxLabel = $docData['ka_max_label'] ?? number_format($kaMaxSpec, 0, ',', '.');
+        $kaStdText = '%Kadar Air (STD : ' . ($docData['ka_std_label'] ?? ('Max. ' . $kaMaxLabel . '%')) . ')';
 
         // --- pH ---
         $sheet->setCellValue('B9', $phStdText);
@@ -195,32 +203,37 @@ class LaporanKalkulasiSheetExport implements WithEvents, WithTitle
         $sheet->getStyle('B9:E9')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB($subHeaderFill);
         $sheet->getStyle('B9:E9')->getFont()->setBold(true);
 
-        $avgPh = $phVals->isNotEmpty() ? $phVals->avg() : null;
-        $minPh = $phVals->isNotEmpty() ? $phVals->min() : null;
-        $maxPh = $phVals->isNotEmpty() ? $phVals->max() : null;
+        $avgPh = $docData['avg_ph'] ?? ($phVals->isNotEmpty() ? $phVals->avg() : null);
+        $minPh = $docData['min_ph'] ?? ($phVals->isNotEmpty() ? $phVals->min() : null);
+        $maxPh = $docData['max_ph'] ?? ($phVals->isNotEmpty() ? $phVals->max() : null);
 
-        $sheet->setCellValue('B10', 'Avg,'); $sheet->mergeCells('B10:C10');
+        $sheet->setCellValue('B10', 'Avg,');
+        $sheet->mergeCells('B10:C10');
         $sheet->setCellValue('D10', $avgPh !== null ? number_format($avgPh, 2, ',', '.') : '-');
 
-        $sheet->setCellValue('B11', 'Min,'); $sheet->mergeCells('B11:C11');
+        $sheet->setCellValue('B11', 'Min,');
+        $sheet->mergeCells('B11:C11');
         $sheet->setCellValue('D11', $minPh !== null ? number_format($minPh, 2, ',', '.') : '-');
 
-        $sheet->setCellValue('B12', 'Max,'); $sheet->mergeCells('B12:C12');
+        $sheet->setCellValue('B12', 'Max,');
+        $sheet->mergeCells('B12:C12');
         $sheet->setCellValue('D12', $maxPh !== null ? number_format($maxPh, 2, ',', '.') : '-');
 
         if ($avgPh !== null && ($avgPh < $phMinSpec || $avgPh > $phMaxSpec)) {
             $sheet->getStyle('D10')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB($yellowFill);
         }
+        if ($minPh !== null && $minPh < $phMinSpec) {
+            $sheet->getStyle('D11')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB($yellowFill);
+        }
+        if ($maxPh !== null && $maxPh > $phMaxSpec) {
+            $sheet->getStyle('D12')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB($yellowFill);
+        }
 
-        $totalPhSampel = $phVals->count() ?: 1;
-        $cntPhUnder = $phVals->filter(fn($v) => $v < $phMinSpec)->count();
-        $pctPhUnder = ($cntPhUnder / $totalPhSampel) * 100;
-        $cntPhInSpec = $phVals->filter(fn($v) => $v >= $phMinSpec && $v <= $phMaxSpec)->count();
-        $pctPhInSpec = ($cntPhInSpec / $totalPhSampel) * 100;
+        $pctPhUnder = (float) ($docData['pct_ph_under'] ?? 0);
+        $pctPhInSpec = (float) ($docData['pct_ph_inspec'] ?? 0);
 
         if ($isGulaKelapa) {
-            $cntPhOver = $phVals->filter(fn($v) => $v > $phMaxSpec)->count();
-            $pctPhOver = ($cntPhOver / $totalPhSampel) * 100;
+            $pctPhOver = (float) ($docData['pct_ph_over'] ?? 0);
 
             $sheet->setCellValue('B13', '%Qty Sample');
             $sheet->mergeCells('B13:B15');
@@ -240,28 +253,26 @@ class LaporanKalkulasiSheetExport implements WithEvents, WithTitle
 
             $rBrix = 16;
         } else {
-            $cntPhOver65_70 = $phVals->filter(fn($v) => $v > 6.50 && $v <= 7.00)->count();
-            $pctPhOver65_70 = ($cntPhOver65_70 / $totalPhSampel) * 100;
-            $cntPhOver70 = $phVals->filter(fn($v) => $v > 7.00)->count();
-            $pctPhOver70 = ($cntPhOver70 / $totalPhSampel) * 100;
+            $pctPhOver65_70 = (float) ($docData['pct_ph_over_65_70'] ?? 0);
+            $pctPhOver70 = (float) ($docData['pct_ph_over_70'] ?? 0);
 
             $sheet->setCellValue('B13', '%Qty Sample');
             $sheet->mergeCells('B13:B16');
             $sheet->getStyle('B13:B16')->getAlignment()->setVertical(Alignment::VERTICAL_CENTER)->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
-            $sheet->setCellValue('C13', 'pH Under 5,50 (#)');
+            $sheet->setCellValue('C13', 'pH Under ' . number_format($phMinSpec, 2, ',', '.') . ' (#)');
             $sheet->setCellValue('D13', number_format($pctPhUnder, 0) . '%');
             if ($pctPhUnder > 0) $sheet->getStyle('D13')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB($yellowFill);
 
-            $sheet->setCellValue('C14', 'pH Sesuai Standar (5,50 - 6,50) (#)');
+            $sheet->setCellValue('C14', 'pH Sesuai Standar (' . number_format($phMinSpec, 2, ',', '.') . ' - ' . number_format($phMaxSpec, 2, ',', '.') . ') (#)');
             $sheet->setCellValue('D14', number_format($pctPhInSpec, 0) . '%');
             if ($pctPhInSpec > 0) $sheet->getStyle('D14')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB($greenFill);
 
-            $sheet->setCellValue('C15', 'pH Over 6,50-7,00 (#)');
+            $sheet->setCellValue('C15', 'pH Over ' . number_format($phMaxSpec, 2, ',', '.') . '-' . number_format($phMaxSpec + 0.50, 2, ',', '.') . ' (#)');
             $sheet->setCellValue('D15', number_format($pctPhOver65_70, 0) . '%');
             if ($pctPhOver65_70 > 0) $sheet->getStyle('D15')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB($yellowFill);
 
-            $sheet->setCellValue('C16', 'pH Over 7,00 (#)');
+            $sheet->setCellValue('C16', 'pH Over ' . number_format($phMaxSpec + 0.50, 2, ',', '.') . ' (#)');
             $sheet->setCellValue('D16', number_format($pctPhOver70, 0) . '%');
             if ($pctPhOver70 > 0) $sheet->getStyle('D16')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB($yellowFill);
 
@@ -274,38 +285,41 @@ class LaporanKalkulasiSheetExport implements WithEvents, WithTitle
         $sheet->getStyle("B{$rBrix}:E{$rBrix}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB($subHeaderFill);
         $sheet->getStyle("B{$rBrix}:E{$rBrix}")->getFont()->setBold(true);
 
-        $avgBrix = $brixVals->isNotEmpty() ? $brixVals->avg() : null;
-        $minBrix = $brixVals->isNotEmpty() ? $brixVals->min() : null;
-        $maxBrix = $brixVals->isNotEmpty() ? $brixVals->max() : null;
+        $avgBrix = $docData['avg_brix'] ?? ($brixVals->isNotEmpty() ? $brixVals->avg() : null);
+        $minBrix = $docData['min_brix'] ?? ($brixVals->isNotEmpty() ? $brixVals->min() : null);
+        $maxBrix = $docData['max_brix'] ?? ($brixVals->isNotEmpty() ? $brixVals->max() : null);
 
-        $sheet->setCellValue('B' . ($rBrix + 1), 'Avg,'); $sheet->mergeCells('B' . ($rBrix + 1) . ':C' . ($rBrix + 1));
+        $sheet->setCellValue('B' . ($rBrix + 1), 'Avg,');
+        $sheet->mergeCells('B' . ($rBrix + 1) . ':C' . ($rBrix + 1));
         $sheet->setCellValue('D' . ($rBrix + 1), $avgBrix !== null ? number_format($avgBrix, 1, ',', '.') : '-');
 
-        $sheet->setCellValue('B' . ($rBrix + 2), 'Min,'); $sheet->mergeCells('B' . ($rBrix + 2) . ':C' . ($rBrix + 2));
+        $sheet->setCellValue('B' . ($rBrix + 2), 'Min,');
+        $sheet->mergeCells('B' . ($rBrix + 2) . ':C' . ($rBrix + 2));
         $sheet->setCellValue('D' . ($rBrix + 2), $minBrix !== null ? number_format($minBrix, 1, ',', '.') : '-');
 
-        $sheet->setCellValue('B' . ($rBrix + 3), 'Max,'); $sheet->mergeCells('B' . ($rBrix + 3) . ':C' . ($rBrix + 3));
+        $sheet->setCellValue('B' . ($rBrix + 3), 'Max,');
+        $sheet->mergeCells('B' . ($rBrix + 3) . ':C' . ($rBrix + 3));
         $sheet->setCellValue('D' . ($rBrix + 3), $maxBrix !== null ? number_format($maxBrix, 1, ',', '.') : '-');
 
-        if ($avgBrix !== null && $avgBrix < 8.7) {
+        if ($avgBrix !== null && $avgBrix < $brixMinSpec) {
             $sheet->getStyle('D' . ($rBrix + 1))->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB($yellowFill);
         }
+        if ($minBrix !== null && $minBrix < $brixMinSpec) {
+            $sheet->getStyle('D' . ($rBrix + 2))->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB($yellowFill);
+        }
 
-        $totalBrixSampel = $brixVals->count() ?: 1;
-        $cntBrixInSpec = $brixVals->filter(fn($v) => $v >= 8.7)->count();
-        $pctBrixInSpec = ($cntBrixInSpec / $totalBrixSampel) * 100;
-        $cntBrixUnder = $brixVals->filter(fn($v) => $v < 8.7)->count();
-        $pctBrixUnder = ($cntBrixUnder / $totalBrixSampel) * 100;
+        $pctBrixInSpec = (float) ($docData['pct_brix_inspec'] ?? 0);
+        $pctBrixUnder = (float) ($docData['pct_brix_under'] ?? 0);
 
         $sheet->setCellValue('B' . ($rBrix + 4), '%Qty Sample');
         $sheet->mergeCells('B' . ($rBrix + 4) . ':B' . ($rBrix + 5));
         $sheet->getStyle('B' . ($rBrix + 4) . ':B' . ($rBrix + 5))->getAlignment()->setVertical(Alignment::VERTICAL_CENTER)->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
-        $sheet->setCellValue('C' . ($rBrix + 4), 'Brix Sesuai Standar (>= 8,7) (#)');
+        $sheet->setCellValue('C' . ($rBrix + 4), 'Brix Sesuai Standar (>= ' . number_format($brixMinSpec, 1, ',', '.') . ') (#)');
         $sheet->setCellValue('D' . ($rBrix + 4), number_format($pctBrixInSpec, 0) . '%');
         if ($pctBrixInSpec > 0) $sheet->getStyle('D' . ($rBrix + 4))->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB($greenFill);
 
-        $sheet->setCellValue('C' . ($rBrix + 5), 'Brix Under 8,7 (#)');
+        $sheet->setCellValue('C' . ($rBrix + 5), 'Brix Under ' . number_format($brixMinSpec, 1, ',', '.') . ' (#)');
         $sheet->setCellValue('D' . ($rBrix + 5), number_format($pctBrixUnder, 0) . '%');
         if ($pctBrixUnder > 0) $sheet->getStyle('D' . ($rBrix + 5))->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB($yellowFill);
 
@@ -316,40 +330,48 @@ class LaporanKalkulasiSheetExport implements WithEvents, WithTitle
         $sheet->getStyle("B{$rKot}:E{$rKot}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB($subHeaderFill);
         $sheet->getStyle("B{$rKot}:E{$rKot}")->getFont()->setBold(true);
 
-        $avgKotoran = $kotoranVals->isNotEmpty() ? $kotoranVals->avg() : null;
-        $minKotoran = $kotoranVals->isNotEmpty() ? $kotoranVals->min() : null;
-        $maxKotoran = $kotoranVals->isNotEmpty() ? $kotoranVals->max() : null;
+        $avgKotoran = $docData['avg_kotoran'] ?? ($kotoranVals->isNotEmpty() ? $kotoranVals->avg() : null);
+        $minKotoran = $docData['min_kotoran'] ?? ($kotoranVals->isNotEmpty() ? $kotoranVals->min() : null);
+        $maxKotoran = $docData['max_kotoran'] ?? ($kotoranVals->isNotEmpty() ? $kotoranVals->max() : null);
 
-        $sheet->setCellValue('B' . ($rKot + 1), 'Avg,'); $sheet->mergeCells('B' . ($rKot + 1) . ':C' . ($rKot + 1));
+        $sheet->setCellValue('B' . ($rKot + 1), 'Avg,');
+        $sheet->mergeCells('B' . ($rKot + 1) . ':C' . ($rKot + 1));
         $sheet->setCellValue('D' . ($rKot + 1), $avgKotoran !== null ? number_format($avgKotoran, 2, ',', '.') : '-');
+        if ($avgKotoran !== null && $avgKotoran > $kotMaxSpec) {
+            $sheet->getStyle('D' . ($rKot + 1))->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB($yellowFill);
+        }
 
-        $sheet->setCellValue('B' . ($rKot + 2), 'Min,'); $sheet->mergeCells('B' . ($rKot + 2) . ':C' . ($rKot + 2));
+        $sheet->setCellValue('B' . ($rKot + 2), 'Min,');
+        $sheet->mergeCells('B' . ($rKot + 2) . ':C' . ($rKot + 2));
         $sheet->setCellValue('D' . ($rKot + 2), $minKotoran !== null ? number_format($minKotoran, 2, ',', '.') : '-');
+        if ($minKotoran !== null && $minKotoran > $kotMaxSpec) {
+            $sheet->getStyle('D' . ($rKot + 2))->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB($yellowFill);
+        }
 
-        $sheet->setCellValue('B' . ($rKot + 3), 'Max,'); $sheet->mergeCells('B' . ($rKot + 3) . ':C' . ($rKot + 3));
+        $sheet->setCellValue('B' . ($rKot + 3), 'Max,');
+        $sheet->mergeCells('B' . ($rKot + 3) . ':C' . ($rKot + 3));
         $sheet->setCellValue('D' . ($rKot + 3), $maxKotoran !== null ? number_format($maxKotoran, 2, ',', '.') : '-');
+        if ($maxKotoran !== null && $maxKotoran > $kotMaxSpec) {
+            $sheet->getStyle('D' . ($rKot + 3))->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB($yellowFill);
+        }
 
-        $totalKotSampel = $kotoranVals->count() ?: 1;
-        $cntKotInSpec = $kotoranVals->filter(fn($v) => $v <= 10.0)->count();
-        $pctKotInSpec = ($cntKotInSpec / $totalKotSampel) * 100;
-        $cntKot10_14 = $kotoranVals->filter(fn($v) => $v > 10.0 && $v <= 14.0)->count();
-        $pctKot10_14 = ($cntKot10_14 / $totalKotSampel) * 100;
-        $cntKotOver14 = $kotoranVals->filter(fn($v) => $v > 14.0)->count();
-        $pctKotOver14 = ($cntKotOver14 / $totalKotSampel) * 100;
+        $pctKotInSpec = (float) ($docData['pct_kot_inspec'] ?? 0);
+        $pctKot10_14 = (float) ($docData['pct_kot_10_14'] ?? 0);
+        $pctKotOver14 = (float) ($docData['pct_kot_over_14'] ?? 0);
 
         $sheet->setCellValue('B' . ($rKot + 4), '%Qty Sample');
         $sheet->mergeCells('B' . ($rKot + 4) . ':B' . ($rKot + 6));
         $sheet->getStyle('B' . ($rKot + 4) . ':B' . ($rKot + 6))->getAlignment()->setVertical(Alignment::VERTICAL_CENTER)->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
-        $sheet->setCellValue('C' . ($rKot + 4), 'Kotoran Sesuai Standar (<= 10%) (#)');
+        $sheet->setCellValue('C' . ($rKot + 4), "Kotoran Sesuai Standar (<= {$kotMaxLabel}%) (#)");
         $sheet->setCellValue('D' . ($rKot + 4), number_format($pctKotInSpec, 0) . '%');
         if ($pctKotInSpec > 0) $sheet->getStyle('D' . ($rKot + 4))->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB($greenFill);
 
-        $sheet->setCellValue('C' . ($rKot + 5), '%Qty Sample Kotoran Over 10-14%(#)');
+        $sheet->setCellValue('C' . ($rKot + 5), "%Qty Sample Kotoran Over {$kotMaxLabel}-{$kotUpperLabel}%(#)");
         $sheet->setCellValue('D' . ($rKot + 5), number_format($pctKot10_14, 0) . '%');
         if ($pctKot10_14 > 0) $sheet->getStyle('D' . ($rKot + 5))->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB($yellowFill);
 
-        $sheet->setCellValue('C' . ($rKot + 6), '%Qty Sample Kotoran Over 14%(#)');
+        $sheet->setCellValue('C' . ($rKot + 6), "%Qty Sample Kotoran Over {$kotUpperLabel}%(#)");
         $sheet->setCellValue('D' . ($rKot + 6), number_format($pctKotOver14, 0) . '%');
         if ($pctKotOver14 > 0) $sheet->getStyle('D' . ($rKot + 6))->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB($yellowFill);
 
@@ -380,30 +402,36 @@ class LaporanKalkulasiSheetExport implements WithEvents, WithTitle
         $sheet->getStyle("G{$rKa}:I{$rKa}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB($subHeaderFill);
         $sheet->getStyle("G{$rKa}:I{$rKa}")->getFont()->setBold(true);
 
-        $avgKa = $kaVals->isNotEmpty() ? $kaVals->avg() : null;
-        $minKa = $kaVals->isNotEmpty() ? $kaVals->min() : null;
-        $maxKa = $kaVals->isNotEmpty() ? $kaVals->max() : null;
+        $avgKa = $docData['avg_ka'] ?? ($kaVals->isNotEmpty() ? $kaVals->avg() : null);
+        $minKa = $docData['min_ka'] ?? ($kaVals->isNotEmpty() ? $kaVals->min() : null);
+        $maxKa = $docData['max_ka'] ?? ($kaVals->isNotEmpty() ? $kaVals->max() : null);
 
         $sheet->setCellValue('G' . ($rKa + 1), 'Avg,');
         $sheet->setCellValue('H' . ($rKa + 1), $avgKa !== null ? number_format($avgKa, 2, ',', '.') : '-');
+        if ($avgKa !== null && $avgKa > $kaMaxSpec) {
+            $sheet->getStyle('H' . ($rKa + 1))->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB($yellowFill);
+        }
 
         $sheet->setCellValue('G' . ($rKa + 2), 'Min,');
         $sheet->setCellValue('H' . ($rKa + 2), $minKa !== null ? number_format($minKa, 2, ',', '.') : '-');
+        if ($minKa !== null && $minKa > $kaMaxSpec) {
+            $sheet->getStyle('H' . ($rKa + 2))->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB($yellowFill);
+        }
 
         $sheet->setCellValue('G' . ($rKa + 3), 'Max,');
         $sheet->setCellValue('H' . ($rKa + 3), $maxKa !== null ? number_format($maxKa, 2, ',', '.') : '-');
+        if ($maxKa !== null && $maxKa > $kaMaxSpec) {
+            $sheet->getStyle('H' . ($rKa + 3))->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB($yellowFill);
+        }
 
-        $totalKaSampel = $kaVals->count() ?: 1;
-        $cntKaInSpec = $kaVals->filter(fn($v) => $v <= $kaMaxSpec)->count();
-        $pctKaInSpec = ($cntKaInSpec / $totalKaSampel) * 100;
-        $cntKaOver = $kaVals->filter(fn($v) => $v > $kaMaxSpec)->count();
-        $pctKaOver = ($cntKaOver / $totalKaSampel) * 100;
+        $pctKaInSpec = (float) ($docData['pct_ka_inspec'] ?? 0);
+        $pctKaOver = (float) ($docData['pct_ka_over'] ?? 0);
 
-        $sheet->setCellValue('G' . ($rKa + 4), '%Qty Sample KA Sesuai Standar (<= ' . number_format($kaMaxSpec, 0, ',', '.') . '%) (#)');
+        $sheet->setCellValue('G' . ($rKa + 4), "%Qty Sample KA Sesuai Standar (<= {$kaMaxLabel}%) (#)");
         $sheet->setCellValue('H' . ($rKa + 4), number_format($pctKaInSpec, 2, ',', '.') . '%');
         if ($pctKaInSpec > 0) $sheet->getStyle('H' . ($rKa + 4))->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB($greenFill);
 
-        $sheet->setCellValue('G' . ($rKa + 5), '%Qty Sample KA Over ' . number_format($kaMaxSpec, 0, ',', '.') . '% (#)');
+        $sheet->setCellValue('G' . ($rKa + 5), "%Qty Sample KA Over {$kaMaxLabel}% (#)");
         $sheet->setCellValue('H' . ($rKa + 5), number_format($pctKaOver, 2, ',', '.') . '%');
         if ($pctKaOver > 0) $sheet->getStyle('H' . ($rKa + 5))->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB($yellowFill);
 
@@ -526,7 +554,7 @@ class LaporanKalkulasiSheetExport implements WithEvents, WithTitle
         $sheet->getStyle('B11:D11')->getFont()->setBold(true)->setSize(10);
         $sheet->getStyle('B11:D11')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
-        $fisikHeaderTitle = ($docData['kemasan_type'] === 'cair') ? 'Pengecekan Fisik Material' : 'Pengecekan Fisik';
+        $fisikHeaderTitle = 'Pengecekan Fisik';
         $sheet->setCellValue('E11', $fisikHeaderTitle);
         $sheet->mergeCells('E11:H11');
         $sheet->getStyle('E11:H11')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB($headerFill);
@@ -540,31 +568,18 @@ class LaporanKalkulasiSheetExport implements WithEvents, WithTitle
         $sheet->getStyle('B12:D12')->getFont()->setBold(true);
         $sheet->getStyle('B12:D12')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
-        if ($docData['kemasan_type'] === 'cair') {
-            $sheet->setCellValue('E12', 'Spesifikasi'); $sheet->mergeCells('E12:F12');
-            $sheet->setCellValue('G12', 'Kondisi'); $sheet->mergeCells('G12:H12');
-            $sheet->getStyle('E12:H12')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB($subHeaderFill);
-            $sheet->getStyle('E12:H12')->getFont()->setBold(true);
-            $sheet->getStyle('E12:H12')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-        } elseif ($docData['kemasan_type'] === 'drum') {
-            $sheet->setCellValue('E12', 'Kriteria');
-            $sheet->setCellValue('F12', 'Drum');
-            $sheet->setCellValue('G12', '%'); $sheet->mergeCells('G12:H12');
-            $sheet->getStyle('E12:H12')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB($subHeaderFill);
-            $sheet->getStyle('E12:H12')->getFont()->setBold(true);
-            $sheet->getStyle('E12:H12')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-        } else {
-            $sheet->setCellValue('E12', 'Kriteria / Fisik Zak');
-            $sheet->setCellValue('F12', 'Qty Zak');
-            $sheet->setCellValue('G12', '%'); $sheet->mergeCells('G12:H12');
-            $sheet->getStyle('E12:H12')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB($subHeaderFill);
-            $sheet->getStyle('E12:H12')->getFont()->setBold(true);
-            $sheet->getStyle('E12:H12')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-        }
+        $sheet->setCellValue('E12', 'Kriteria');
+        $sheet->setCellValue('F12', 'Kondisi');
+        $sheet->setCellValue('G12', 'Keterangan');
+        $sheet->mergeCells('G12:H12');
+        $sheet->getStyle('E12:H12')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB($subHeaderFill);
+        $sheet->getStyle('E12:H12')->getFont()->setBold(true);
+        $sheet->getStyle('E12:H12')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
         // Subheader Row 13 for Kondisi Mobil
         $sheet->setCellValue('B13', 'Spesifikasi');
-        $sheet->setCellValue('C13', 'Kondisi'); $sheet->mergeCells('C13:D13');
+        $sheet->setCellValue('C13', 'Kondisi');
+        $sheet->mergeCells('C13:D13');
         $sheet->getStyle('B13:D13')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB($subHeaderFill);
         $sheet->getStyle('B13:D13')->getFont()->setBold(true);
         $sheet->getStyle('C13:D13')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
@@ -596,60 +611,55 @@ class LaporanKalkulasiSheetExport implements WithEvents, WithTitle
         $sheet->mergeCells("B{$rMobil}:D{$rMobil}");
         $sheet->getStyle("B{$rMobil}")->getFont()->setItalic(true);
 
-        // Rows Fisik Kemasan (Rows 13-20 on Cols E-H)
+        // Rows Fisik Kemasan & Fisik Raw (disamakan persis dengan sistem Detail Identitas)
         $rFisik = 13;
-        if ($docData['kemasan_type'] === 'cair') {
-            $sheet->setCellValue("E{$rFisik}", 'Bening, tidak berbau'); $sheet->mergeCells("E{$rFisik}:F{$rFisik}");
-            $sheet->setCellValue("G{$rFisik}", '√'); $sheet->mergeCells("G{$rFisik}:H{$rFisik}");
-            $sheet->getStyle("G{$rFisik}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-            $rFisik++;
-            $sheet->setCellValue("E{$rFisik}", 'Tidak berbuih'); $sheet->mergeCells("E{$rFisik}:F{$rFisik}");
-            $sheet->setCellValue("G{$rFisik}", '√'); $sheet->mergeCells("G{$rFisik}:H{$rFisik}");
-            $sheet->getStyle("G{$rFisik}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-            $rFisik++;
-            $sheet->setCellValue("E{$rFisik}", 'Note: √= Ya       ×= Tidak'); $sheet->mergeCells("E{$rFisik}:H{$rFisik}");
-            $sheet->getStyle("E{$rFisik}")->getFont()->setItalic(true);
-            $rFisik++;
-        } elseif ($docData['kemasan_type'] === 'drum') {
-            $drumItems = [
-                ['Kotor', $docData['fisik_kemasan']['kotor'] ?? '-'],
-                ['Kembung', $docData['fisik_kemasan']['kembung'] ?? '-'],
-                ['Rusak', $docData['fisik_kemasan']['rusak'] ?? '-'],
-            ];
-            foreach ($drumItems as $it) {
-                $sheet->setCellValue("E{$rFisik}", $it[0]);
-                $sheet->setCellValue("F{$rFisik}", $it[1]);
-                $sheet->setCellValue("G{$rFisik}", '-'); $sheet->mergeCells("G{$rFisik}:H{$rFisik}");
-                $sheet->getStyle("F{$rFisik}:G{$rFisik}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-                $rFisik++;
-            }
-            $sheet->setCellValue("E{$rFisik}", 'Total Bagus');
-            $sheet->setCellValue("F{$rFisik}", $docData['fisik_kemasan']['total_bagus'] ?? '-'); $sheet->mergeCells("F{$rFisik}:H{$rFisik}");
-            $sheet->getStyle("E{$rFisik}:F{$rFisik}")->getFont()->setBold(true);
-            $sheet->getStyle("F{$rFisik}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-            $rFisik++;
-        } else {
-            $zakItems = [
-                ['Kotor', $docData['fisik_kemasan']['kotor'] ?? '-'],
-                ['Berair / Basah', $docData['fisik_kemasan']['berair'] !== '-' ? $docData['fisik_kemasan']['berair'] : ($docData['fisik_kemasan']['basah'] ?? '-')],
-                ['Warna', $docData['fisik_kemasan']['warna'] ?? '-'],
-                ['Campuran', $docData['fisik_kemasan']['campuran'] ?? '-'],
-                ['Aroma', $docData['fisik_kemasan']['aroma'] ?? '-'],
-                ['Rusak / Robek', $docData['fisik_kemasan']['rusak'] ?? '-'],
-            ];
-            foreach ($zakItems as $it) {
-                $sheet->setCellValue("E{$rFisik}", $it[0]);
-                $sheet->setCellValue("F{$rFisik}", $it[1]);
-                $sheet->setCellValue("G{$rFisik}", '-'); $sheet->mergeCells("G{$rFisik}:H{$rFisik}");
-                $sheet->getStyle("F{$rFisik}:G{$rFisik}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-                $rFisik++;
-            }
-            $sheet->setCellValue("E{$rFisik}", 'Total Bagus');
-            $sheet->setCellValue("F{$rFisik}", $docData['fisik_kemasan']['total_bagus'] ?? '-'); $sheet->mergeCells("F{$rFisik}:H{$rFisik}");
-            $sheet->getStyle("E{$rFisik}:F{$rFisik}")->getFont()->setBold(true);
-            $sheet->getStyle("F{$rFisik}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+        $sheet->setCellValue("E{$rFisik}", 'Sample Fisik Kemasan');
+        $sheet->mergeCells("E{$rFisik}:H{$rFisik}");
+        $sheet->getStyle("E{$rFisik}:H{$rFisik}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB($subHeaderFill);
+        $sheet->getStyle("E{$rFisik}:H{$rFisik}")->getFont()->setBold(true);
+        $sheet->getStyle("E{$rFisik}:H{$rFisik}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+        $rFisik++;
+
+        foreach ($docData['fisik_kemasan_items'] ?? [] as $fk) {
+            $sheet->setCellValue("E{$rFisik}", $fk['status']);
+            $sheet->setCellValue("F{$rFisik}", $fk['symbol']);
+            $sheet->setCellValue("G{$rFisik}", $fk['keterangan']);
+            $sheet->mergeCells("G{$rFisik}:H{$rFisik}");
+            $sheet->getStyle("F{$rFisik}:G{$rFisik}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+            $sheet->getStyle("F{$rFisik}")->getFont()->setBold(true);
             $rFisik++;
         }
+
+        if (!empty($docData['fisik_kemasan_lain'])) {
+            $sheet->setCellValue("E{$rFisik}", 'Lain-lain');
+            $sheet->setCellValue("F{$rFisik}", '-');
+            $sheet->setCellValue("G{$rFisik}", $docData['fisik_kemasan_lain']);
+            $sheet->mergeCells("G{$rFisik}:H{$rFisik}");
+            $sheet->getStyle("F{$rFisik}:G{$rFisik}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+            $rFisik++;
+        }
+
+        $sheet->setCellValue("E{$rFisik}", 'Sample Fisik Raw');
+        $sheet->mergeCells("E{$rFisik}:H{$rFisik}");
+        $sheet->getStyle("E{$rFisik}:H{$rFisik}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB($subHeaderFill);
+        $sheet->getStyle("E{$rFisik}:H{$rFisik}")->getFont()->setBold(true);
+        $sheet->getStyle("E{$rFisik}:H{$rFisik}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+        $rFisik++;
+
+        foreach ($docData['fisik_raw_items'] ?? [] as $fr) {
+            $sheet->setCellValue("E{$rFisik}", $fr['status']);
+            $sheet->setCellValue("F{$rFisik}", $fr['symbol']);
+            $sheet->setCellValue("G{$rFisik}", $fr['keterangan']);
+            $sheet->mergeCells("G{$rFisik}:H{$rFisik}");
+            $sheet->getStyle("F{$rFisik}:G{$rFisik}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+            $sheet->getStyle("F{$rFisik}")->getFont()->setBold(true);
+            $rFisik++;
+        }
+
+        $sheet->setCellValue("E{$rFisik}", 'Note: √ = Baik / Sesuai       × = Bermasalah / Tidak Sesuai');
+        $sheet->mergeCells("E{$rFisik}:H{$rFisik}");
+        $sheet->getStyle("E{$rFisik}")->getFont()->setItalic(true);
+        $rFisikEnd = $rFisik;
 
         // Dokumen & Identitas (Rows 22-30 on Cols B-D)
         $rDok = 22;
@@ -661,7 +671,8 @@ class LaporanKalkulasiSheetExport implements WithEvents, WithTitle
         $rDok++;
 
         $sheet->setCellValue("B{$rDok}", 'Dokumen');
-        $sheet->setCellValue("C{$rDok}", 'Ada / Tidak'); $sheet->mergeCells("C{$rDok}:D{$rDok}");
+        $sheet->setCellValue("C{$rDok}", 'Ada / Tidak');
+        $sheet->mergeCells("C{$rDok}:D{$rDok}");
         $sheet->getStyle("B{$rDok}:D{$rDok}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB($subHeaderFill);
         $sheet->getStyle("B{$rDok}:D{$rDok}")->getFont()->setBold(true);
         $sheet->getStyle("C{$rDok}:D{$rDok}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
@@ -689,8 +700,9 @@ class LaporanKalkulasiSheetExport implements WithEvents, WithTitle
         $sheet->mergeCells("B{$rDok}:D{$rDok}");
         $sheet->getStyle("B{$rDok}")->getFont()->setItalic(true);
 
-        // Serah Terima Sampel & Disposisi (Rows 22-28 on Cols E-H)
-        $rSt = 22;
+        // Serah Terima Sampel & Disposisi (Cols E-H, di bawah Pengecekan Fisik)
+        $rStStart = max(22, $rFisikEnd + 2);
+        $rSt = $rStStart;
         $sheet->setCellValue("E{$rSt}", 'Serah Terima Sampel');
         $sheet->mergeCells("E{$rSt}:H{$rSt}");
         $sheet->getStyle("E{$rSt}:H{$rSt}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB($headerFill);
@@ -721,16 +733,20 @@ class LaporanKalkulasiSheetExport implements WithEvents, WithTitle
         $sheet->getStyle("F{$rSt}:H{$rSt}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
         $rSt++;
 
-        $sheet->setCellValue("E{$rSt}", 'Disposisi'); $sheet->mergeCells("E{$rSt}:F{$rSt}");
-        $sheet->setCellValue("G{$rSt}", $docData['serah_terima']['disposisi'] ?? 'Belum Disposisi'); $sheet->mergeCells("G{$rSt}:H{$rSt}");
+        $sheet->setCellValue("E{$rSt}", 'Disposisi');
+        $sheet->mergeCells("E{$rSt}:F{$rSt}");
+        $sheet->setCellValue("G{$rSt}", $docData['serah_terima']['disposisi'] ?? 'Belum Disposisi');
+        $sheet->mergeCells("G{$rSt}:H{$rSt}");
         $sheet->getStyle("E{$rSt}")->getFont()->setBold(true);
         $sheet->getStyle("G{$rSt}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
         $sheet->getStyle("G{$rSt}")->getFont()->setBold(true);
         $rSt++;
 
         if (!empty($docData['serah_terima']['group']) && $docData['serah_terima']['group'] !== '-') {
-            $sheet->setCellValue("E{$rSt}", 'Group'); $sheet->mergeCells("E{$rSt}:F{$rSt}");
-            $sheet->setCellValue("G{$rSt}", $docData['serah_terima']['group']); $sheet->mergeCells("G{$rSt}:H{$rSt}");
+            $sheet->setCellValue("E{$rSt}", 'Group');
+            $sheet->mergeCells("E{$rSt}:F{$rSt}");
+            $sheet->setCellValue("G{$rSt}", $docData['serah_terima']['group']);
+            $sheet->mergeCells("G{$rSt}:H{$rSt}");
             $sheet->getStyle("E{$rSt}")->getFont()->setBold(true);
             $sheet->getStyle("G{$rSt}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
             $sheet->getStyle("G{$rSt}")->getFont()->setBold(true);
@@ -738,9 +754,12 @@ class LaporanKalkulasiSheetExport implements WithEvents, WithTitle
         }
 
         // Apply borders on left block
-        $leftMaxRow = max($rDok, $rSt);
-        $sheet->getStyle("B11:D{$rDok}")->applyFromArray($thinBorder);
-        $sheet->getStyle("E11:H{$rSt}")->applyFromArray($thinBorder);
+        $rStEnd = $rSt - 1;
+        $leftMaxRow = max($rDok, $rStEnd);
+        $sheet->getStyle("B11:D{$rMobil}")->applyFromArray($thinBorder);
+        $sheet->getStyle("B22:D{$rDok}")->applyFromArray($thinBorder);
+        $sheet->getStyle("E11:H{$rFisikEnd}")->applyFromArray($thinBorder);
+        $sheet->getStyle("E{$rStStart}:H{$rStEnd}")->applyFromArray($thinBorder);
 
         // 4. Right Block: Analisis Table (Columns J onwards)
         $startColIdx = 10; // Column J
@@ -821,9 +840,12 @@ class LaporanKalkulasiSheetExport implements WithEvents, WithTitle
         // 5. Signatures Block (Below tables)
         $rSig = max($leftMaxRow, $currR) + 2;
 
-        $sheet->setCellValue("B{$rSig}", 'Disampling oleh,'); $sheet->mergeCells("B{$rSig}:D{$rSig}");
-        $sheet->setCellValue("G{$rSig}", 'Dianalisis oleh,'); $sheet->mergeCells("G{$rSig}:I{$rSig}");
-        $sheet->setCellValue("L{$rSig}", 'Dicek oleh,'); $sheet->mergeCells("L{$rSig}:N{$rSig}");
+        $sheet->setCellValue("B{$rSig}", 'Disampling oleh,');
+        $sheet->mergeCells("B{$rSig}:D{$rSig}");
+        $sheet->setCellValue("G{$rSig}", 'Dianalisis oleh,');
+        $sheet->mergeCells("G{$rSig}:I{$rSig}");
+        $sheet->setCellValue("L{$rSig}", 'Dicek oleh,');
+        $sheet->mergeCells("L{$rSig}:N{$rSig}");
         $sheet->getStyle("B{$rSig}:N{$rSig}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
         $sheet->getStyle("B{$rSig}:N{$rSig}")->getFont()->setBold(true);
 
@@ -838,9 +860,12 @@ class LaporanKalkulasiSheetExport implements WithEvents, WithTitle
         $sheet->getStyle("B{$rSigName}:N{$rSigName}")->getFont()->setBold(true);
 
         $rSigRole = $rSigName + 1;
-        $sheet->setCellValue("B{$rSigRole}", 'QC Field'); $sheet->mergeCells("B{$rSigRole}:D{$rSigRole}");
-        $sheet->setCellValue("G{$rSigRole}", 'QC Analis'); $sheet->mergeCells("G{$rSigRole}:I{$rSigRole}");
-        $sheet->setCellValue("L{$rSigRole}", 'Staff / SPV / MNG QC'); $sheet->mergeCells("L{$rSigRole}:N{$rSigRole}");
+        $sheet->setCellValue("B{$rSigRole}", 'QC Field');
+        $sheet->mergeCells("B{$rSigRole}:D{$rSigRole}");
+        $sheet->setCellValue("G{$rSigRole}", 'QC Analis');
+        $sheet->mergeCells("G{$rSigRole}:I{$rSigRole}");
+        $sheet->setCellValue("L{$rSigRole}", 'Staff / SPV / MNG QC');
+        $sheet->mergeCells("L{$rSigRole}:N{$rSigRole}");
         $sheet->getStyle("B{$rSigRole}:N{$rSigRole}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
         // Document Code Watermark
@@ -854,7 +879,7 @@ class LaporanKalkulasiSheetExport implements WithEvents, WithTitle
         $sheet->getColumnDimension('B')->setWidth(18);
         $sheet->getColumnDimension('C')->setWidth(12);
         $sheet->getColumnDimension('D')->setWidth(12);
-        $sheet->getColumnDimension('E')->setWidth(18);
+        $sheet->getColumnDimension('E')->setWidth(25);
         $sheet->getColumnDimension('F')->setWidth(10);
         $sheet->getColumnDimension('G')->setWidth(10);
         $sheet->getColumnDimension('H')->setWidth(10);

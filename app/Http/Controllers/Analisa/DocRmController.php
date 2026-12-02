@@ -335,18 +335,20 @@ class DocRmController extends Controller
             'matriks_bahan'     => $dataDokumen?->kesesuaian_matriks_bahan === 'yes' ? '√' : ($dataDokumen?->kesesuaian_matriks_bahan === 'no' ? '×' : '-'),
         ];
 
-        // Sampling fisik kemasan
+        // Sampling fisik kemasan & raw (disamakan persis dengan tampilan sistem Detail Identitas)
+        $isGaram = ($identitas->material_category === 'garam') || ($templateType === 'garam');
+        $physicalCheck = $this->buildPhysicalCheckData($dataKemasan, $dataRaw, $isGaram);
         $fisikKemasan = [
-            'leleh'       => $dataKemasan?->keterangan_leleh ?? ($dataKemasan?->leleh ?? '-'),
-            'kotor'       => $dataKemasan?->kotor ?? '-',
-            'berair'      => $dataKemasan?->berair ?? '-',
-            'basah'       => $dataKemasan?->basah ?? '-',
-            'warna'       => $dataKemasan?->warna ?? ($dataRaw?->warna ?? '-'),
-            'campuran'    => $dataKemasan?->campuran ?? '-',
-            'aroma'       => $dataKemasan?->aroma ?? ($dataRaw?->aroma ?? '-'),
-            'rusak'       => $dataKemasan?->rusak ?? '-',
-            'kembung'     => $dataKemasan?->kembung ?? '-',
-            'lain_lain'   => $dataKemasan?->lain_lain ?? '-',
+            'leleh'       => $dataKemasan?->keterangan_sesuai_std ?: '-',
+            'kotor'       => $physicalCheck['kemasan_map']['kotor']['display'] ?? '-',
+            'berair'      => $physicalCheck['kemasan_map']['berair']['display'] ?? '-',
+            'basah'       => $physicalCheck['kemasan_map']['basah']['display'] ?? '-',
+            'warna'       => $physicalCheck['raw_map']['warna']['display'] ?? '-',
+            'campuran'    => $physicalCheck['kemasan_map']['campuran']['display'] ?? '-',
+            'aroma'       => $physicalCheck['raw_map']['aroma']['display'] ?? '-',
+            'rusak'       => $physicalCheck['kemasan_map']['rusak']['display'] ?? '-',
+            'kembung'     => '-',
+            'lain_lain'   => $physicalCheck['kemasan_lain'] ?? '-',
             'zak_pupuk'   => '-',
             'zak_kimia'   => '-',
             'zak_ternak'  => '-',
@@ -357,14 +359,14 @@ class DocRmController extends Controller
         // Serah terima & Disposisi
         $jamSampling = $konfirmasi?->waktu_kedatangan ? Carbon::parse($konfirmasi->waktu_kedatangan)->format('H:i') : '-';
         $latestLongTerm = $identitas->analisaLongTerm->last();
-        $disposisiVal = $identitas->disposisi 
-            ?: ($latestLongTerm?->disposisi 
-            ?: ($accumulatedSamples->last()?->disposisi 
-            ?: ($accumulatedSamples->first()?->disposisi ?: 'Belum Disposisi')));
-        $groupVal = $identitas->group 
-            ?: ($latestLongTerm?->group 
-            ?: ($accumulatedSamples->last()?->group 
-            ?: ($accumulatedSamples->first()?->group ?: '-')));
+        $disposisiVal = $identitas->disposisi
+            ?: ($latestLongTerm?->disposisi
+                ?: ($accumulatedSamples->last()?->disposisi
+                    ?: ($accumulatedSamples->first()?->disposisi ?: 'Belum Disposisi')));
+        $groupVal = $identitas->group
+            ?: ($latestLongTerm?->group
+                ?: ($accumulatedSamples->last()?->group
+                    ?: ($accumulatedSamples->first()?->group ?: '-')));
 
         $serahTerima = [
             'jam_sampling'    => $jamSampling,
@@ -372,21 +374,31 @@ class DocRmController extends Controller
             'jumlah_sampling' => $sampleCount > 0 ? $sampleCount . ' Sampel' : '-',
             'jam_resampling'  => '-',
             'ttd_resampling'  => '-',
-            'jumlah_resampling'=> '-',
+            'jumlah_resampling' => '-',
             'disposisi'       => $disposisiVal,
             'group'           => $groupVal,
         ];
 
-        // Tanda tangan
+        // Tanda tangan: Pastikan analis yang tercatat resmi adalah Foreman Lab RM yang memfinalisasi
+        $foremanAnalis = $konfirmasi?->dianalisaBy?->name;
+        if (!$foremanAnalis) {
+            $finalTransaksi = \App\Models\TransaksiAnalisaRM::with('creator')
+                ->where('id_identitas', $identitas->id)
+                ->where('status', 'final')
+                ->latest('updated_at')
+                ->first();
+            $foremanAnalis = $finalTransaksi?->creator?->name;
+        }
+
         $signatures = [
             'qc_field'  => $konfirmasi?->diterimaBy?->name ?? null,
-            'qc_analis' => $konfirmasi?->dianalisaBy?->name ?? null,
+            'qc_analis' => $foremanAnalis,
             'spv'       => null,
         ];
 
-        // Standar Mutu Dinamis untuk keperluan acuan / info (prioritaskan snapshot standar di transaksi analisa)
+        // Standar Mutu Dinamis (prioritaskan snapshot yang tersimpan di DB transaksi jika sudah ada)
         try {
-            $jb = app(RMPMController::class)->resolveMasterJenisBahan($identitas->jenis);
+            $jb = app(\App\Http\Controllers\RMPMController::class)->resolveMasterJenisBahan($identitas->jenis);
             $standards = $jb
                 ? MasterStandarRm::resolveForIdentitas((int) $identitas->id, $jb->id)
                 : collect();
@@ -394,26 +406,38 @@ class DocRmController extends Controller
             $standards = collect();
         }
 
+        $formatThreshold = static function (float $val): string {
+            $rounded = round($val, 2);
+            if (abs($rounded - round($rounded)) < 0.0001) {
+                return number_format($rounded, 0, ',', '.');
+            }
+            return rtrim(rtrim(number_format($rounded, 2, ',', '.'), '0'), ',');
+        };
+
         // 1. Standar pH
         $stdPh = $standards->first(fn($s) => stripos($s->parameter, 'ph') !== false);
-        $phMinStd = $stdPh?->min_standar ?? ($isGulaKelapa ? 5.30 : 5.50);
-        $phMaxStd = $stdPh?->max_standar ?? 6.50;
+        $phMinStd = (float) ($stdPh?->min_standar ?? ($isGulaKelapa ? 5.30 : 5.50));
+        $phMaxStd = (float) ($stdPh?->max_standar ?? 6.50);
         $phStdLabel = number_format($phMinStd, 2, ',', '.') . ' - ' . number_format($phMaxStd, 2, ',', '.');
 
         // 2. Standar Brix
         $stdBrix = $standards->first(fn($s) => stripos($s->parameter, 'brix') !== false);
-        $brixMinStd = $stdBrix?->min_standar ?? 8.7;
-        $brixStdLabel = 'Min. ' . number_format($brixMinStd, 1, ',', '.');
+        $brixMinStd = (float) ($stdBrix?->min_standar ?? 8.7);
+        $brixStdLabel = 'Min. ' . $formatThreshold($brixMinStd);
 
         // 3. Standar %Kotoran
         $stdKot = $standards->first(fn($s) => stripos($s->parameter, 'kotoran') !== false);
-        $kotMaxStd = $stdKot?->max_standar ?? 10.0;
-        $kotStdLabel = 'Max. ' . number_format($kotMaxStd, 0, ',', '.') . '% w/w';
+        $kotMaxStd = (float) ($stdKot?->max_standar ?? 10.0);
+        $kotUpperCut = $kotMaxStd >= 14.0 ? ($kotMaxStd + 4.0) : 14.0;
+        $kotMaxNumLabel = $formatThreshold($kotMaxStd);
+        $kotUpperNumLabel = $formatThreshold($kotUpperCut);
+        $kotStdLabel = 'Max. ' . $kotMaxNumLabel . '% w/w';
 
         // 4. Standar %Kadar Air
         $stdKa = $standards->first(fn($s) => stripos($s->parameter, 'kadar air') !== false || stripos($s->parameter, 'ka') !== false);
-        $kaMaxStd = $stdKa?->max_standar ?? ($isGulaTebu ? 3.0 : 8.0);
-        $kaStdLabel = 'Max. ' . number_format($kaMaxStd, 0, ',', '.') . '%';
+        $kaMaxStd = (float) ($stdKa?->max_standar ?? ($isGulaTebu ? 3.0 : 8.0));
+        $kaMaxNumLabel = $formatThreshold($kaMaxStd);
+        $kaStdLabel = 'Max. ' . $kaMaxNumLabel . '%';
 
         // Hitung persentase statistik khusus Gula (jika diperlukan untuk summary / Gula Tebu & Gula Kelapa)
         $phVals = collect($sampleRows)->pluck('ph')->filter(fn($v) => is_numeric($v))->map(fn($v) => (float)$v)->values();
@@ -433,9 +457,9 @@ class DocRmController extends Controller
         $pctPhOver = ($phVals->filter(fn($v) => $v > $phMaxStd)->count() / $totalPh) * 100;
         $pctPhUnder55 = ($phVals->filter(fn($v) => $v < 5.50)->count() / $totalPh) * 100;
         $pctPhUnder53 = ($phVals->filter(fn($v) => $v < 5.30)->count() / $totalPh) * 100;
-        $pctPhOver65 = ($phVals->filter(fn($v) => $v > 6.50)->count() / $totalPh) * 100;
-        $pctPhOver65_70 = ($phVals->filter(fn($v) => $v > 6.50 && $v <= 7.00)->count() / $totalPh) * 100;
-        $pctPhOver70 = ($phVals->filter(fn($v) => $v > 7.00)->count() / $totalPh) * 100;
+        $pctPhOver65 = ($phVals->filter(fn($v) => $v > $phMaxStd)->count() / $totalPh) * 100;
+        $pctPhOver65_70 = ($phVals->filter(fn($v) => $v > $phMaxStd && $v <= ($phMaxStd + 0.50))->count() / $totalPh) * 100;
+        $pctPhOver70 = ($phVals->filter(fn($v) => $v > ($phMaxStd + 0.50))->count() / $totalPh) * 100;
 
         // Brix Stats
         $avgBrix = $brixVals->isNotEmpty() ? $brixVals->avg() : null;
@@ -454,8 +478,8 @@ class DocRmController extends Controller
         $totalKot = $kotVals->count() ?: 1;
         $pctKotInSpec = ($kotVals->filter(fn($v) => $v <= $kotMaxStd)->count() / $totalKot) * 100;
         $pctKotOver = ($kotVals->filter(fn($v) => $v > $kotMaxStd)->count() / $totalKot) * 100;
-        $pctKot10_14 = ($kotVals->filter(fn($v) => $v > 10.0 && $v <= 14.0)->count() / $totalKot) * 100;
-        $pctKotOver14 = ($kotVals->filter(fn($v) => $v > 14.0)->count() / $totalKot) * 100;
+        $pctKot10_14 = ($kotVals->filter(fn($v) => $v > $kotMaxStd && $v <= $kotUpperCut)->count() / $totalKot) * 100;
+        $pctKotOver14 = ($kotVals->filter(fn($v) => $v > $kotUpperCut)->count() / $totalKot) * 100;
 
         // Organo Stats
         $totalOrgano = $organoVals->count() ?: 1;
@@ -600,10 +624,13 @@ class DocRmController extends Controller
             'sample_count'    => $sampleCount,
 
             // Pengecekan Kedatangan, Fisik, Dokumen
-            'kondisi_mobil'   => $kondisiMobil,
-            'dokumen'         => $dokumenCheck,
-            'fisik_kemasan'   => $fisikKemasan,
-            'serah_terima'    => $serahTerima,
+            'kondisi_mobil'       => $kondisiMobil,
+            'dokumen'             => $dokumenCheck,
+            'fisik_kemasan'       => $fisikKemasan,
+            'fisik_kemasan_items' => $physicalCheck['kemasan_items'],
+            'fisik_kemasan_lain'  => $physicalCheck['kemasan_lain'],
+            'fisik_raw_items'     => $physicalCheck['raw_items'],
+            'serah_terima'        => $serahTerima,
             'signatures'      => $signatures,
 
             // Tabel Analisis Sampel
@@ -612,15 +639,19 @@ class DocRmController extends Controller
             'note'            => $templateMeta['note'],
 
             // Standar Dinamis
-            'ph_min_std'      => $phMinStd,
-            'ph_max_std'      => $phMaxStd,
-            'ph_std_label'    => $phStdLabel,
-            'brix_min_std'    => $brixMinStd,
-            'brix_std_label'  => $brixStdLabel,
-            'kot_max_std'     => $kotMaxStd,
-            'kot_std_label'   => $kotStdLabel,
-            'ka_max_std'      => $kaMaxStd,
-            'ka_std_label'    => $kaStdLabel,
+            'ph_min_std'          => $phMinStd,
+            'ph_max_std'          => $phMaxStd,
+            'ph_std_label'        => $phStdLabel,
+            'brix_min_std'        => $brixMinStd,
+            'brix_std_label'      => $brixStdLabel,
+            'kot_max_std'         => $kotMaxStd,
+            'kot_max_label'       => $kotMaxNumLabel,
+            'kot_upper_cut'       => $kotUpperCut,
+            'kot_upper_label'     => $kotUpperNumLabel,
+            'kot_std_label'       => $kotStdLabel,
+            'ka_max_std'          => $kaMaxStd,
+            'ka_max_label'        => $kaMaxNumLabel,
+            'ka_std_label'        => $kaStdLabel,
 
             // pH Detail
             'avg_ph'          => $avgPh,
@@ -664,6 +695,107 @@ class DocRmController extends Controller
             'max_ka'          => $maxKa,
             'pct_ka_inspec'   => $pctKaInSpec,
             'pct_ka_over'     => $pctKaOver,
+        ];
+    }
+
+    /**
+     * Format data Sample Fisik Kemasan & Sample Fisik Raw agar identik dengan tampilan sistem (Detail Identitas).
+     */
+    private function buildPhysicalCheckData(?object $dataKemasan, ?object $dataRaw, bool $isGaram): array
+    {
+        $formatKet = function ($rawKet): string {
+            if ($rawKet === null || trim((string)$rawKet) === '') {
+                return '-';
+            }
+            $trimmed = trim((string)$rawKet);
+            return is_numeric($trimmed) ? ($trimmed . ' Zak') : $trimmed;
+        };
+
+        $mapItems = function (?object $record, array $configs) use ($formatKet): array {
+            $items = [];
+            $map = [];
+
+            foreach ($configs as $key => $cfg) {
+                $val = $record?->$key;
+                $ketKey = 'keterangan_' . $key;
+                $ket = $formatKet($record?->$ketKey ?? null);
+
+                if ($val === null || $val === '') {
+                    $status = $cfg['label_good'];
+                    $symbol = '-';
+                    $isBad = false;
+                } elseif ($cfg['type'] === 'yes_good') {
+                    if ($val === 'yes') {
+                        $status = $cfg['label_good'];
+                        $symbol = '√';
+                        $isBad = false;
+                    } else {
+                        $status = $cfg['label_bad'];
+                        $symbol = '×';
+                        $isBad = true;
+                    }
+                } else {
+                    if ($val === 'yes') {
+                        $status = $cfg['label_bad'];
+                        $symbol = '×';
+                        $isBad = true;
+                    } else {
+                        $status = $cfg['label_good'];
+                        $symbol = '√';
+                        $isBad = false;
+                    }
+                }
+
+                $display = $symbol === '-'
+                    ? '-'
+                    : ($ket !== '-' ? "{$status} ({$ket})" : $status);
+
+                $entry = [
+                    'key'        => $key,
+                    'status'     => $status,
+                    'symbol'     => $symbol,
+                    'keterangan' => $ket,
+                    'is_bad'     => $isBad,
+                    'display'    => $display,
+                ];
+                $items[] = $entry;
+                $map[$key] = $entry;
+            }
+
+            return ['items' => $items, 'map' => $map];
+        };
+
+        $kemasanConfigs = $isGaram
+            ? [
+                'kotor'      => ['label_good' => 'Tidak Kotor', 'label_bad' => 'Kotor', 'type' => 'yes_bad'],
+                'berair'     => ['label_good' => 'Tidak Berair', 'label_bad' => 'Berair', 'type' => 'yes_bad'],
+                'basah'      => ['label_good' => 'Tidak Basah', 'label_bad' => 'Basah', 'type' => 'yes_bad'],
+                'campuran'   => ['label_good' => 'Tidak Ada Campuran', 'label_bad' => 'Campuran', 'type' => 'yes_bad'],
+                'rusak'      => ['label_good' => 'Tidak Rusak / Robek', 'label_bad' => 'Rusak / Robek', 'type' => 'yes_bad'],
+                'sesuai_std' => ['label_good' => 'Sesuai STD', 'label_bad' => 'Tidak Sesuai STD', 'type' => 'yes_good'],
+            ]
+            : [
+                'kotor'      => ['label_good' => 'Tidak Kotor', 'label_bad' => 'Kotor', 'type' => 'yes_bad'],
+                'rusak'      => ['label_good' => 'Tidak Rusak / Sobek', 'label_bad' => 'Rusak / Sobek', 'type' => 'yes_bad'],
+                'sesuai_std' => ['label_good' => 'Sesuai STD', 'label_bad' => 'Tidak Sesuai STD', 'type' => 'yes_good'],
+            ];
+
+        $rawConfigs = [
+            'sesuai_std' => ['label_good' => 'Fisik Sesuai Standar', 'label_bad' => 'Fisik Tidak Sesuai Standar', 'type' => 'yes_good'],
+            'warna'      => ['label_good' => 'Warna Sesuai Standar', 'label_bad' => 'Warna Tidak Sesuai Standar', 'type' => 'yes_good'],
+            'aroma'      => ['label_good' => 'Aroma Sesuai Standar', 'label_bad' => 'Aroma Tidak Sesuai Standar', 'type' => 'yes_good'],
+        ];
+
+        $kemasanRes = $mapItems($dataKemasan, $kemasanConfigs);
+        $rawRes = $mapItems($dataRaw, $rawConfigs);
+        $kemasanLain = !empty($dataKemasan?->lain_lain) ? trim((string)$dataKemasan->lain_lain) : null;
+
+        return [
+            'kemasan_items' => $kemasanRes['items'],
+            'kemasan_map'   => $kemasanRes['map'],
+            'kemasan_lain'  => $kemasanLain,
+            'raw_items'     => $rawRes['items'],
+            'raw_map'       => $rawRes['map'],
         ];
     }
 }

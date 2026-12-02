@@ -18,6 +18,10 @@ class IdentitasRM extends Model
 
     protected $guarded = [];
 
+    protected $casts = [
+        'exp_date' => 'date',
+    ];
+
     public function transaksiAnalisa()
     {
         return $this->hasMany(TransaksiAnalisaRM::class, 'id_identitas')
@@ -53,6 +57,11 @@ class IdentitasRM extends Model
     public function analisaLongTermHistories()
     {
         return $this->hasMany(AnalisaLongTermHistory::class, 'id_identitas')->orderBy('created_at', 'desc');
+    }
+
+    public function analisaRmLoggers()
+    {
+        return $this->hasMany(\App\Models\AnalisaRmLogger::class, 'id_identitas')->orderBy('created_at', 'desc');
     }
 
     public function analisaShortTerm()

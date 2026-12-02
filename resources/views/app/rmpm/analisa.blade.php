@@ -187,13 +187,18 @@
                                         </button>
                                     </div>
                                     <span id="draftStatusBadge" class="badge bg-warning text-dark fs-6" style="display:none;">
-                                        <i class="mdi mdi-file-document-edit-outline me-1"></i> Status: Tersimpan Sementara (Draft)
+                                        <i class="mdi mdi-file-document-edit-outline me-1"></i> Status: Tersimpan Sementara (Draft)<span id="draftStatusAuthor"></span>
                                     </span>
                                     <span id="finalStatusBadge" class="badge bg-success text-white fs-6" style="display:none;">
                                         <i class="ri-lock-2-line me-1"></i> Status: Final (Terkunci)
                                     </span>
                                 </div>
-                                <div class="d-flex align-items-center gap-2">
+                                <div class="d-flex align-items-center gap-2 flex-wrap">
+                                    @if (auth()->check() && in_array(auth()->user()->role, ['Foreman', 'Supervisor', 'Head Of Dapartement'], true))
+                                        <a href="{{ route('master-fisik-rm.index') }}" target="_blank" class="btn btn-sm btn-outline-primary" title="Kelola Master Data Pilihan Fisik">
+                                            <i class="mdi mdi-cube-outline me-1"></i> Master Fisik
+                                        </a>
+                                    @endif
                                     <button type="button" class="btn btn-sm btn-outline-secondary btn-back-to-setup" title="Kembali ke setup jumlah sampel">
                                         <i class="ri-arrow-left-line me-1"></i> Setup
                                     </button>
@@ -212,6 +217,12 @@
                                         <div class="small mt-0.5 text-muted" id="finalLockedAlertDesc">
                                             Data analisa ini sudah disimpan secara final dan tidak dapat diubah lagi. Anda tetap dapat melihat seluruh riwayat dan lembar hasil perhitungan.
                                         </div>
+                                        @if (!empty($finalizedBy))
+                                        <div class="mt-1 small text-dark fw-medium">
+                                            <i class="ri-user-star-line text-success me-1"></i>
+                                            Disimpan Final Oleh: <span class="badge bg-success-subtle text-success border border-success-subtle">{{ $finalizedBy['role'] }}</span> <strong>{{ $finalizedBy['name'] }}</strong> &bull; <span class="text-muted small">{{ $finalizedBy['time'] }}</span>
+                                        </div>
+                                        @endif
                                     </div>
                                 </div>
                             </div>
@@ -225,6 +236,7 @@
                                         <div class="small mt-0.5 text-muted">
                                             Data analisa masih dalam tahapan simpan sementara. Anda masih dapat mengubah angka atau perhitungan, menyesuaikan sampel/tara, lalu menyimpannya kembali atau menyimpannya secara final.
                                         </div>
+                                        <div id="draftSavedByInfo" class="mt-1 small text-dark fw-medium" style="display:none;"></div>
                                     </div>
                                 </div>
                             </div>
@@ -236,7 +248,11 @@
                                     <div>
                                         <strong class="fs-6">Akses Role Analis Field (QC Field)</strong>
                                         <div class="small mt-0.5 text-muted">
-                                            Sesuai hak akses QC Field, seluruh data input analisa bahan baku bersifat <strong>Read Only</strong> kecuali bagian <strong>Gross Weight</strong>. Anda dapat mengisi nilai Gross Weight dan menyimpannya.
+                                            @if ($hasGrossWeightParam ?? false)
+                                                Sesuai hak akses QC Field, seluruh data input analisa bahan baku bersifat <strong>Read Only</strong> kecuali bagian <strong>Gross Weight</strong>. Anda dapat mengisi nilai Gross Weight dan menyimpannya.
+                                            @else
+                                                Sesuai hak akses QC Field, seluruh data analisa bersifat <strong>Read Only</strong>. Material ini tidak memiliki parameter <strong>Gross Weight</strong> pada Master Standar Mutu.
+                                            @endif
                                         </div>
                                     </div>
                                 </div>
@@ -284,14 +300,23 @@
                     </div>
                 </div>
 
-                {{-- Detail Transaksi / History Analisa Long Term (Jika ada riwayat) --}}
-                @if (isset($histories) && $histories->isNotEmpty())
-                <div class="card shadow-sm mt-4">
-                    <div class="card-header bg-light d-flex justify-content-between align-items-center">
-                        <h5 class="mb-0 fw-semibold text-dark">
-                            <i class="ri-history-line text-primary me-1"></i> Riwayat & Detail Transaksi Analisa
-                        </h5>
-                        <span class="badge bg-info">{{ $histories->count() }} Riwayat</span>
+                {{-- DATA LOGGER SISTEM: Riwayat Input Per Data Analisis --}}
+                @if ((isset($loggers) && $loggers->isNotEmpty()) || (isset($histories) && $histories->isNotEmpty()))
+                <div class="card shadow-sm mt-4 border">
+                    <div class="card-header bg-light d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <div>
+                            <h5 class="mb-0 fw-semibold text-dark">
+                                <i class="mdi mdi-database-eye-outline text-primary me-1"></i> Data Logger Sistem — Riwayat Input Analisis
+                            </h5>
+                            <small class="text-muted">
+                                Rekam historis seluruh akun yang melakukan input data, waktu submit, dan rincian parameter.
+                            </small>
+                        </div>
+                        <div>
+                            <span class="badge bg-primary fs-7">
+                                {{ isset($loggers) && $loggers->isNotEmpty() ? $loggers->count() : $histories->count() }} Aktivitas Tercatat
+                            </span>
+                        </div>
                     </div>
                     <div class="card-body p-0">
                         <div class="table-responsive">
@@ -299,113 +324,202 @@
                                 <thead class="table-light text-muted small text-uppercase">
                                     <tr>
                                         <th style="width: 50px;">#</th>
-                                        <th>Waktu</th>
-                                        <th>User / Analis</th>
-                                        <th>Aksi</th>
-                                        <th>Uji Kristal</th>
-                                        <th>Disposisi</th>
-                                        <th>Group</th>
-                                        <th>Lampiran Foto</th>
+                                        <th>Waktu Input</th>
+                                        <th>Akun / User</th>
+                                        <th>Kategori</th>
+                                        <th>Aksi Sistem</th>
+                                        <th>Disposisi & Group</th>
+                                        <th>Rincian Data yang Diinput</th>
                                         <th>Keterangan</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    @foreach ($histories as $h)
-                                    <tr>
-                                        <td>{{ $loop->iteration }}</td>
-                                        <td>
-                                            <div class="fw-semibold text-dark">
-                                                {{ \Carbon\Carbon::parse($h->created_at)->format('d M Y') }}
-                                            </div>
-                                            <small class="text-muted">
-                                                {{ \Carbon\Carbon::parse($h->created_at)->format('H:i') }} WIB
-                                            </small>
-                                        </td>
-                                        <td>
-                                            <span class="fw-medium text-dark">{{ $h->user->name ?? 'User' }}</span>
-                                            <div class="small text-muted">{{ $h->user->role ?? '-' }}</div>
-                                        </td>
-                                        <td>
-                                            @if ($h->action === 'Simpan Sementara')
-                                                <span class="badge bg-warning text-dark">
-                                                    <i class="mdi mdi-content-save-edit-outline me-1"></i> Draft
-                                                </span>
-                                            @elseif ($h->action === 'Update Disposisi')
-                                                <span class="badge bg-info">
-                                                    <i class="ri-edit-2-line me-1"></i> Update Disposisi
-                                                </span>
-                                            @else
-                                                <span class="badge bg-success">
-                                                    <i class="ri-checkbox-circle-line me-1"></i> Simpan Final
-                                                </span>
-                                            @endif
-                                        </td>
-                                        <td>
-                                            @if ($h->uji_kristal === 'positif')
-                                                <span class="badge bg-danger-subtle text-danger fw-semibold">Positif</span>
-                                            @elseif ($h->uji_kristal === 'negatif')
-                                                <span class="badge bg-success-subtle text-success fw-semibold">Negatif</span>
-                                            @else
-                                                <span class="text-muted">-</span>
-                                            @endif
-                                        </td>
-                                        <td>
-                                            @if ($h->disposisi === 'Release')
-                                                <span class="badge bg-success">{{ $h->disposisi }}</span>
-                                            @elseif ($h->disposisi === 'Release Bersyarat' || $h->disposisi === 'Diterima Bersyarat')
-                                                <span class="badge bg-warning text-dark">{{ $h->disposisi }}</span>
-                                            @elseif ($h->disposisi === 'Reject')
-                                                <span class="badge bg-danger">{{ $h->disposisi }}</span>
-                                            @else
-                                                <span class="text-muted">-</span>
-                                            @endif
-                                        </td>
-                                        <td>
-                                            @if (!empty($h->group))
-                                                <span class="badge bg-primary fs-7">{{ $h->group }}</span>
-                                            @else
-                                                <span class="text-muted">-</span>
-                                            @endif
-                                        </td>
-                                        <td>
-                                            @php $hPhotos = $h->photos; @endphp
-                                            @if (!empty($hPhotos))
-                                                @php
-                                                    $hUrls = array_map(function($p) { return asset('storage/uploads/attachment_analisa/' . $p); }, $hPhotos);
-                                                @endphp
-                                                <div class="d-flex flex-wrap gap-1 align-items-center">
-                                                    @foreach ($hPhotos as $pIdx => $photoPath)
-                                                        @php
-                                                            $photoUrl = asset('storage/uploads/attachment_analisa/' . $photoPath);
-                                                        @endphp
-                                                        <a href="javascript:void(0)" 
-                                                           class="d-inline-block border rounded overflow-hidden btn-preview-photo position-relative shadow-sm" 
-                                                           style="width: 36px; height: 36px; cursor: pointer; transition: transform 0.15s ease;"
-                                                           data-photos='@json($hUrls)'
-                                                           data-index="{{ $pIdx }}"
-                                                           data-title="Lampiran Kristal — Riwayat Analisa ({{ \Carbon\Carbon::parse($h->created_at)->translatedFormat('d M Y H:i') }})"
-                                                           title="Lihat Foto #{{ $pIdx + 1 }}">
-                                                            <img src="{{ $photoUrl }}" alt="Foto {{ $pIdx + 1 }}" style="width: 100%; height: 100%; object-fit: cover;">
-                                                        </a>
-                                                    @endforeach
-                                                    <button type="button" class="btn btn-xs btn-outline-secondary ms-1 py-1 px-2 btn-preview-photo" 
-                                                            style="font-size: 0.75rem;"
-                                                            data-photos='@json($hUrls)'
-                                                            data-index="0"
-                                                            data-title="Lampiran Kristal — Riwayat Analisa ({{ \Carbon\Carbon::parse($h->created_at)->translatedFormat('d M Y H:i') }})"
-                                                            title="Lihat Semua Foto">
-                                                        {{ count($hPhotos) }} Foto
-                                                    </button>
+                                    @if (isset($loggers) && $loggers->isNotEmpty())
+                                        @foreach ($loggers as $log)
+                                        <tr>
+                                            <td>{{ $loop->iteration }}</td>
+                                            <td>
+                                                <div class="fw-semibold text-dark">
+                                                    {{ \Carbon\Carbon::parse($log->created_at)->format('d M Y') }}
                                                 </div>
-                                            @else
-                                                <span class="text-muted">-</span>
-                                            @endif
-                                        </td>
-                                        <td>
-                                            <span class="small text-muted">{{ $h->keterangan ?? '-' }}</span>
-                                        </td>
-                                    </tr>
-                                    @endforeach
+                                                <small class="text-muted">
+                                                    {{ \Carbon\Carbon::parse($log->created_at)->format('H:i') }} WIB
+                                                </small>
+                                            </td>
+                                            <td>
+                                                @php
+                                                    $uName = $log->user_name ?? ($log->user?->name ?? 'User');
+                                                    $uRole = $log->user_role ?? ($log->user?->role ?? '-');
+                                                    $roleBadge = match(strtolower($uRole)) {
+                                                        'foreman' => 'bg-primary-subtle text-primary border border-primary-subtle',
+                                                        'supervisor', 'head of dapartement' => 'bg-purple-subtle text-purple border border-purple-subtle',
+                                                        'analis field' => 'bg-info-subtle text-info border border-info-subtle',
+                                                        'analis rm', 'analis kimia', 'analis mikro' => 'bg-success-subtle text-success border border-success-subtle',
+                                                        default => 'bg-secondary-subtle text-secondary border border-secondary-subtle',
+                                                    };
+                                                @endphp
+                                                <span class="fw-medium text-dark">{{ $uName }}</span>
+                                                <div>
+                                                    <span class="badge {{ $roleBadge }}" style="font-size: 11px;">{{ $uRole }}</span>
+                                                </div>
+                                            </td>
+                                            <td>
+                                                @php
+                                                    $kat = strtolower($log->kategori ?? 'incoming');
+                                                    $katBadge = match($kat) {
+                                                        'sta' => 'bg-info text-white',
+                                                        'monitoring' => 'bg-success text-white',
+                                                        'long-term' => 'bg-dark text-white',
+                                                        default => 'bg-primary text-white',
+                                                    };
+                                                    $katLabel = match($kat) {
+                                                        'sta' => 'STA',
+                                                        'monitoring' => 'Monitoring',
+                                                        'long-term' => 'Long Term',
+                                                        default => 'Incoming',
+                                                    };
+                                                @endphp
+                                                <span class="badge {{ $katBadge }} px-2 py-1">
+                                                    {{ $katLabel }}
+                                                </span>
+                                            </td>
+                                            <td>
+                                                @if (stripos($log->action, 'final') !== false)
+                                                    <span class="badge bg-success">
+                                                        <i class="ri-checkbox-circle-line me-1"></i> {{ $log->action }}
+                                                    </span>
+                                                @elseif (stripos($log->action, 'gross') !== false)
+                                                    <span class="badge bg-info">
+                                                        <i class="ri-scales-3-line me-1"></i> {{ $log->action }}
+                                                    </span>
+                                                @elseif (stripos($log->action, 'disposisi') !== false)
+                                                    <span class="badge bg-primary">
+                                                        <i class="ri-edit-2-line me-1"></i> {{ $log->action }}
+                                                    </span>
+                                                @else
+                                                    <span class="badge bg-warning text-dark">
+                                                        <i class="mdi mdi-content-save-edit-outline me-1"></i> {{ $log->action }}
+                                                    </span>
+                                                @endif
+                                            </td>
+                                            <td>
+                                                @if (!empty($log->disposisi))
+                                                    @php
+                                                        $dispBadge = match($log->disposisi) {
+                                                            'Release' => 'bg-success',
+                                                            'Release Bersyarat', 'Diterima Bersyarat' => 'bg-warning text-dark',
+                                                            'Reject' => 'bg-danger',
+                                                            default => 'bg-secondary',
+                                                        };
+                                                    @endphp
+                                                    <span class="badge {{ $dispBadge }}">{{ $log->disposisi }}</span>
+                                                    @if (!empty($log->group))
+                                                        <span class="badge bg-primary fs-8 ms-1">{{ $log->group }}</span>
+                                                    @endif
+                                                @else
+                                                    <span class="text-muted small">-</span>
+                                                @endif
+                                            </td>
+                                            <td>
+                                                @php $pSummary = $log->parameter_summary; @endphp
+                                                @if (!empty($pSummary) && is_array($pSummary))
+                                                    <div class="d-flex flex-wrap gap-1" style="max-width: 340px;">
+                                                        @foreach ($pSummary as $paramName => $paramVal)
+                                                            <span class="badge bg-light text-dark border small" title="{{ $paramName }}: {{ is_array($paramVal) ? implode(', ', $paramVal) : $paramVal }}">
+                                                                <strong>{{ $paramName }}:</strong> {{ is_array($paramVal) ? implode(', ', array_slice($paramVal, 0, 3)) : $paramVal }}
+                                                            </span>
+                                                        @endforeach
+                                                    </div>
+                                                @else
+                                                    <span class="text-muted small">-</span>
+                                                @endif
+                                            </td>
+                                            <td>
+                                                <span class="small text-muted">{{ $log->keterangan ?? '-' }}</span>
+                                            </td>
+                                        </tr>
+                                        @endforeach
+                                    @elseif (isset($histories) && $histories->isNotEmpty())
+                                        @foreach ($histories as $h)
+                                        <tr>
+                                            <td>{{ $loop->iteration }}</td>
+                                            <td>
+                                                <div class="fw-semibold text-dark">
+                                                    {{ \Carbon\Carbon::parse($h->created_at)->format('d M Y') }}
+                                                </div>
+                                                <small class="text-muted">
+                                                    {{ \Carbon\Carbon::parse($h->created_at)->format('H:i') }} WIB
+                                                </small>
+                                            </td>
+                                            <td>
+                                                <span class="fw-medium text-dark">{{ $h->user->name ?? 'User' }}</span>
+                                                <div>
+                                                    <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle" style="font-size: 11px;">{{ $h->user->role ?? '-' }}</span>
+                                                </div>
+                                            </td>
+                                            <td><span class="badge bg-dark px-2 py-1">Long Term</span></td>
+                                            <td>
+                                                @if ($h->action === 'Simpan Sementara')
+                                                    <span class="badge bg-warning text-dark">
+                                                        <i class="mdi mdi-content-save-edit-outline me-1"></i> Draft
+                                                    </span>
+                                                @elseif ($h->action === 'Update Disposisi')
+                                                    <span class="badge bg-info">
+                                                        <i class="ri-edit-2-line me-1"></i> Update Disposisi
+                                                    </span>
+                                                @else
+                                                    <span class="badge bg-success">
+                                                        <i class="ri-checkbox-circle-line me-1"></i> Simpan Final
+                                                    </span>
+                                                @endif
+                                            </td>
+                                            <td>
+                                                @if ($h->disposisi === 'Release')
+                                                    <span class="badge bg-success">{{ $h->disposisi }}</span>
+                                                @elseif ($h->disposisi === 'Release Bersyarat' || $h->disposisi === 'Diterima Bersyarat')
+                                                    <span class="badge bg-warning text-dark">{{ $h->disposisi }}</span>
+                                                @elseif ($h->disposisi === 'Reject')
+                                                    <span class="badge bg-danger">{{ $h->disposisi }}</span>
+                                                @else
+                                                    <span class="text-muted">-</span>
+                                                @endif
+                                                @if (!empty($h->group))
+                                                    <span class="badge bg-primary fs-8 ms-1">{{ $h->group }}</span>
+                                                @endif
+                                            </td>
+                                            <td>
+                                                <div class="d-flex flex-wrap gap-1 align-items-center">
+                                                    <span class="badge bg-light text-dark border small">
+                                                        <strong>Uji Kristal:</strong> {{ $h->uji_kristal ?? '-' }}
+                                                    </span>
+                                                    @php $hPhotos = $h->photos; @endphp
+                                                    @if (!empty($hPhotos))
+                                                        @php
+                                                            $hUrls = array_map(function($p) { return asset('storage/uploads/attachment_analisa/' . $p); }, $hPhotos);
+                                                        @endphp
+                                                        @foreach ($hPhotos as $pIdx => $photoPath)
+                                                            @php
+                                                                $photoUrl = asset('storage/uploads/attachment_analisa/' . $photoPath);
+                                                            @endphp
+                                                            <a href="javascript:void(0)" 
+                                                               class="d-inline-block border rounded overflow-hidden btn-preview-photo position-relative shadow-sm" 
+                                                               style="width: 28px; height: 28px; cursor: pointer;"
+                                                               data-photos='@json($hUrls)'
+                                                               data-index="{{ $pIdx }}"
+                                                               data-title="Lampiran Kristal — Riwayat Analisa"
+                                                               title="Lihat Foto #{{ $pIdx + 1 }}">
+                                                                <img src="{{ $photoUrl }}" alt="Foto" style="width: 100%; height: 100%; object-fit: cover;">
+                                                            </a>
+                                                        @endforeach
+                                                    @endif
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <span class="small text-muted">{{ $h->keterangan ?? '-' }}</span>
+                                            </td>
+                                        </tr>
+                                        @endforeach
+                                    @endif
                                 </tbody>
                             </table>
                         </div>
@@ -1086,18 +1200,23 @@
     const MAT_CATEGORY = '{{ $identitas->material_category }}';
     const IDENTITAS_ID = '{{ $identitas->id }}';
     const DRAFT_KEY = `rmpm_analisa_${IDENTITAS_ID}`;
-    const SERVER_EXISTING = @json($existingLongTerm ?? null);
-    const SERVER_SHORT_TERM = @json($existingShortTerm ?? []);
-    const SERVER_GARAM_GULA = @json($existingGaramGula ?? []);
-    const SERVER_BAHAN_KERING = @json($existingBahanKering ?? []);
-    const SERVER_BAHAN_CAIR = @json($existingBahanCair ?? []);
+    let SERVER_EXISTING = @json($existingLongTerm ?? null);
+    let SERVER_SHORT_TERM = @json($existingShortTerm ?? []);
+    let SERVER_GARAM_GULA = @json($existingGaramGula ?? []);
+    let SERVER_BAHAN_KERING = @json($existingBahanKering ?? []);
+    let SERVER_BAHAN_CAIR = @json($existingBahanCair ?? []);
+    let SERVER_DRAFT_BY = @json($draftSavedBy ?? null);
+    let SERVER_DRAFT_BY_MAP = @json($draftSavedByMap ?? []);
     const SERVER_INITIAL_GLASSWARE = @json($initialGlassware ?? null);
     const SERVER_INITIAL_STANDARDS = @json($initialStandards ?? null);
     const SERVER_INITIAL_PARAMETERS = @json($initialParameters ?? null);
     const SERVER_DYNAMIC_FIELDS = @json($dynamicFields ?? []);
     const USER_ROLE = @json(auth()->user()->role ?? '');
     const IS_ANALIS_FIELD = (USER_ROLE === 'Analis Field');
+    const CAN_GIVE_DISPOSISI = @json($canGiveDisposisi ?? false);
     const CAN_EDIT_FINAL = @json($canEditFinal ?? false);
+    const REQUIRED_ROLE_TEXT = @json($requiredRoleText ?? 'Foreman / Supervisor');
+    const IS_GULA_MATERIAL = @json($isGulaMaterial ?? false);
     const AVAILABLE_GROUPS = @json($availableGroups ?? []);
 
     function getGroupOptionsHtml() {
@@ -1332,6 +1451,11 @@
                         if (MASTER_DATA['Gula Kelapa']) MASTER_DATA['Gula Kelapa'].aroma = resp.data.aroma;
                         if (MASTER_DATA['Gula Tebu']) MASTER_DATA['Gula Tebu'].aroma = resp.data.aroma;
                     }
+                    if (resp.data.fisik && resp.data.fisik.length > 0) {
+                        MASTER_DATA['default'].fisik = resp.data.fisik;
+                        if (MASTER_DATA['Gula Kelapa']) MASTER_DATA['Gula Kelapa'].fisik = resp.data.fisik;
+                        if (MASTER_DATA['Gula Tebu']) MASTER_DATA['Gula Tebu'].fisik = resp.data.fisik;
+                    }
                     if (resp.data.organo && resp.data.organo.length > 0) {
                         const rawJenis = (JENIS || '').trim().toUpperCase();
                         if (rawJenis.includes('KELAPA') && MASTER_DATA['Gula Kelapa']) {
@@ -1491,13 +1615,12 @@
     }
 
     function formatCommaVal(rawVal) {
-        if (rawVal === undefined || rawVal === null) return '';
-        let s = rawVal.toString().trim();
-        if (!s) return '';
-        if (/^-?\d+(\.\d+)?$/.test(s)) {
+        if (rawVal === undefined || rawVal === null || rawVal === '') return '';
+        const s = rawVal.toString().trim();
+        if (/^-?\d+\.\d+$/.test(s)) {
             return s.replace('.', ',');
         }
-        return s.replace(/(\d)\.(\d)/g, '$1,$2');
+        return s;
     }
 
     // Rapid Numeric Parser: Automatically divides by 100 for rapid typing without dot if >= 1000 (e.g. 22838 -> 228.38, 3985 -> 39.85)
@@ -1593,6 +1716,18 @@
                 'Kurang',
                 'Tidak Ada',
                 'Tidak Sesuai'
+            ],
+            fisik: [
+                'OK',
+                'Normal',
+                'Sesuai Standar',
+                'Serbuk, Bersih, Kering',
+                'Bersih',
+                'Kering',
+                'Lembab',
+                'Gumpal',
+                'Bongkahan',
+                'Tidak Sesuai'
             ]
         }
     };
@@ -1608,6 +1743,11 @@
             MASTER_DATA['default'].aroma = pData.aroma;
             if (MASTER_DATA['Gula Kelapa']) MASTER_DATA['Gula Kelapa'].aroma = pData.aroma;
             if (MASTER_DATA['Gula Tebu']) MASTER_DATA['Gula Tebu'].aroma = pData.aroma;
+        }
+        if (pData.fisik && pData.fisik.length > 0) {
+            MASTER_DATA['default'].fisik = pData.fisik;
+            if (MASTER_DATA['Gula Kelapa']) MASTER_DATA['Gula Kelapa'].fisik = pData.fisik;
+            if (MASTER_DATA['Gula Tebu']) MASTER_DATA['Gula Tebu'].fisik = pData.fisik;
         }
         if (pData.organo && pData.organo.length > 0) {
             const rawJenis = (JENIS || '').trim().toUpperCase();
@@ -1740,7 +1880,7 @@
 
     // Default Garam table fields definition (8 parameters of Garam)
     const DEFAULT_GARAM_GULA_FIELDS = [
-        { name: 'fisik', key: 'fisik[]', label: 'Fisik', type: 'text', unit: '' },
+        { name: 'fisik', key: 'fisik[]', label: 'Fisik', type: 'dropdown', masterKey: 'fisik', unit: '' },
         { name: 'kotoran', key: 'kotoran[]', label: 'Kotoran', type: 'text', unit: '' },
         { name: '%ka', key: '%ka[]', label: '%KA', type: 'number', unit: '%' },
         { name: 'organo', key: 'organo[]', label: 'Organo', type: 'organo-select', unit: '' },
@@ -2396,7 +2536,7 @@
                 if (count > 1) {
                     const fields = getTableFields($table);
                     const field = fields[coords.col];
-                    const masterKey = field ? field.masterKey : (name.includes('warna') ? 'warna' : (name.includes('rasa') ? 'organo' : 'aroma'));
+                    const masterKey = field ? field.masterKey : (name.includes('warna') ? 'warna' : (name.includes('rasa') ? 'organo' : (name.includes('fisik') ? 'fisik' : 'aroma')));
 
                     isBroadcastingSelection = true;
                     try {
@@ -2511,17 +2651,17 @@
             e.preventDefault();
         });
 
-        // Auto-sanitize numeric fields on typing / pasting (preserve comma decimal separator, strip all non-numeric chars)
+        // Auto-sanitize numeric fields on typing / pasting (preserve comma or dot as decimal separator, strip non-numeric chars)
         $(document).on('input', '.numeric-clean-input', function() {
             let val = $(this).val();
             if (!val) return;
             const pos = this.selectionStart;
             val = val.replace(/[^0-9.,]/g, '');
-            const sepMatch = val.match(/[.,]/);
-            if (sepMatch) {
-                const firstIdx = sepMatch.index;
-                const firstSep = sepMatch[0];
-                val = val.slice(0, firstIdx) + firstSep + val.slice(firstIdx + 1).replace(/[.,]/g, '');
+            const firstSepIdx = val.search(/[.,]/);
+            if (firstSepIdx !== -1) {
+                const head = val.slice(0, firstSepIdx + 1);
+                const tail = val.slice(firstSepIdx + 1).replace(/[.,]/g, '');
+                val = head + tail;
             }
             if ($(this).val() !== val) {
                 $(this).val(val);
@@ -2671,6 +2811,31 @@
                 clearTimeout(autoSaveTimer);
                 autoSaveTimer = null;
             }
+
+            if (isCurrentFinal() && CAN_EDIT_FINAL) {
+                $('#saveAction').val('final');
+                submitForm('final', false);
+                return;
+            }
+
+            if (!CAN_GIVE_DISPOSISI) {
+                Swal.fire({
+                    icon: 'info',
+                    title: 'Otorisasi Disposisi',
+                    html: `Pemberian disposisi untuk material ${IS_GULA_MATERIAL ? '<strong>Gula Tebu / Gula Kelapa</strong>' : 'ini'} hanya dapat dilakukan oleh <strong>${REQUIRED_ROLE_TEXT}</strong>.<br><br>Data hasil analisa Anda akan disimpan sebagai <strong>Draft (Simpan Sementara)</strong>. Lanjutkan simpan?`,
+                    showCancelButton: true,
+                    confirmButtonText: '<i class="mdi mdi-content-save-edit-outline me-1"></i> Ya, Simpan Draft',
+                    cancelButtonText: 'Batal',
+                    confirmButtonColor: '#3085d6',
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        $('#saveAction').val('draft');
+                        submitForm('draft', false);
+                    }
+                });
+                return;
+            }
+
             $('#saveAction').val('final');
             submitForm('final', false);
         });
@@ -2679,6 +2844,8 @@
             $('#btnEditJumlah, .btn-back-to-setup, #btnReset').hide();
             $('#btnSimpan').html('<i class="ri-save-line me-1"></i> Simpan Gross Weight');
             $('#btnSimpanDraft').hide();
+        } else if (!CAN_GIVE_DISPOSISI) {
+            $('#btnSimpan').html('<i class="mdi mdi-content-save-edit-outline me-1"></i> Simpan Analisa (Draft)');
         }
     });
 
@@ -2774,6 +2941,25 @@
         return getAnalysisStatus() === 'draft';
     }
 
+    function renderDraftSavedByInfo() {
+        const key = (currentType === 'long-term') ? 'long-term' : (currentKategori || 'incoming');
+        const info = (SERVER_DRAFT_BY_MAP && (SERVER_DRAFT_BY_MAP[key] || SERVER_DRAFT_BY_MAP['default'])) || SERVER_DRAFT_BY;
+        if (info && info.name) {
+            const safeName = $('<div>').text(info.name).html();
+            const safeRole = $('<div>').text(info.role || '-').html();
+            const safeTime = $('<div>').text(info.time || '-').html();
+            $('#draftStatusAuthor').text(` — oleh ${info.name}`);
+            $('#draftSavedByInfo').html(
+                `<i class="ri-user-line text-warning me-1"></i> ` +
+                `Disimpan Draft Oleh: <span class="badge bg-warning-subtle text-dark border border-warning-subtle">${safeRole}</span> ` +
+                `<strong>${safeName}</strong> &bull; <span class="text-muted small">${safeTime}</span>`
+            ).show();
+        } else {
+            $('#draftStatusAuthor').text('');
+            $('#draftSavedByInfo').hide().empty();
+        }
+    }
+
     function applyFormLockState() {
         const status = getAnalysisStatus();
         const isFinal = (status === 'final');
@@ -2804,7 +2990,10 @@
                 .show();
             $('#finalLockedAlertIcon').attr('class', 'ri-edit-2-fill fs-4 text-info flex-shrink-0 mt-0.5');
             $('#finalLockedAlertTitle').text(`Data Analisa Sudah Final — Mode Edit Aktif (${USER_ROLE || 'Foreman / Supervisor'})`);
-            $('#finalLockedAlertDesc').text('Anda dapat memperbarui parameter analisa maupun disposisi, lalu klik Update Analisa (Final) untuk menyimpan perubahan.');
+            const dispNote = CAN_GIVE_DISPOSISI
+                ? 'Anda dapat memperbarui parameter analisa maupun disposisi, lalu klik Update Analisa (Final) untuk menyimpan perubahan.'
+                : 'Anda dapat memperbarui hasil analisa lalu klik Update Analisa (Final). Disposisi & Group material Gula Tebu/Kelapa dikelola oleh Supervisor dan tetap dipertahankan.';
+            $('#finalLockedAlertDesc').text(dispNote);
             $('#finalStatusBadge')
                 .removeClass('bg-success')
                 .addClass('bg-info text-white')
@@ -2815,6 +3004,7 @@
         } else if (isDraft) {
             $('#finalLockedAlert').hide();
             $('#finalStatusBadge').hide();
+            renderDraftSavedByInfo();
             $('#draftStatusAlert').show();
             $('#draftStatusBadge').show();
         } else {
@@ -2866,25 +3056,49 @@
                 $(this).prop('disabled', false).removeClass('select-disabled-locked');
             });
 
-            // Organoleptik cells
-            $('.organo-cell-container').removeClass('organo-locked').css('pointer-events', '');
-
-            // Show action buttons
-            $('#btnEditJumlah').show();
-            $('.btn-apply-worksheet').show();
-            $('.btn-fill-down, .btn-fill-col-down, .btn-autofill-beaker, .btn-autofill-cawan, .btn-quota-glassware').show();
-
-            if (isEditableFinal && !IS_ANALIS_FIELD) {
-                $('#btnSimpan').html('<i class="mdi mdi-content-save-edit-outline me-1"></i> Update Analisa (Final)').show();
-                $('#btnSimpanDraft, .btn-draft-worksheet, #btnReset').hide();
-            } else if (!IS_ANALIS_FIELD) {
-                $('#btnSimpan').html('<i class="ri-save-line me-1"></i> Simpan Analisa').show();
-                $('#btnSimpanDraft, .btn-draft-worksheet, #btnReset').show();
+            // Re-enforce Disposisi & Group authorization locks if user cannot give disposisi
+            if (!CAN_GIVE_DISPOSISI) {
+                $('select[name="disposisi"], select[name="group"], #selectDisposisiLong, #selectGroupLong')
+                    .prop('disabled', true)
+                    .addClass('select-disabled-locked');
             }
 
-            // Attachment upload controls in Long Term
-            $('#attachmentWrapper .input-group, #attachmentWrapper .form-text, #btnClearPhotos').show();
-            $('.btn-remove-photo').show();
+            // Re-enforce Analis Field (QC Field) read-only locks except Gross Weight
+            if (IS_ANALIS_FIELD) {
+                $form.find('input:not([type="hidden"]):not([name="gross_weight[]"]), textarea').prop('readonly', true).prop('disabled', true);
+                $form.find('select').prop('disabled', true).addClass('select-disabled-locked');
+                $('.organo-cell-container').addClass('organo-locked').css('pointer-events', 'none');
+                $('#btnSimpanDraft, #btnReset, #btnEditJumlah').hide();
+                if ($('input[name="gross_weight[]"]').length > 0) {
+                    $('#btnSimpan').show();
+                } else {
+                    $('#btnSimpan').hide();
+                }
+            } else {
+                // Organoleptik cells
+                $('.organo-cell-container').removeClass('organo-locked').css('pointer-events', '');
+
+                // Show action buttons & apply controls
+                $('#btnEditJumlah').show();
+                $('.btn-apply-worksheet').show();
+                $('.btn-fill-down, .btn-fill-col-down, .btn-autofill-beaker, .btn-autofill-cawan, .btn-quota-glassware').show();
+
+                if (isEditableFinal) {
+                    $('#btnSimpan').html('<i class="mdi mdi-content-save-edit-outline me-1"></i> Update Analisa (Final)').show();
+                    $('#btnSimpanDraft, .btn-draft-worksheet, #btnReset').hide();
+                } else {
+                    if (!CAN_GIVE_DISPOSISI) {
+                        $('#btnSimpan').html('<i class="mdi mdi-content-save-edit-outline me-1"></i> Simpan Analisa (Draft)').show();
+                    } else {
+                        $('#btnSimpan').html('<i class="ri-save-line me-1"></i> Simpan Analisa').show();
+                    }
+                    $('#btnSimpanDraft, .btn-draft-worksheet, #btnReset').show();
+                }
+
+                // Attachment upload controls in Long Term
+                $('#attachmentWrapper .input-group, #attachmentWrapper .form-text, #btnClearPhotos').show();
+                $('.btn-remove-photo').show();
+            }
         }
 
         // Update category switcher and setup badges
@@ -3064,14 +3278,31 @@
                 if (rec.ph !== null && rec.ph !== undefined) {
                     $('input[name="ph[]"]').eq(idx).val(formatCommaVal(rec.ph));
                 }
-                if (rec.gross_weight !== null && rec.gross_weight !== undefined) $('input[name="gross_weight[]"]').eq(idx).val(formatCommaVal(rec.gross_weight));
-                if (rec.berat_jenis !== null && rec.berat_jenis !== undefined) $('input[name="berat_jenis[]"]').eq(idx).val(formatCommaVal(rec.berat_jenis));
-                if (rec.suhu !== null && rec.suhu !== undefined) $('input[name="suhu[]"]').eq(idx).val(formatCommaVal(rec.suhu));
-                if (rec.aw !== null && rec.aw !== undefined) $('input[name="aw[]"]').eq(idx).val(formatCommaVal(rec.aw));
-                if (rec.viskositas !== null && rec.viskositas !== undefined) $('input[name="viskositas[]"]').eq(idx).val(formatCommaVal(rec.viskositas));
-                if (rec.nacl !== null && rec.nacl !== undefined) $('input[name="%nacl[]"], input[name="nacl[]"]').eq(idx).val(formatCommaVal(rec.nacl));
-                if (rec.tn !== null && rec.tn !== undefined) $('input[name="%tn[]"], input[name="tn[]"]').eq(idx).val(formatCommaVal(rec.tn));
-                if (rec.fisik !== null && rec.fisik !== undefined) $('input[name="fisik[]"]').eq(idx).val(formatCommaVal(rec.fisik));
+                if (rec.gross_weight !== null && rec.gross_weight !== undefined) {
+                    $('input[name="gross_weight[]"]').eq(idx).val(formatCommaVal(rec.gross_weight));
+                }
+                if (rec.berat_jenis !== null && rec.berat_jenis !== undefined) {
+                    $('input[name="berat_jenis[]"]').eq(idx).val(formatCommaVal(rec.berat_jenis));
+                }
+                if (rec.suhu !== null && rec.suhu !== undefined) {
+                    $('input[name="suhu[]"]').eq(idx).val(formatCommaVal(rec.suhu));
+                }
+                if (rec.aw !== null && rec.aw !== undefined) {
+                    $('input[name="aw[]"]').eq(idx).val(formatCommaVal(rec.aw));
+                }
+                if (rec.viskositas !== null && rec.viskositas !== undefined) {
+                    $('input[name="viskositas[]"]').eq(idx).val(formatCommaVal(rec.viskositas));
+                }
+                if (rec.nacl !== null && rec.nacl !== undefined) {
+                    $('input[name="%nacl[]"], input[name="nacl[]"]').eq(idx).val(formatCommaVal(rec.nacl));
+                }
+                if (rec.tn !== null && rec.tn !== undefined) {
+                    $('input[name="%tn[]"], input[name="tn[]"]').eq(idx).val(formatCommaVal(rec.tn));
+                }
+                if (rec.fisik !== null && rec.fisik !== undefined && rec.fisik !== '') {
+                    if ($('select[name="fisik[]"]').length) setSelectDropdownVal($('select[name="fisik[]"]').eq(idx), rec.fisik, 'fisik');
+                    if ($('input[name="fisik[]"]').length) $('input[name="fisik[]"]').eq(idx).val(rec.fisik);
+                }
                 if (rec.no_beaker) {
                     $('select[name="no_beaker[]"]').eq(idx).html(getBeakerOptions(rec.no_beaker)).val(rec.no_beaker);
                     const phys = getPhysicalNoFromCode(rec.no_beaker);
@@ -3122,6 +3353,7 @@
                     const $container = $('.organo-cell-container').eq(idx);
                     applyOrganoValueToCell($container, rec.organo);
                 }
+
                 populateDynamicCustomFields(SHORT_TERM_FIELDS, rec, idx);
 
                 calculateRowKotoran(idx);
@@ -3173,9 +3405,12 @@
                 if (rec.viskositas !== null && rec.viskositas !== undefined) $('input[name="viskositas[]"]').eq(idx).val(formatCommaVal(rec.viskositas));
                 if (rec.nacl !== null && rec.nacl !== undefined) $('input[name="%nacl[]"], input[name="nacl[]"]').eq(idx).val(formatCommaVal(rec.nacl));
                 if (rec.tn !== null && rec.tn !== undefined) $('input[name="%tn[]"], input[name="tn[]"]').eq(idx).val(formatCommaVal(rec.tn));
-                if (rec.fisik !== null && rec.fisik !== undefined) $('input[name="fisik[]"]').eq(idx).val(formatCommaVal(rec.fisik));
 
                 // 2. Dropdown / Categorical Fields
+                if (rec.fisik !== null && rec.fisik !== undefined && rec.fisik !== '') {
+                    if ($('select[name="fisik[]"]').length) setSelectDropdownVal($('select[name="fisik[]"]').eq(idx), rec.fisik, 'fisik');
+                    if ($('input[name="fisik[]"]').length) $('input[name="fisik[]"]').eq(idx).val(rec.fisik);
+                }
                 if (rec.warna !== null && rec.warna !== undefined && rec.warna !== '') {
                     if ($('select[name="warna[]"]').length) setSelectDropdownVal($('select[name="warna[]"]').eq(idx), rec.warna, 'warna');
                     if ($('input[name="warna[]"]').length) $('input[name="warna[]"]').eq(idx).val(rec.warna);
@@ -3188,6 +3423,7 @@
                     const $container = $('.organo-cell-container').eq(idx);
                     applyOrganoValueToCell($container, rec.organo);
                 }
+
                 populateDynamicCustomFields(GARAM_GULA_FIELDS, rec, idx);
 
                 // 3. Tab 2: Lembar % Kotoran (Hitungan Beaker)
@@ -4072,6 +4308,12 @@
                         </td>`;
                 } else {
                     const borderClass = (IS_ANALIS_FIELD && isGw) ? 'border-primary shadow-sm fw-bold' : '';
+                    const stdHint = f.target
+                        ? `Standar: ${f.target}`
+                        : ((f.min != null || f.max != null)
+                            ? `Standar: ${f.min != null ? 'Min ' + f.min : ''}${f.min != null && f.max != null ? ' - ' : ''}${f.max != null ? (f.min != null ? '' : 'Maks ') + f.max : ''}${f.unit ? ' ' + f.unit : ''}`
+                            : '');
+                    const titleAttr = stdHint ? `title="${stdHint}"` : '';
                     tds += `
                         <td style="min-width: 110px;">
                             <input type="text"
@@ -4081,6 +4323,7 @@
                                 tabindex="${tabIndex}"
                                 placeholder="0.00"
                                 autocomplete="off"
+                                ${titleAttr}
                                 ${isFieldDisabled ? 'disabled' : ''}>
                         </td>`;
                 }
@@ -4147,19 +4390,26 @@
                         <label class="form-label fw-semibold mb-1">
                             Disposisi <span class="text-danger">*</span>
                         </label>
-                        <select class="form-select form-select-sm" name="disposisi" required ${IS_ANALIS_FIELD ? 'disabled' : ''}>
+                        <select class="form-select form-select-sm ${!CAN_GIVE_DISPOSISI ? 'select-disabled-locked' : ''}" name="disposisi" required ${(!CAN_GIVE_DISPOSISI || IS_ANALIS_FIELD) ? 'disabled' : ''}>
                             <option value="">-- Pilih Disposisi --</option>
                             <option value="Release">Release</option>
                             <option value="Diterima Bersyarat">Diterima Bersyarat</option>
                             <option value="Reject">Reject</option>
                         </select>
-                        ${IS_ANALIS_FIELD ? '<div class="form-text text-muted" style="font-size:11px;">Disposisi hanya dapat diisi oleh Analis RM / Foreman.</div>' : ''}
+                        ${!CAN_GIVE_DISPOSISI ? `
+                            <div class="alert alert-warning py-1 px-2 mt-2 mb-0 d-flex align-items-center gap-1.5" style="font-size:11px; line-height: 1.3;">
+                                <i class="ri-shield-keyhole-line text-warning fs-6"></i>
+                                <div>
+                                    Disposisi material ${IS_GULA_MATERIAL ? '<strong>Gula Tebu / Gula Kelapa</strong>' : 'ini'} hanya dapat diambil oleh <strong>${REQUIRED_ROLE_TEXT}</strong>. Data disimpan sebagai <em>Draft</em>.
+                                </div>
+                            </div>
+                        ` : (IS_ANALIS_FIELD ? '<div class="form-text text-muted" style="font-size:11px;">Disposisi hanya dapat diisi oleh Foreman / Supervisor.</div>' : '')}
                     </div>
                     <div class="col-md-3 group-short-wrapper" style="display:none;">
                         <label class="form-label fw-semibold mb-1">
                             Group <span class="text-danger">*</span>
                         </label>
-                        <select class="form-select form-select-sm border-primary" name="group" id="selectGroupShort" ${IS_ANALIS_FIELD ? 'disabled' : ''}>
+                        <select class="form-select form-select-sm border-primary ${!CAN_GIVE_DISPOSISI ? 'select-disabled-locked' : ''}" name="group" id="selectGroupShort" ${(!CAN_GIVE_DISPOSISI || IS_ANALIS_FIELD) ? 'disabled' : ''}>
                             <option value="">-- Pilih Group --</option>
                             ${getGroupOptionsHtml()}
                         </select>
@@ -4532,6 +4782,12 @@
                         </td>`;
                 } else {
                     const borderClass = (IS_ANALIS_FIELD && isGw) ? 'border-primary shadow-sm fw-bold' : '';
+                    const stdHint = f.target
+                        ? `Standar: ${f.target}`
+                        : ((f.min != null || f.max != null)
+                            ? `Standar: ${f.min != null ? 'Min ' + f.min : ''}${f.min != null && f.max != null ? ' - ' : ''}${f.max != null ? (f.min != null ? '' : 'Maks ') + f.max : ''}${f.unit ? ' ' + f.unit : ''}`
+                            : '');
+                    const titleAttr = stdHint ? `title="${stdHint}"` : '';
                     tds += `
                         <td>
                             <input type="text"
@@ -4541,6 +4797,7 @@
                                 tabindex="${tabIndex}"
                                 placeholder="0.00"
                                 autocomplete="off"
+                                ${titleAttr}
                                 ${isFieldDisabled ? 'disabled' : ''}>
                         </td>`;
                 }
@@ -4627,19 +4884,26 @@
                         <label class="form-label fw-semibold mb-1">
                             Disposisi <span class="text-danger">*</span>
                         </label>
-                        <select class="form-select form-select-sm" name="disposisi" required ${IS_ANALIS_FIELD ? 'disabled' : ''}>
+                        <select class="form-select form-select-sm ${!CAN_GIVE_DISPOSISI ? 'select-disabled-locked' : ''}" name="disposisi" required ${(!CAN_GIVE_DISPOSISI || IS_ANALIS_FIELD) ? 'disabled' : ''}>
                             <option value="">-- Pilih Disposisi --</option>
                             <option value="Release">Release</option>
                             <option value="Diterima Bersyarat">Diterima Bersyarat</option>
                             <option value="Reject">Reject</option>
                         </select>
-                        ${IS_ANALIS_FIELD ? '<div class="form-text text-muted" style="font-size:11px;">Disposisi hanya dapat diisi oleh Analis RM / Foreman.</div>' : ''}
+                        ${!CAN_GIVE_DISPOSISI ? `
+                            <div class="alert alert-warning py-1 px-2 mt-2 mb-0 d-flex align-items-center gap-1.5" style="font-size:11px; line-height: 1.3;">
+                                <i class="ri-shield-keyhole-line text-warning fs-6"></i>
+                                <div>
+                                    Disposisi material ${IS_GULA_MATERIAL ? '<strong>Gula Tebu / Gula Kelapa</strong>' : 'ini'} hanya dapat diambil oleh <strong>${REQUIRED_ROLE_TEXT}</strong>. Data disimpan sebagai <em>Draft</em>.
+                                </div>
+                            </div>
+                        ` : (IS_ANALIS_FIELD ? '<div class="form-text text-muted" style="font-size:11px;">Disposisi hanya dapat diisi oleh Foreman / Supervisor.</div>' : '')}
                     </div>
                     <div class="col-md-3 group-short-wrapper" style="display:none;">
                         <label class="form-label fw-semibold mb-1">
                             Group <span class="text-danger">*</span>
                         </label>
-                        <select class="form-select form-select-sm border-primary" name="group" id="selectGroupShort" ${IS_ANALIS_FIELD ? 'disabled' : ''}>
+                        <select class="form-select form-select-sm border-primary ${!CAN_GIVE_DISPOSISI ? 'select-disabled-locked' : ''}" name="group" id="selectGroupShort" ${(!CAN_GIVE_DISPOSISI || IS_ANALIS_FIELD) ? 'disabled' : ''}>
                             <option value="">-- Pilih Group --</option>
                             ${getGroupOptionsHtml()}
                         </select>
@@ -4901,7 +5165,7 @@
 
                                 <div id="disposisiManualWrapper" style="display:none;">
                                     <label class="form-label small fw-semibold">Pilih Disposisi <span class="text-danger">*</span></label>
-                                    <select class="form-select form-select-sm" name="disposisi" id="selectDisposisiLong">
+                                    <select class="form-select form-select-sm {{ !$canGiveDisposisi ? 'select-disabled-locked' : '' }}" name="disposisi" id="selectDisposisiLong" {{ !$canGiveDisposisi ? 'disabled' : '' }}>
                                         <option value="">-- Pilih Disposisi --</option>
                                         <option value="Release">Release</option>
                                         <option value="Diterima Bersyarat">Diterima Bersyarat</option>
@@ -4911,12 +5175,21 @@
                                     <div class="form-text text-muted">Wajib diisi karena uji kristal positif.</div>
                                 </div>
 
+                                @if(!$canGiveDisposisi)
+                                <div class="alert alert-warning py-1.5 px-2.5 mt-2 mb-0 d-flex align-items-center gap-2" style="font-size:12px;">
+                                    <i class="ri-shield-keyhole-line text-warning fs-5 flex-shrink-0"></i>
+                                    <div>
+                                        <strong>Otorisasi Terbatas:</strong> Pemberian disposisi untuk material Gula Tebu dan Gula Kelapa hanya dapat dilakukan oleh <strong>Supervisor</strong>. Data yang diinput akan tersimpan sebagai <em>Draft</em>.
+                                    </div>
+                                </div>
+                                @endif
+
                                 {{-- Field Group (Muncul jika Disposisi Release atau Diterima Bersyarat / Release Bersyarat) --}}
                                 <div id="groupLongWrapper" class="mt-3 p-3 border border-primary-subtle rounded bg-light" style="display:none;">
                                     <label class="form-label small fw-semibold text-primary d-flex align-items-center mb-1">
                                         <i class="ri-node-tree me-1 fs-6"></i> Group <span class="text-danger ms-1">*</span>
                                     </label>
-                                    <select class="form-select form-select-sm border-primary" name="group" id="selectGroupLong">
+                                    <select class="form-select form-select-sm border-primary {{ !$canGiveDisposisi ? 'select-disabled-locked' : '' }}" name="group" id="selectGroupLong" {{ !$canGiveDisposisi ? 'disabled' : '' }}>
                                         <option value="">-- Pilih Group --</option>
                                         @php
                                             $groupsToDisplay = $availableGroups ?? [
@@ -5364,6 +5637,16 @@
             $('#statAvgKa').text(avgKa !== null ? fmt(avgKa) + '%' : '-');
             $('#tblAvgKa').text(avgKa !== null ? fmt(avgKa) + '%' : '-');
 
+            // 4b. Average NaCl & Gross Weight (bila ada pada standar mutu material)
+            const avgNacl = calcColumnAvg('%nacl[]');
+            if ($('#tblAvgNacl').length) {
+                $('#tblAvgNacl').text(avgNacl !== null ? fmt(avgNacl) + '%' : '-');
+            }
+            const avgWeight = calcColumnAvg('gross_weight[]');
+            if ($('#tblAvgWeight').length) {
+                $('#tblAvgWeight').text(avgWeight !== null ? fmt(avgWeight) + ' kg' : '-');
+            }
+
             // 5. Organo Percentage Breakdown
             const organoStats = calcOrganoPercentage('organo[]');
             if (organoStats.total > 0) {
@@ -5432,6 +5715,7 @@
             }
         }
 
+        // Dynamic numeric custom column averages (e.g. relative_index, suhu, berat_jenis, dll)
         const activeFields = (currentType === 'short-term') ? SHORT_TERM_FIELDS : GARAM_GULA_FIELDS;
         (activeFields || []).forEach(f => {
             if (!f || f.type !== 'number' || f.disabled) return;
@@ -5534,9 +5818,9 @@
         if (!str) return '';
         // Remove outer quotes e.g. "65,5"
         str = str.replace(/^["']|["']$/g, '').trim();
-        // Normalize commas to dots for reliable parsing, then return comma-formatted string for display/Spreadsheet/SAP
+        // Replace commas with dots
         str = str.replace(/,/g, '.');
-        // Extract numeric digits with optional decimal point (e.g. "65.5 °Bx" -> "65.5", "pH 5.5" -> "5.5", "0.05%" -> "0.05")
+        // Extract numeric digits with optional decimal point (e.g. "65.5 °Bx" -> "65,5", "pH 5.5" -> "5,5", "0.05%" -> "0,05")
         const match = str.match(/-?\d+(?:\.\d+)?/);
         const cleaned = match ? match[0] : str.replace(/[^0-9.-]/g, '');
         return formatCommaVal(cleaned);
@@ -6146,12 +6430,11 @@
                         val = $td.find('.input-organo-final').val() || '';
                     } else if (field.type === 'readonly') {
                         val = $td.find('.badge').text().replace(/[^0-9.,-]/g, '') || $td.text().trim();
-                        val = formatCommaVal(val);
                     } else {
                         val = $td.find(`[name="${field.key}"]`).val() || '';
-                        if (field.type === 'number') {
-                            val = formatCommaVal(val);
-                        }
+                    }
+                    if (field.type === 'number' || field.type === 'readonly') {
+                        val = formatCommaVal(val);
                     }
                 }
                 rowVals.push(val);
@@ -6718,21 +7001,26 @@
                 }
 
                 const $disp = $('select[name="disposisi"]');
-                if (!$disp.val()) {
-                    hasEmpty = true;
-                    emptyFields.add('Disposisi');
-                    $disp.addClass('is-invalid');
+                if (CAN_GIVE_DISPOSISI) {
+                    if (!$disp.val()) {
+                        hasEmpty = true;
+                        emptyFields.add('Disposisi');
+                        $disp.addClass('is-invalid');
+                    } else {
+                        $disp.removeClass('is-invalid');
+                    }
+
+                    const $grp = $('select[name="group"]:visible');
+                    if (['Release', 'Release Bersyarat', 'Diterima Bersyarat'].includes($disp.val()) && $grp.length && !$grp.val()) {
+                        hasEmpty = true;
+                        emptyFields.add('Group');
+                        $grp.addClass('is-invalid');
+                    } else {
+                        $grp.removeClass('is-invalid');
+                    }
                 } else {
                     $disp.removeClass('is-invalid');
-                }
-
-                const $grp = $('select[name="group"]:visible');
-                if (['Release', 'Release Bersyarat', 'Diterima Bersyarat'].includes($disp.val()) && $grp.length && !$grp.val()) {
-                    hasEmpty = true;
-                    emptyFields.add('Group');
-                    $grp.addClass('is-invalid');
-                } else {
-                    $grp.removeClass('is-invalid');
+                    $('select[name="group"]:visible').removeClass('is-invalid');
                 }
 
                 if (hasEmpty) {
@@ -6748,28 +7036,33 @@
                 }
             } else if (currentType === 'garam-gula' || currentType === 'bahan-kering' || currentType === 'bahan-cair') {
                 const $disp = $('select[name="disposisi"]');
-                if (!$disp.val()) {
-                    $disp.addClass('is-invalid');
-                    return Swal.fire({
-                        icon: 'warning',
-                        title: 'Data belum lengkap',
-                        html: 'Pilih Disposisi (Release / Diterima Bersyarat / Reject) terlebih dahulu.',
-                        confirmButtonText: 'Oke',
-                    });
+                const $grp = $('select[name="group"]:visible');
+                if (CAN_GIVE_DISPOSISI) {
+                    if (!$disp.val()) {
+                        $disp.addClass('is-invalid');
+                        return Swal.fire({
+                            icon: 'warning',
+                            title: 'Data belum lengkap',
+                            html: 'Pilih Disposisi (Release / Diterima Bersyarat / Reject) terlebih dahulu.',
+                            confirmButtonText: 'Oke',
+                        });
+                    } else {
+                        $disp.removeClass('is-invalid');
+                    }
+
+                    if (['Release', 'Release Bersyarat', 'Diterima Bersyarat'].includes($disp.val()) && $grp.length && !$grp.val()) {
+                        $grp.addClass('is-invalid');
+                        return Swal.fire({
+                            icon: 'warning',
+                            title: 'Data belum lengkap',
+                            html: 'Pilih Group terlebih dahulu untuk disposisi Release / Diterima Bersyarat.',
+                            confirmButtonText: 'Oke',
+                        });
+                    } else {
+                        $grp.removeClass('is-invalid');
+                    }
                 } else {
                     $disp.removeClass('is-invalid');
-                }
-
-                const $grp = $('select[name="group"]:visible');
-                if (['Release', 'Release Bersyarat', 'Diterima Bersyarat'].includes($disp.val()) && $grp.length && !$grp.val()) {
-                    $grp.addClass('is-invalid');
-                    return Swal.fire({
-                        icon: 'warning',
-                        title: 'Data belum lengkap',
-                        html: 'Pilih Group terlebih dahulu untuk disposisi Release / Diterima Bersyarat.',
-                        confirmButtonText: 'Oke',
-                    });
-                } else {
                     $grp.removeClass('is-invalid');
                 }
             } else if (currentType === 'long-term') {
@@ -6791,24 +7084,26 @@
                         });
                     }
 
-                    const disposisi = $('#selectDisposisiLong').val();
-                    if (!disposisi) {
-                        return Swal.fire({
-                            icon: 'warning',
-                            text: 'Pilih disposisi terlebih dahulu.'
-                        });
-                    }
-
-                    if (['Release', 'Release Bersyarat', 'Diterima Bersyarat'].includes(disposisi)) {
-                        const group = $('#selectGroupLong').val();
-                        if (!group) {
+                    if (CAN_GIVE_DISPOSISI) {
+                        const disposisi = $('#selectDisposisiLong').val();
+                        if (!disposisi) {
                             return Swal.fire({
                                 icon: 'warning',
-                                text: 'Pilih Group untuk disposisi Release / Diterima Bersyarat.'
+                                text: 'Pilih disposisi terlebih dahulu.'
                             });
                         }
+
+                        if (['Release', 'Release Bersyarat', 'Diterima Bersyarat'].includes(disposisi)) {
+                            const group = $('#selectGroupLong').val();
+                            if (!group) {
+                                return Swal.fire({
+                                    icon: 'warning',
+                                    text: 'Pilih Group untuk disposisi Release / Diterima Bersyarat.'
+                                });
+                            }
+                        }
                     }
-                } else if (ujiKristal === 'negatif') {
+                } else if (ujiKristal === 'negatif' && CAN_GIVE_DISPOSISI) {
                     const group = $('#selectGroupLong').val();
                     if (!group) {
                         return Swal.fire({
@@ -6826,24 +7121,18 @@
         const formData = new FormData(document.getElementById('formAnalisa'));
         $disabledInputs.prop('disabled', true);
 
-        // Normalize comma decimals to dot before sending to backend
-        const normalizedFieldNames = new Set();
+        // Normalisasi koma ke titik di FormData saja agar input UI tetap menampilkan koma sesuai ketikan user
+        const numericFieldNames = new Set();
         $('#formAnalisa').find('.numeric-clean-input').each(function() {
-            const name = $(this).attr('name');
-            if (!name || normalizedFieldNames.has(name)) return;
-            normalizedFieldNames.add(name);
-            const $sameNamed = $('#formAnalisa').find(`[name="${name}"]`);
-            if ($sameNamed.length && formData.has(name)) {
-                formData.delete(name);
-                $sameNamed.each(function() {
-                    let v = $(this).val() || '';
-                    if (/^-?\d+,\d+$/.test(v.trim())) {
-                        v = v.trim().replace(',', '.');
-                    }
-                    formData.append(name, v);
-                });
-            }
+            const fname = $(this).attr('name');
+            if (fname) numericFieldNames.add(fname);
         });
+        numericFieldNames.forEach(function(fname) {
+            const vals = formData.getAll(fname);
+            formData.delete(fname);
+            vals.forEach(v => formData.append(fname, typeof v === 'string' ? v.replace(/,/g, '.') : v));
+        });
+
         formData.set('save_action', actionType);
         formData.set('is_auto_save', isAutoSave ? '1' : '0');
         formData.set('kategori', currentKategori);
@@ -6852,13 +7141,18 @@
             const ujiKristalVal = $('#selectUjiKristal').val();
             formData.set('uji_kristal', ujiKristalVal || '');
 
-            if (ujiKristalVal === 'negatif') {
-                formData.set('disposisi', 'Release');
+            if (CAN_GIVE_DISPOSISI) {
+                if (ujiKristalVal === 'negatif') {
+                    formData.set('disposisi', 'Release');
+                } else {
+                    formData.set('disposisi', $('#selectDisposisiLong').val() || '');
+                }
+                formData.set('group', $('#selectGroupLong').val() || '');
             } else {
-                formData.set('disposisi', $('#selectDisposisiLong').val() || '');
+                formData.set('disposisi', '');
+                formData.set('group', '');
             }
 
-            formData.set('group', $('#selectGroupLong').val() || '');
             formData.set('keterangan', $('#keteranganLong').val() || '');
 
             const cleanExisting = existingPhotos.map(p => {
@@ -6874,8 +7168,13 @@
                 formData.append('attachments[]', file);
             });
         } else {
-            const shortGroup = $('select[name="group"]:visible').val() || '';
-            formData.set('group', shortGroup);
+            if (CAN_GIVE_DISPOSISI) {
+                const shortGroup = $('select[name="group"]:visible').val() || '';
+                formData.set('group', shortGroup);
+            } else {
+                formData.set('disposisi', '');
+                formData.set('group', '');
+            }
         }
 
         const urlMap = {
@@ -6912,6 +7211,11 @@
                     'Accept': 'application/json'
                 },
                 success: function(resp) {
+                    if (resp && resp.saved_by) {
+                        const catKey = (currentType === 'long-term') ? 'long-term' : (currentKategori || 'incoming');
+                        SERVER_DRAFT_BY_MAP[catKey] = resp.saved_by;
+                        SERVER_DRAFT_BY = resp.saved_by;
+                    }
                     if (isAutoSave) {
                         isAutoSaving = false;
                         syncServerStateAfterDraftSave(currentType, currentKategori, currentJumlah);
@@ -7043,18 +7347,15 @@
                     brix: $('input[name="brix[]"]').eq(i).val() || null,
                     ph: $('input[name="ph[]"]').eq(i).val() || null,
                     ka: $('input[name="%ka[]"], input[name="ka[]"]').eq(i).val() || null,
-                    '%ka': $('input[name="%ka[]"], input[name="ka[]"]').eq(i).val() || null,
                     kotoran: $('input[name="kotoran[]"]').eq(i).val() || null,
                     nacl: $('input[name="%nacl[]"], input[name="nacl[]"]').eq(i).val() || null,
-                    '%nacl': $('input[name="%nacl[]"], input[name="nacl[]"]').eq(i).val() || null,
                     tn: $('input[name="%tn[]"], input[name="tn[]"]').eq(i).val() || null,
-                    '%tn': $('input[name="%tn[]"], input[name="tn[]"]').eq(i).val() || null,
                     berat_jenis: $('input[name="berat_jenis[]"]').eq(i).val() || null,
                     suhu: $('input[name="suhu[]"]').eq(i).val() || null,
                     aw: $('input[name="aw[]"]').eq(i).val() || null,
                     viskositas: $('input[name="viskositas[]"]').eq(i).val() || null,
                     gross_weight: $('input[name="gross_weight[]"]').eq(i).val() || null,
-                    fisik: $('input[name="fisik[]"]').eq(i).val() || null,
+                    fisik: $('select[name="fisik[]"]').eq(i).val() || $('input[name="fisik[]"]').eq(i).val() || null,
                     warna: $('select[name="warna[]"]').eq(i).val() || $('input[name="warna[]"]').eq(i).val() || null,
                     aroma: $('select[name="aroma[]"]').eq(i).val() || $('input[name="aroma[]"]').eq(i).val() || null,
                     organo: $('.organo-cell-container').eq(i).find('input.organo-hidden-val').val() || null,
@@ -7085,7 +7386,7 @@
                     aw: $('input[name="aw[]"]').eq(i).val() || null,
                     viskositas: $('input[name="viskositas[]"]').eq(i).val() || null,
                     gross_weight: $('input[name="gross_weight[]"]').eq(i).val() || null,
-                    fisik: $('input[name="fisik[]"]').eq(i).val() || null,
+                    fisik: $('select[name="fisik[]"]').eq(i).val() || $('input[name="fisik[]"]').eq(i).val() || null,
                     warna: $('select[name="warna[]"]').eq(i).val() || $('input[name="warna[]"]').eq(i).val() || null,
                     aroma: $('select[name="aroma[]"]').eq(i).val() || $('input[name="aroma[]"]').eq(i).val() || null,
                     organo: $('.organo-cell-container').eq(i).find('input.organo-hidden-val').val() || null,

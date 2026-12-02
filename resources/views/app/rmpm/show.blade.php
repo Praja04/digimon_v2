@@ -24,19 +24,19 @@
 
 @section('content')
 @php
-    $matCategory = $identitas->material_category;
-    $isKelapaTebu = ($matCategory === 'kelapa-tebu');
-    $isGaram = ($matCategory === 'garam');
-    $isBahanKering = ($matCategory === 'kering');
-    $isBahanCair = ($matCategory === 'cair');
-    $isGulaKristal = $isKelapaTebu;
+$matCategory = $identitas->material_category;
+$isKelapaTebu = ($matCategory === 'kelapa-tebu');
+$isGaram = ($matCategory === 'garam');
+$isBahanKering = ($matCategory === 'kering');
+$isBahanCair = ($matCategory === 'cair');
+$isGulaKristal = $isKelapaTebu;
 
-    $userRole = auth()->user()->role ?? '';
-    $userRoleNorm = strtolower(trim($userRole));
-    $isQcField = in_array($userRoleNorm, ['analis field', 'qc field'], true);
-    $isAnalisField = $isQcField;
-    $isAnalisLab = in_array($userRoleNorm, ['analis rm', 'analis kimia', 'analis mikro', 'foreman'], true);
-    $isSupervisor = in_array($userRoleNorm, ['supervisor', 'head of dapartement', 'dept head'], true);
+$userRole = auth()->user()->role ?? '';
+$userRoleNorm = strtolower(trim($userRole));
+$isQcField = in_array($userRoleNorm, ['analis field', 'qc field'], true);
+$isAnalisField = $isQcField;
+$isAnalisLab = in_array($userRoleNorm, ['analis rm', 'analis kimia', 'analis mikro', 'foreman'], true);
+$isSupervisor = in_array($userRoleNorm, ['supervisor', 'head of dapartement', 'dept head'], true);
 @endphp
 <div class="page-content">
     <div class="container-fluid">
@@ -87,9 +87,15 @@
                                 @endif
 
                                 @if ($isQcField)
-                                <a href="{{ route('rmpm.analisa', $identitas->id) }}" class="btn btn-info" title="Akses Analis Field: Hanya input Gross Weight, parameter analisa lab read-only">
-                                    <i class="ri-scales-3-line align-bottom me-1"></i> Update Analisa (Gross Weight)
-                                </a>
+                                    @if ($hasGrossWeightParam ?? false)
+                                    <a href="{{ route('rmpm.analisa', $identitas->id) }}" class="btn btn-info" title="Akses Analis Field: Hanya input Gross Weight, parameter analisa lab read-only">
+                                        <i class="ri-scales-3-line align-bottom me-1"></i> Update Analisa (Gross Weight)
+                                    </a>
+                                    @else
+                                    <a href="{{ route('rmpm.analisa', $identitas->id) }}" class="btn btn-secondary" title="Material ini tidak memiliki parameter Gross Weight di Standar Mutu (Read-Only)">
+                                        <i class="ri-eye-line align-bottom me-1"></i> Lihat Analisa (Read-Only)
+                                    </a>
+                                    @endif
                                 @else
                                 <a href="{{ route('rmpm.analisa', $identitas->id) }}" class="btn btn-info">
                                     <i class="ri-edit-line align-bottom me-1"></i> Update Analisa
@@ -113,7 +119,7 @@
                     <div class="card-body py-3">
                         <div class="d-flex flex-wrap gap-4 align-items-center">
                             <strong class="text-muted"><i class="ri-time-line me-1"></i> Konfirmasi Waktu:</strong>
-                            
+
                             {{-- Status Jam Sampling (QC Field) --}}
                             @if ($konfirmasi && $konfirmasi->waktu_kedatangan)
                             <div class="d-flex align-items-center gap-2">
@@ -230,6 +236,12 @@
                                             <div class="fw-semibold">{{ $identitas->jenis }}</div>
                                         </div>
                                     </div>
+                                    <div class="col-6 col-lg">
+                                        <div class="border rounded p-2 bg-light">
+                                            <div class="text-muted small">Exp. Date</div>
+                                            <div class="fw-semibold">{{ $identitas->exp_date ? \Carbon\Carbon::parse($identitas->exp_date)->format('d/m/Y') : '-' }}</div>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -336,12 +348,12 @@
                                     @if ($data_mobil)
                                     @php
                                     $mobilFields = [
-                                        'bersih' => ['label_good' => 'Bersih', 'label_bad' => 'Tidak Bersih'],
-                                        'kering' => ['label_good' => 'Kering', 'label_bad' => 'Tidak Kering'],
-                                        'benda_asing' => ['label_good' => 'Tidak Ada Benda Asing', 'label_bad' => 'Ada Benda Asing'],
-                                        'cacat' => ['label_good' => 'Tidak Cacat', 'label_bad' => 'Cacat / Bolong'],
-                                        'segel' => ['label_good' => 'Segel', 'label_bad' => 'Tidak Disegel'],
-                                        'berbau' => ['label_good' => 'Tidak Berbau', 'label_bad' => 'Berbau'],
+                                    'bersih' => ['label_good' => 'Bersih', 'label_bad' => 'Tidak Bersih'],
+                                    'kering' => ['label_good' => 'Kering', 'label_bad' => 'Tidak Kering'],
+                                    'benda_asing' => ['label_good' => 'Tidak Ada Benda Asing', 'label_bad' => 'Ada Benda Asing'],
+                                    'cacat' => ['label_good' => 'Tidak Cacat', 'label_bad' => 'Cacat / Bolong'],
+                                    'segel' => ['label_good' => 'Segel', 'label_bad' => 'Tidak Disegel'],
+                                    'berbau' => ['label_good' => 'Tidak Berbau', 'label_bad' => 'Berbau'],
                                     ];
                                     @endphp
                                     <div class="row g-2">
@@ -451,17 +463,17 @@
                                     $kemasanFields =
                                     $isGaram
                                     ? [
-                                        'kotor' => ['label_good' => 'Tidak Kotor', 'label_bad' => 'Kotor', 'type' => 'yes_bad'],
-                                        'berair' => ['label_good' => 'Tidak Berair', 'label_bad' => 'Berair', 'type' => 'yes_bad'],
-                                        'basah' => ['label_good' => 'Tidak Basah', 'label_bad' => 'Basah', 'type' => 'yes_bad'],
-                                        'campuran' => ['label_good' => 'Tidak Ada Campuran', 'label_bad' => 'Campuran', 'type' => 'yes_bad'],
-                                        'rusak' => ['label_good' => 'Tidak Rusak / Robek', 'label_bad' => 'Rusak / Robek', 'type' => 'yes_bad'],
-                                        'sesuai_std' => ['label_good' => 'Sesuai STD', 'label_bad' => 'Tidak Sesuai STD', 'type' => 'yes_good'],
+                                    'kotor' => ['label_good' => 'Tidak Kotor', 'label_bad' => 'Kotor', 'type' => 'yes_bad'],
+                                    'berair' => ['label_good' => 'Tidak Berair', 'label_bad' => 'Berair', 'type' => 'yes_bad'],
+                                    'basah' => ['label_good' => 'Tidak Basah', 'label_bad' => 'Basah', 'type' => 'yes_bad'],
+                                    'campuran' => ['label_good' => 'Tidak Ada Campuran', 'label_bad' => 'Campuran', 'type' => 'yes_bad'],
+                                    'rusak' => ['label_good' => 'Tidak Rusak / Robek', 'label_bad' => 'Rusak / Robek', 'type' => 'yes_bad'],
+                                    'sesuai_std' => ['label_good' => 'Sesuai STD', 'label_bad' => 'Tidak Sesuai STD', 'type' => 'yes_good'],
                                     ]
                                     : [
-                                        'kotor' => ['label_good' => 'Tidak Kotor', 'label_bad' => 'Kotor', 'type' => 'yes_bad'],
-                                        'rusak' => ['label_good' => 'Tidak Rusak / Sobek', 'label_bad' => 'Rusak / Sobek', 'type' => 'yes_bad'],
-                                        'sesuai_std' => ['label_good' => 'Sesuai STD', 'label_bad' => 'Tidak Sesuai STD', 'type' => 'yes_good'],
+                                    'kotor' => ['label_good' => 'Tidak Kotor', 'label_bad' => 'Kotor', 'type' => 'yes_bad'],
+                                    'rusak' => ['label_good' => 'Tidak Rusak / Sobek', 'label_bad' => 'Rusak / Sobek', 'type' => 'yes_bad'],
+                                    'sesuai_std' => ['label_good' => 'Sesuai STD', 'label_bad' => 'Tidak Sesuai STD', 'type' => 'yes_good'],
                                     ];
                                     @endphp
                                     <div class="row g-2">
@@ -558,9 +570,9 @@
                                     @if ($data_raw)
                                     @php
                                     $rawFields = [
-                                        'sesuai_std' => ['label_good' => 'Fisik Sesuai Standar', 'label_bad' => 'Fisik Tidak Sesuai Standar'],
-                                        'warna' => ['label_good' => 'Warna Sesuai Standar', 'label_bad' => 'Warna Tidak Sesuai Standar'],
-                                        'aroma' => ['label_good' => 'Aroma Sesuai Standar', 'label_bad' => 'Aroma Tidak Sesuai Standar'],
+                                    'sesuai_std' => ['label_good' => 'Fisik Sesuai Standar', 'label_bad' => 'Fisik Tidak Sesuai Standar'],
+                                    'warna' => ['label_good' => 'Warna Sesuai Standar', 'label_bad' => 'Warna Tidak Sesuai Standar'],
+                                    'aroma' => ['label_good' => 'Aroma Sesuai Standar', 'label_bad' => 'Aroma Tidak Sesuai Standar'],
                                     ];
                                     @endphp
                                     <div class="row g-2">
@@ -603,2507 +615,2650 @@
                                     <p class="text-center text-muted mb-0">Belum ada data</p>
                                     @endif
                                 </div>
-                        </div>
+                            </div>
 
-                        {{-- ── TABEL ANALISA ── --}}
-                        @php
+                            {{-- ── TABEL ANALISA ── --}}
+                            @php
                             $displayFields = !empty($dynamicFields) ? $dynamicFields : [
-                                ['name' => 'brix', 'label' => 'Brix', 'type' => 'number', 'unit' => ''],
-                                ['name' => 'ph', 'label' => 'pH', 'type' => 'number', 'unit' => ''],
-                                ['name' => 'kotoran', 'label' => 'Kotoran', 'type' => 'number', 'unit' => '%'],
-                                ['name' => 'ka', 'label' => 'KA (%)', 'type' => 'number', 'unit' => '%'],
-                                ['name' => 'organo', 'label' => 'Organo', 'type' => 'organo-select', 'unit' => ''],
-                                ['name' => 'warna', 'label' => 'Warna', 'type' => 'dropdown', 'unit' => ''],
-                                ['name' => 'aroma', 'label' => 'Aroma', 'type' => 'dropdown', 'unit' => ''],
+                            ['name' => 'brix', 'label' => 'Brix', 'type' => 'number', 'unit' => ''],
+                            ['name' => 'ph', 'label' => 'pH', 'type' => 'number', 'unit' => ''],
+                            ['name' => 'kotoran', 'label' => 'Kotoran', 'type' => 'number', 'unit' => '%'],
+                            ['name' => 'ka', 'label' => 'KA (%)', 'type' => 'number', 'unit' => '%'],
+                            ['name' => 'organo', 'label' => 'Organo', 'type' => 'organo-select', 'unit' => ''],
+                            ['name' => 'warna', 'label' => 'Warna', 'type' => 'dropdown', 'unit' => ''],
+                            ['name' => 'aroma', 'label' => 'Aroma', 'type' => 'dropdown', 'unit' => ''],
                             ];
-                        @endphp
+                            @endphp
 
-                        @if ($isGulaKristal)
+                            @if ($isGulaKristal)
 
-                        {{-- Unified Short Term Analysis: Incoming, STA, Monitoring --}}
-                        <div class="col-lg-12">
-                            <div class="card shadow-sm">
-                                @php
-                                $groupedShort = $analisa_short_term->groupBy(function($item) {
-                                return $item->kategori ?: 'incoming';
-                                });
-                                @endphp
-                                <div class="card-header bg-light d-flex justify-content-between align-items-center flex-wrap gap-2">
-                                    <h5 class="mb-0 fw-semibold text-dark">
-                                        <i class="ri-flask-line text-primary me-1"></i> Hasil Analisa (Incoming, STA & Monitoring)
-                                    </h5>
-                                    <div class="d-flex gap-2 flex-wrap align-items-center">
-                                        @if ($groupedShort->has('incoming'))
+                            {{-- Unified Short Term Analysis: Incoming, STA, Monitoring --}}
+                            <div class="col-lg-12">
+                                <div class="card shadow-sm">
+                                    @php
+                                    $groupedShort = $analisa_short_term->groupBy(function($item) {
+                                    return $item->kategori ?: 'incoming';
+                                    });
+                                    @endphp
+                                    <div class="card-header bg-light d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                        <h5 class="mb-0 fw-semibold text-dark">
+                                            <i class="ri-flask-line text-primary me-1"></i> Hasil Analisa (Incoming, STA & Monitoring)
+                                        </h5>
+                                        <div class="d-flex gap-2 flex-wrap align-items-center">
+                                            @if ($groupedShort->has('incoming'))
                                             <span class="badge bg-primary-subtle text-primary border border-primary-subtle fs-7 py-1 px-2">
                                                 <i class="ri-inbox-archive-line me-1"></i> Incoming: {{ $groupedShort['incoming']->count() }} Sampel
                                             </span>
-                                        @endif
-                                        @if ($groupedShort->has('sta'))
+                                            @endif
+                                            @if ($groupedShort->has('sta'))
                                             <span class="badge bg-info-subtle text-info border border-info-subtle fs-7 py-1 px-2">
                                                 <i class="ri-flashlight-line me-1"></i> STA: {{ $groupedShort['sta']->count() }} Sampel
                                             </span>
-                                        @endif
-                                        @if ($groupedShort->has('monitoring'))
+                                            @endif
+                                            @if ($groupedShort->has('monitoring'))
                                             <span class="badge bg-success-subtle text-success border border-success-subtle fs-7 py-1 px-2">
                                                 <i class="ri-line-chart-line me-1"></i> Monitoring: {{ $groupedShort['monitoring']->count() }} Sampel
                                             </span>
-                                        @endif
-                                        @if ($groupedShort->isEmpty())
+                                            @endif
+                                            @if ($groupedShort->isEmpty())
                                             <span class="badge bg-secondary-subtle text-secondary border fs-7 py-1 px-2">
                                                 0 Sampel
                                             </span>
-                                        @endif
-                                        @if ($isAnalisField)
-                                        <a href="{{ route('rmpm.analisa', $identitas->id) }}" class="btn btn-sm btn-outline-primary shadow-sm" title="Akses Analis Field: Input Gross Weight">
-                                            <i class="ri-scales-3-line me-1"></i> Update Gross Weight
-                                        </a>
-                                        @else
-                                        <a href="{{ route('rmpm.analisa', $identitas->id) }}" class="btn btn-sm btn-primary shadow-sm">
-                                            <i class="ri-edit-box-line me-1"></i> Update Analisa
-                                        </a>
-                                        @endif
+                                            @endif
+                                            @if ($isAnalisField)
+                                                @if ($hasGrossWeightParam ?? false)
+                                                <a href="{{ route('rmpm.analisa', $identitas->id) }}" class="btn btn-sm btn-outline-primary shadow-sm" title="Akses Analis Field: Input Gross Weight">
+                                                    <i class="ri-scales-3-line me-1"></i> Update Gross Weight
+                                                </a>
+                                                @else
+                                                <span class="badge bg-secondary-subtle text-secondary border fs-7 py-1 px-2" title="Material ini tidak memiliki parameter Gross Weight di Standar Mutu">
+                                                    <i class="ri-eye-line me-1"></i> Read-Only
+                                                </span>
+                                                @endif
+                                            @else
+                                            <a href="{{ route('rmpm.analisa', $identitas->id) }}" class="btn btn-sm btn-primary shadow-sm">
+                                                <i class="ri-edit-box-line me-1"></i> Update Analisa
+                                            </a>
+                                            @endif
+                                        </div>
                                     </div>
-                                </div>
-                                <div class="card-body p-3">
-                                    <div class="table-responsive">
-                                        <table class="table table-hover align-middle mb-0">
-                                            <thead class="table-light text-muted text-uppercase small">
-                                                <tr>
-                                                    <th width="4%" class="text-center">#</th>
-                                                    <th width="10%">Kategori</th>
-                                                    @foreach ($displayFields as $f)
+                                    <div class="card-body p-3">
+                                        <div class="table-responsive">
+                                            <table class="table table-hover align-middle mb-0">
+                                                <thead class="table-light text-muted text-uppercase small">
+                                                    <tr>
+                                                        <th width="4%" class="text-center">#</th>
+                                                        <th width="10%">Kategori</th>
+                                                        @foreach ($displayFields as $f)
                                                         <th>{{ $f['label'] }}</th>
-                                                    @endforeach
-                                                    <th>Disposisi</th>
-                                                    <th>Group</th>
-                                                    <th>Status</th>
-                                                    <th>Keterangan</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                @forelse ($analisa_short_term as $short)
-                                                @php
-                                                $kat = $short->kategori ?: 'incoming';
-                                                $katBadgeClass = match($kat) {
-                                                'sta' => 'bg-info text-white',
-                                                'monitoring' => 'bg-success text-white',
-                                                default => 'bg-primary text-white',
-                                                };
-                                                $katIcon = match($kat) {
-                                                'sta' => 'ri-flashlight-line',
-                                                'monitoring' => 'ri-line-chart-line',
-                                                default => 'ri-inbox-archive-line',
-                                                };
-                                                $katLabel = match($kat) {
-                                                'sta' => 'STA',
-                                                'monitoring' => 'Monitoring',
-                                                default => 'Incoming',
-                                                };
-                                                @endphp
-                                                <tr>
-                                                    <td class="text-center fw-semibold text-muted">{{ $loop->iteration }}</td>
-                                                    <td>
-                                                        <span class="badge {{ $katBadgeClass }} px-2 py-1">
-                                                            <i class="{{ $katIcon }} me-1"></i>{{ $katLabel }}
-                                                        </span>
-                                                    </td>
-                                                    @foreach ($displayFields as $f)
+                                                        @endforeach
+                                                        <th>Disposisi</th>
+                                                        <th>Group</th>
+                                                        <th>Status</th>
+                                                        <th>Keterangan</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    @forelse ($analisa_short_term as $short)
+                                                    @php
+                                                    $kat = $short->kategori ?: 'incoming';
+                                                    $katBadgeClass = match($kat) {
+                                                    'sta' => 'bg-info text-white',
+                                                    'monitoring' => 'bg-success text-white',
+                                                    default => 'bg-primary text-white',
+                                                    };
+                                                    $katIcon = match($kat) {
+                                                    'sta' => 'ri-flashlight-line',
+                                                    'monitoring' => 'ri-line-chart-line',
+                                                    default => 'ri-inbox-archive-line',
+                                                    };
+                                                    $katLabel = match($kat) {
+                                                    'sta' => 'STA',
+                                                    'monitoring' => 'Monitoring',
+                                                    default => 'Incoming',
+                                                    };
+                                                    @endphp
+                                                    <tr>
+                                                        <td class="text-center fw-semibold text-muted">{{ $loop->iteration }}</td>
+                                                        <td>
+                                                            <span class="badge {{ $katBadgeClass }} px-2 py-1">
+                                                                <i class="{{ $katIcon }} me-1"></i>{{ $katLabel }}
+                                                            </span>
+                                                        </td>
+                                                        @foreach ($displayFields as $f)
                                                         @php $colVal = $short->{$f['name']} ?? null; @endphp
                                                         @if ($f['name'] === 'organo')
-                                                            <td>
-                                                                @if (!empty($colVal))
-                                                                    <span class="badge {{ in_array(strtoupper($colVal), ['OK', 'SESUAI', 'NORMAL']) ? 'bg-success' : 'bg-warning text-dark' }}">
-                                                                        {{ $colVal }}
-                                                                    </span>
-                                                                @else
-                                                                    -
-                                                                @endif
-                                                            </td>
+                                                        <td>
+                                                            @if (!empty($colVal))
+                                                            <span class="badge {{ in_array(strtoupper($colVal), ['OK', 'SESUAI', 'NORMAL']) ? 'bg-success' : 'bg-warning text-dark' }}">
+                                                                {{ $colVal }}
+                                                            </span>
+                                                            @else
+                                                            -
+                                                            @endif
+                                                        </td>
                                                         @elseif ($f['type'] === 'number')
-                                                            <td class="{{ in_array($f['name'], ['brix', 'ph', 'kotoran', 'ka', '%ka', '%nacl', 'gross_weight']) ? 'text-primary' : '' }}">
-                                                                @if ($colVal !== null && is_numeric($colVal))
-                                                                    {{ number_format((float)$colVal, ($f['name'] === 'kotoran' ? 3 : 2), ',', '.') . (!empty($f['unit']) ? ($f['unit'] === '%' ? '%' : ' ' . $f['unit']) : '') }}
-                                                                @else
-                                                                    {{ $colVal ?? '-' }}
-                                                                @endif
-                                                            </td>
+                                                        <td class="{{ in_array($f['name'], ['brix', 'ph', 'kotoran', 'ka', '%ka', '%nacl', 'gross_weight']) ? 'text-primary' : '' }}">
+                                                            @if ($colVal !== null && is_numeric($colVal))
+                                                            {{ number_format((float)$colVal, ($f['name'] === 'kotoran' ? 3 : 2), ',', '.') . (!empty($f['unit']) ? ($f['unit'] === '%' ? '%' : ' ' . $f['unit']) : '') }}
+                                                            @else
+                                                            {{ $colVal ?? '-' }}
+                                                            @endif
+                                                        </td>
                                                         @else
-                                                            <td>{{ $colVal ?? '-' }}</td>
+                                                        <td>{{ $colVal ?? '-' }}</td>
                                                         @endif
-                                                    @endforeach
-                                                    <td>
-                                                        @if ($short->disposisi === 'Release')
-                                                        <span class="badge bg-success">{{ $short->disposisi }}</span>
-                                                        @elseif ($short->disposisi === 'Release Bersyarat' || $short->disposisi === 'Diterima Bersyarat')
-                                                        <span class="badge bg-warning text-dark">{{ $short->disposisi }}</span>
-                                                        @elseif ($short->disposisi === 'Reject')
-                                                        <span class="badge bg-danger">{{ $short->disposisi }}</span>
-                                                        @else
-                                                        <span class="badge bg-secondary">{{ $short->disposisi ?? '-' }}</span>
-                                                        @endif
-                                                    </td>
-                                                    <td>
-                                                        @if (!empty($short->group))
-                                                        <span class="badge bg-primary fs-7">{{ $short->group }}</span>
-                                                        @else
-                                                        <span class="text-muted">-</span>
-                                                        @endif
-                                                    </td>
-                                                    <td>
-                                                        @php
-                                                        $isRowDraft = (($short->status ?? '') === 'draft' || empty($short->disposisi) || $short->disposisi === '-');
-                                                        @endphp
-                                                        @if ($isRowDraft)
-                                                        <span class="badge bg-warning text-dark">
-                                                            <i class="mdi mdi-content-save-edit-outline me-1"></i> Draft
-                                                        </span>
-                                                        @else
-                                                        <span class="badge bg-success-subtle text-success">
-                                                            <i class="ri-checkbox-circle-line me-1"></i> Final
-                                                        </span>
-                                                        @endif
-                                                    </td>
-                                                    <td><small class="text-muted">{{ $short->keterangan ?? '-' }}</small></td>
-                                                </tr>
-                                                @empty
-                                                <tr>
-                                                    <td colspan="{{ count($displayFields) + 6 }}" class="text-center text-muted py-4">
-                                                        <i class="ri-inbox-line fs-3 d-block mb-1 text-muted"></i>
-                                                        Belum ada data analisa (Incoming, STA, atau Monitoring)
-                                                    </td>
-                                                </tr>
-                                                @endforelse
-                                                                                    @if ($analisa_short_term->isNotEmpty())
-                                            @php
-                                            $monitoringSamples = $analisa_short_term->filter(fn($item) => strtolower($item->kategori ?? '') === 'monitoring');
-                                            $shortTermSamples = $analisa_short_term->filter(fn($item) => strtolower($item->kategori ?? '') !== 'monitoring');
-                                            
-                                            $hasMonitoring = $monitoringSamples->isNotEmpty();
-                                            $hasShortTerm = $shortTermSamples->isNotEmpty();
+                                                        @endforeach
+                                                        <td>
+                                                            @if ($short->disposisi === 'Release')
+                                                            <span class="badge bg-success">{{ $short->disposisi }}</span>
+                                                            @elseif ($short->disposisi === 'Release Bersyarat' || $short->disposisi === 'Diterima Bersyarat')
+                                                            <span class="badge bg-warning text-dark">{{ $short->disposisi }}</span>
+                                                            @elseif ($short->disposisi === 'Reject')
+                                                            <span class="badge bg-danger">{{ $short->disposisi }}</span>
+                                                            @else
+                                                            <span class="badge bg-secondary">{{ $short->disposisi ?? '-' }}</span>
+                                                            @endif
+                                                        </td>
+                                                        <td>
+                                                            @if (!empty($short->group))
+                                                            <span class="badge bg-primary fs-7">{{ $short->group }}</span>
+                                                            @else
+                                                            <span class="text-muted">-</span>
+                                                            @endif
+                                                        </td>
+                                                        <td>
+                                                            @php
+                                                            $isRowDraft = (($short->status ?? '') === 'draft' || empty($short->disposisi) || $short->disposisi === '-');
+                                                            @endphp
+                                                            @if ($isRowDraft)
+                                                            <span class="badge bg-warning text-dark">
+                                                                <i class="mdi mdi-content-save-edit-outline me-1"></i> Draft
+                                                            </span>
+                                                            @if (!empty($short->created_by_name))
+                                                            <div class="small text-muted mt-1" style="font-size: 11px;">
+                                                                oleh <strong>{{ $short->created_by_name }}</strong>{{ !empty($short->created_by_role) ? ' (' . $short->created_by_role . ')' : '' }}
+                                                            </div>
+                                                            @endif
+                                                            @else
+                                                            <span class="badge bg-success-subtle text-success">
+                                                                <i class="ri-checkbox-circle-line me-1"></i> Final
+                                                            </span>
+                                                            @endif
+                                                        </td>
+                                                        <td><small class="text-muted">{{ $short->keterangan ?? '-' }}</small></td>
+                                                    </tr>
+                                                    @empty
+                                                    <tr>
+                                                        <td colspan="{{ count($displayFields) + 6 }}" class="text-center text-muted py-4">
+                                                            <i class="ri-inbox-line fs-3 d-block mb-1 text-muted"></i>
+                                                            Belum ada data analisa (Incoming, STA, atau Monitoring)
+                                                        </td>
+                                                    </tr>
+                                                    @endforelse
+                                                    @if ($analisa_short_term->isNotEmpty())
+                                                    @php
+                                                    $monitoringSamples = $analisa_short_term->filter(fn($item) => strtolower($item->kategori ?? '') === 'monitoring');
+                                                    $shortTermSamples = $analisa_short_term->filter(fn($item) => strtolower($item->kategori ?? '') !== 'monitoring');
 
-                                            // Jika sudah ada monitoring (long term) dan short term: kalkulasi gabungan seluruh sampel
-                                            // Jika baru short term saja: kalkulasi sampel short term
-                                            // Jika hanya monitoring: kalkulasi monitoring
-                                            if ($hasMonitoring && $hasShortTerm) {
-                                                $calcItems = $analisa_short_term;
-                                                $avgLabel = 'AVERAGE (STR & LONG TERM)';
-                                                $avgTooltip = 'Rata-rata Gabungan Short Term & Long Term (Monitoring) - Total: ' . $calcItems->count() . ' Sampel';
-                                            } elseif ($hasMonitoring) {
-                                                $calcItems = $monitoringSamples;
-                                                $avgLabel = 'AVERAGE (LONG TERM)';
-                                                $avgTooltip = 'Rata-rata Long Term (Monitoring) - ' . $calcItems->count() . ' Sampel';
-                                            } else {
-                                                $calcItems = $shortTermSamples->isNotEmpty() ? $shortTermSamples : $analisa_short_term;
-                                                $avgLabel = 'AVERAGE (STR)';
-                                                $avgTooltip = 'Rata-rata Short Term - ' . $calcItems->count() . ' Sampel';
-                                            }
+                                                    $hasMonitoring = $monitoringSamples->isNotEmpty();
+                                                    $hasShortTerm = $shortTermSamples->isNotEmpty();
 
-                                            $avgBrix = $calcItems->pluck('brix')->filter(fn($v) => is_numeric($v))->map(fn($v) => (float)$v)->avg();
-                                            $avgPh = $calcItems->pluck('ph')->filter(fn($v) => is_numeric($v))->map(fn($v) => (float)$v)->avg();
-                                            $avgKotoran = $calcItems->pluck('kotoran')->filter(fn($v) => is_numeric($v))->map(fn($v) => (float)$v)->avg();
-                                            $avgKa = $calcItems->pluck('ka')->filter(fn($v) => is_numeric($v))->map(fn($v) => (float)$v)->avg();
-                                            $totalOrgano = $calcItems->whereNotNull('organo')->count();
-                                            $organoCounts = [];
-                                            foreach ($calcItems as $cItem) {
-                                                $val = trim($cItem->organo ?? '');
-                                                if ($val !== '') {
+                                                    // Jika sudah ada monitoring (long term) dan short term: kalkulasi gabungan seluruh sampel
+                                                    // Jika baru short term saja: kalkulasi sampel short term
+                                                    // Jika hanya monitoring: kalkulasi monitoring
+                                                    if ($hasMonitoring && $hasShortTerm) {
+                                                    $calcItems = $analisa_short_term;
+                                                    $avgLabel = 'AVERAGE (STR & LONG TERM)';
+                                                    $avgTooltip = 'Rata-rata Gabungan Short Term & Long Term (Monitoring) - Total: ' . $calcItems->count() . ' Sampel';
+                                                    } elseif ($hasMonitoring) {
+                                                    $calcItems = $monitoringSamples;
+                                                    $avgLabel = 'AVERAGE (LONG TERM)';
+                                                    $avgTooltip = 'Rata-rata Long Term (Monitoring) - ' . $calcItems->count() . ' Sampel';
+                                                    } else {
+                                                    $calcItems = $shortTermSamples->isNotEmpty() ? $shortTermSamples : $analisa_short_term;
+                                                    $avgLabel = 'AVERAGE (STR)';
+                                                    $avgTooltip = 'Rata-rata Short Term - ' . $calcItems->count() . ' Sampel';
+                                                    }
+
+                                                    $avgBrix = $calcItems->pluck('brix')->filter(fn($v) => is_numeric($v))->map(fn($v) => (float)$v)->avg();
+                                                    $avgPh = $calcItems->pluck('ph')->filter(fn($v) => is_numeric($v))->map(fn($v) => (float)$v)->avg();
+                                                    $avgKotoran = $calcItems->pluck('kotoran')->filter(fn($v) => is_numeric($v))->map(fn($v) => (float)$v)->avg();
+                                                    $avgKa = $calcItems->pluck('ka')->filter(fn($v) => is_numeric($v))->map(fn($v) => (float)$v)->avg();
+                                                    $totalOrgano = $calcItems->whereNotNull('organo')->count();
+                                                    $organoCounts = [];
+                                                    foreach ($calcItems as $cItem) {
+                                                    $val = trim($cItem->organo ?? '');
+                                                    if ($val !== '') {
                                                     $cat = $val;
                                                     if (stripos($val, 'Lain-lain') === 0) $cat = 'Lain-lain';
                                                     elseif (stripos($val, 'Campuran') === 0) $cat = 'Campuran';
                                                     elseif (in_array(strtoupper($val), ['OK', 'SESUAI', 'NORMAL'])) $cat = 'OK';
                                                     $organoCounts[$cat] = ($organoCounts[$cat] ?? 0) + 1;
-                                                }
-                                            }
-                                            @endphp
-                                            <tfoot class="table-light border-top">
-                                                <tr class="fw-bold bg-light">
-                                                    <td class="text-center">-</td>
-                                                    <td>
-                                                        <span class="badge bg-primary px-2 py-1" title="{{ $avgTooltip }}">
-                                                            {{ $avgLabel }}
-                                                        </span>
-                                                    </td>
-                                                    @foreach ($displayFields as $f)
+                                                    }
+                                                    }
+                                                    @endphp
+                                                <tfoot class="table-light border-top">
+                                                    <tr class="fw-bold bg-light">
+                                                        <td class="text-center">-</td>
+                                                        <td>
+                                                            <span class="badge bg-primary px-2 py-1" title="{{ $avgTooltip }}">
+                                                                {{ $avgLabel }}
+                                                            </span>
+                                                        </td>
+                                                        @foreach ($displayFields as $f)
                                                         @if ($f['name'] === 'brix')
-                                                            <td class="text-primary">{{ $avgBrix !== null ? number_format($avgBrix, 2, ',', '.') : '-' }}</td>
+                                                        <td class="text-primary">{{ $avgBrix !== null ? number_format($avgBrix, 2, ',', '.') : '-' }}</td>
                                                         @elseif ($f['name'] === 'ph')
-                                                            <td class="text-primary">{{ $avgPh !== null ? number_format($avgPh, 2, ',', '.') : '-' }}</td>
+                                                        <td class="text-primary">{{ $avgPh !== null ? number_format($avgPh, 2, ',', '.') : '-' }}</td>
                                                         @elseif ($f['name'] === 'kotoran')
-                                                            <td class="text-primary">{{ $avgKotoran !== null ? number_format($avgKotoran, 3, ',', '.') : '-' }}</td>
+                                                        <td class="text-primary">{{ $avgKotoran !== null ? number_format($avgKotoran, 3, ',', '.') : '-' }}</td>
                                                         @elseif ($f['name'] === 'ka' || $f['name'] === '%ka')
-                                                            <td class="text-primary">{{ $avgKa !== null ? number_format($avgKa, 2, ',', '.') . '%' : '-' }}</td>
+                                                        <td class="text-primary">{{ $avgKa !== null ? number_format($avgKa, 2, ',', '.') . '%' : '-' }}</td>
                                                         @elseif ($f['name'] === 'organo')
-                                                            <td>
-                                                                <div class="d-flex flex-wrap gap-1">
-                                                                    @forelse ($organoCounts as $cName => $cCnt)
-                                                                    @php
-                                                                    $pct = $totalOrgano > 0 ? round(($cCnt / $totalOrgano) * 100) : 0;
-                                                                    $isOk = ($cName === 'OK');
-                                                                    @endphp
-                                                                    <span class="badge {{ $isOk ? 'bg-success' : 'bg-warning text-dark' }} fs-8" title="{{ $cCnt }}/{{ $totalOrgano }} sampel">
-                                                                        {{ $cName }}: {{ $pct }}%
-                                                                    </span>
-                                                                    @empty
-                                                                    <span class="text-muted small">-</span>
-                                                                    @endforelse
-                                                                </div>
-                                                            </td>
+                                                        <td>
+                                                            <div class="d-flex flex-wrap gap-1">
+                                                                @forelse ($organoCounts as $cName => $cCnt)
+                                                                @php
+                                                                $pct = $totalOrgano > 0 ? round(($cCnt / $totalOrgano) * 100) : 0;
+                                                                $isOk = ($cName === 'OK');
+                                                                @endphp
+                                                                <span class="badge {{ $isOk ? 'bg-success' : 'bg-warning text-dark' }} fs-8" title="{{ $cCnt }}/{{ $totalOrgano }} sampel">
+                                                                    {{ $cName }}: {{ $pct }}%
+                                                                </span>
+                                                                @empty
+                                                                <span class="text-muted small">-</span>
+                                                                @endforelse
+                                                            </div>
+                                                        </td>
                                                         @elseif ($f['name'] === '%nacl')
-                                                            @php $avgNaclVal = $calcItems->pluck('%nacl')->filter(fn($v) => is_numeric($v))->map(fn($v) => (float)$v)->avg(); @endphp
-                                                            <td class="text-primary">{{ $avgNaclVal !== null ? number_format($avgNaclVal, 2, ',', '.') . '%' : '-' }}</td>
+                                                        @php $avgNaclVal = $calcItems->pluck('%nacl')->filter(fn($v) => is_numeric($v))->map(fn($v) => (float)$v)->avg(); @endphp
+                                                        <td class="text-primary">{{ $avgNaclVal !== null ? number_format($avgNaclVal, 2, ',', '.') . '%' : '-' }}</td>
                                                         @elseif ($f['name'] === 'gross_weight')
-                                                            @php $avgGwVal = $calcItems->pluck('gross_weight')->filter(fn($v) => is_numeric($v))->map(fn($v) => (float)$v)->avg(); @endphp
-                                                            <td class="text-primary">{{ $avgGwVal !== null ? number_format($avgGwVal, 2, ',', '.') . ' kg' : '-' }}</td>
+                                                        @php $avgGwVal = $calcItems->pluck('gross_weight')->filter(fn($v) => is_numeric($v))->map(fn($v) => (float)$v)->avg(); @endphp
+                                                        <td class="text-primary">{{ $avgGwVal !== null ? number_format($avgGwVal, 2, ',', '.') . ' kg' : '-' }}</td>
                                                         @elseif ($f['type'] === 'number')
-                                                            @php
-                                                            $numColVals = $calcItems->pluck($f['name'])->filter(fn($v) => is_numeric($v))->map(fn($v) => (float)$v);
-                                                            $avgCol = $numColVals->isNotEmpty() ? $numColVals->avg() : null;
-                                                            @endphp
-                                                            <td class="text-primary">
-                                                                @if ($avgCol !== null)
-                                                                    {{ number_format((float)$avgCol, ($f['name'] === 'kotoran' ? 3 : 2), ',', '.') . (!empty($f['unit']) ? ($f['unit'] === '%' ? '%' : ' ' . $f['unit']) : '') }}
-                                                                @else
-                                                                    -
-                                                                @endif
-                                                            </td>
+                                                        @php
+                                                        $numColVals = $calcItems->pluck($f['name'])->filter(fn($v) => is_numeric($v))->map(fn($v) => (float)$v);
+                                                        $avgCol = $numColVals->isNotEmpty() ? $numColVals->avg() : null;
+                                                        @endphp
+                                                        <td class="text-primary">
+                                                            @if ($avgCol !== null)
+                                                            {{ number_format((float)$avgCol, ($f['name'] === 'kotoran' ? 3 : 2), ',', '.') . (!empty($f['unit']) ? ($f['unit'] === '%' ? '%' : ' ' . $f['unit']) : '') }}
+                                                            @else
+                                                            -
+                                                            @endif
+                                                        </td>
                                                         @else
-                                                            <td class="text-muted small">-</td>
+                                                        <td class="text-muted small">-</td>
                                                         @endif
-                                                    @endforeach
-                                                    <td class="text-muted small">-</td>
-                                                    <td class="text-muted small">-</td>
-                                                    <td class="text-muted small">-</td>
-                                                </tr>
-                                            </tfoot>
-                                            @endif
-                                        </table>
+                                                        @endforeach
+                                                        <td class="text-muted small">-</td>
+                                                        <td class="text-muted small">-</td>
+                                                        <td class="text-muted small">-</td>
+                                                    </tr>
+                                                </tfoot>
+                                                @endif
+                                            </table>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
-                        </div>
 
-                        {{-- Long Term --}}
-                        <div class="col-lg-12">
-                            <div class="card shadow-sm">
-                                <div class="card-header bg-light d-flex justify-content-between align-items-center flex-wrap gap-2">
-                                    <h5 class="mb-0 fw-semibold text-dark">
-                                        <i class="ri-microscope-line text-primary me-1"></i> Hasil Analisa Long Term
-                                    </h5>
-                                    <a href="{{ route('rmpm.analisa', $identitas->id) }}" class="btn btn-sm btn-dark shadow-sm">
-                                        <i class="ri-edit-box-line me-1"></i> Update Long Term
-                                    </a>
-                                </div>
-                                <div class="card-body p-3">
-                                    <div class="table-responsive">
-                                        <table class="table table-hover table-striped align-middle mb-0">
-                                            <thead class="table-light text-muted text-uppercase small">
-                                                <tr>
-                                                    <th width="5%">#</th>
-                                                    <th>Uji Kristal</th>
-                                                    <th>Disposisi</th>
-                                                    <th>Group</th>
-                                                    <th>Lampiran Foto</th>
-                                                    <th>Status</th>
-                                                    <th>Keterangan</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                @forelse ($analisa_long_term as $long)
-                                                @php $photos = $long->photos; @endphp
-                                                <tr>
-                                                    <td>{{ $loop->iteration }}</td>
-                                                    <td>
-                                                        @if ($long->uji_kristal === 'positif')
-                                                        <span class="badge bg-danger-subtle text-danger fw-semibold">Positif</span>
-                                                        @elseif ($long->uji_kristal === 'negatif')
-                                                        <span class="badge bg-success-subtle text-success fw-semibold">Negatif</span>
-                                                        @else
-                                                        -
-                                                        @endif
-                                                    </td>
-                                                    <td>
-                                                        @if ($long->disposisi === 'Release')
-                                                        <span class="badge bg-success">{{ $long->disposisi }}</span>
-                                                        @elseif ($long->disposisi === 'Release Bersyarat' || $long->disposisi === 'Diterima Bersyarat')
-                                                        <span class="badge bg-warning text-dark">{{ $long->disposisi }}</span>
-                                                        @elseif ($long->disposisi === 'Reject')
-                                                        <span class="badge bg-danger">{{ $long->disposisi }}</span>
-                                                        @else
-                                                        -
-                                                        @endif
-                                                    </td>
-                                                    <td>
-                                                        @if (!empty($long->group))
-                                                        <span class="badge bg-primary fs-7">{{ $long->group }}</span>
-                                                        @else
-                                                        <span class="text-muted">-</span>
-                                                        @endif
-                                                    </td>
-                                                    <td>
-                                                        @if (!empty($photos))
-                                                        @php
+                            {{-- Long Term --}}
+                            <div class="col-lg-12">
+                                <div class="card shadow-sm">
+                                    <div class="card-header bg-light d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                        <h5 class="mb-0 fw-semibold text-dark">
+                                            <i class="ri-microscope-line text-primary me-1"></i> Hasil Analisa Long Term
+                                        </h5>
+                                        <a href="{{ route('rmpm.analisa', $identitas->id) }}" class="btn btn-sm btn-dark shadow-sm">
+                                            <i class="ri-edit-box-line me-1"></i> Update Long Term
+                                        </a>
+                                    </div>
+                                    <div class="card-body p-3">
+                                        <div class="table-responsive">
+                                            <table class="table table-hover table-striped align-middle mb-0">
+                                                <thead class="table-light text-muted text-uppercase small">
+                                                    <tr>
+                                                        <th width="5%">#</th>
+                                                        <th>Uji Kristal</th>
+                                                        <th>Disposisi</th>
+                                                        <th>Group</th>
+                                                        <th>Lampiran Foto</th>
+                                                        <th>Status</th>
+                                                        <th>Keterangan</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    @forelse ($analisa_long_term as $long)
+                                                    @php $photos = $long->photos; @endphp
+                                                    <tr>
+                                                        <td>{{ $loop->iteration }}</td>
+                                                        <td>
+                                                            @if ($long->uji_kristal === 'positif')
+                                                            <span class="badge bg-danger-subtle text-danger fw-semibold">Positif</span>
+                                                            @elseif ($long->uji_kristal === 'negatif')
+                                                            <span class="badge bg-success-subtle text-success fw-semibold">Negatif</span>
+                                                            @else
+                                                            -
+                                                            @endif
+                                                        </td>
+                                                        <td>
+                                                            @if ($long->disposisi === 'Release')
+                                                            <span class="badge bg-success">{{ $long->disposisi }}</span>
+                                                            @elseif ($long->disposisi === 'Release Bersyarat' || $long->disposisi === 'Diterima Bersyarat')
+                                                            <span class="badge bg-warning text-dark">{{ $long->disposisi }}</span>
+                                                            @elseif ($long->disposisi === 'Reject')
+                                                            <span class="badge bg-danger">{{ $long->disposisi }}</span>
+                                                            @else
+                                                            -
+                                                            @endif
+                                                        </td>
+                                                        <td>
+                                                            @if (!empty($long->group))
+                                                            <span class="badge bg-primary fs-7">{{ $long->group }}</span>
+                                                            @else
+                                                            <span class="text-muted">-</span>
+                                                            @endif
+                                                        </td>
+                                                        <td>
+                                                            @if (!empty($photos))
+                                                            @php
                                                             $pUrls = array_map(function($p) { return asset('storage/uploads/attachment_analisa/' . $p); }, $photos);
-                                                        @endphp
-                                                        <button type="button" class="btn btn-sm btn-outline-primary py-1 px-2 btn-preview-photo"
-                                                            data-photos='@json($pUrls)'
-                                                            data-index="0"
-                                                            data-title="Lampiran Kristal — Long Term">
-                                                            <i class="mdi mdi-image-multiple-outline me-1"></i>
-                                                            Lihat ({{ count($photos) }} Foto)
-                                                        </button>
-                                                        @else
-                                                        <span class="text-muted small">-</span>
-                                                        @endif
-                                                    </td>
-                                                    <td>
-                                                        @if ($long->status === 'draft')
-                                                        <span class="badge bg-warning text-dark">
-                                                            <i class="mdi mdi-content-save-edit-outline me-1"></i> Draft
-                                                        </span>
-                                                        @else
-                                                        <span class="badge bg-success-subtle text-success">
-                                                            <i class="ri-checkbox-circle-line me-1"></i> Final
-                                                        </span>
-                                                        @endif
-                                                    </td>
-                                                    <td>{{ $long->keterangan ?? '-' }}</td>
-                                                </tr>
-                                                @empty
-                                                <tr>
-                                                    <td colspan="7" class="text-center text-muted py-4">
-                                                        Belum ada data long term
-                                                    </td>
-                                                </tr>
-                                                @endforelse
-                                            </tbody>
-                                        </table>
+                                                            @endphp
+                                                            <button type="button" class="btn btn-sm btn-outline-primary py-1 px-2 btn-preview-photo"
+                                                                data-photos='@json($pUrls)'
+                                                                data-index="0"
+                                                                data-title="Lampiran Kristal — Long Term">
+                                                                <i class="mdi mdi-image-multiple-outline me-1"></i>
+                                                                Lihat ({{ count($photos) }} Foto)
+                                                            </button>
+                                                            @else
+                                                            <span class="text-muted small">-</span>
+                                                            @endif
+                                                        </td>
+                                                        <td>
+                                                            @if ($long->status === 'draft')
+                                                            <span class="badge bg-warning text-dark">
+                                                                <i class="mdi mdi-content-save-edit-outline me-1"></i> Draft
+                                                            </span>
+                                                            @if ($long->user)
+                                                            <div class="small text-muted mt-1" style="font-size: 11px;">
+                                                                oleh <strong>{{ $long->user->name }}</strong>{{ !empty($long->user->role) ? ' (' . $long->user->role . ')' : '' }}
+                                                            </div>
+                                                            @endif
+                                                            @else
+                                                            <span class="badge bg-success-subtle text-success">
+                                                                <i class="ri-checkbox-circle-line me-1"></i> Final
+                                                            </span>
+                                                            @endif
+                                                        </td>
+                                                        <td>{{ $long->keterangan ?? '-' }}</td>
+                                                    </tr>
+                                                    @empty
+                                                    <tr>
+                                                        <td colspan="7" class="text-center text-muted py-4">
+                                                            Belum ada data long term
+                                                        </td>
+                                                    </tr>
+                                                    @endforelse
+                                                </tbody>
+                                            </table>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
-                        </div>
 
-                        {{-- DETAIL TRANSAKSI / HISTORY LONG TERM --}}
-                        @if (isset($analisa_long_term_histories) && $analisa_long_term_histories->isNotEmpty())
-                        <div class="col-lg-12">
-                            <div class="card shadow-sm border">
-                                <div class="card-header bg-light d-flex justify-content-between align-items-center">
-                                    <h5 class="mb-0 fw-semibold text-dark">
-                                        <i class="ri-history-line text-primary me-1"></i> Detail Transaksi / Riwayat Analisa Long Term
-                                    </h5>
-                                    <span class="badge bg-info">{{ $analisa_long_term_histories->count() }} Transaksi</span>
-                                </div>
-                                <div class="card-body p-0">
-                                    <div class="table-responsive">
-                                        <table class="table table-hover align-middle mb-0">
-                                            <thead class="table-light text-muted small text-uppercase">
-                                                <tr>
-                                                    <th width="4%">#</th>
-                                                    <th>Waktu</th>
-                                                    <th>User / Analis</th>
-                                                    <th>Aksi</th>
-                                                    <th>Uji Kristal</th>
-                                                    <th>Disposisi</th>
-                                                    <th>Group</th>
-                                                    <th>Lampiran Foto</th>
-                                                    <th>Keterangan</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                @foreach ($analisa_long_term_histories as $hist)
-                                                @php $hPhotos = $hist->photos; @endphp
-                                                <tr>
-                                                    <td>{{ $loop->iteration }}</td>
-                                                    <td>
-                                                        <div class="fw-semibold text-dark">
-                                                            {{ \Carbon\Carbon::parse($hist->created_at)->format('d M Y') }}
-                                                        </div>
-                                                        <small class="text-muted">
-                                                            {{ \Carbon\Carbon::parse($hist->created_at)->format('H:i') }} WIB
-                                                        </small>
-                                                    </td>
-                                                    <td>
-                                                        <span class="fw-medium text-dark">{{ $hist->user->name ?? 'User' }}</span>
-                                                        <div class="small text-muted">{{ $hist->user->role ?? '-' }}</div>
-                                                    </td>
-                                                    <td>
-                                                        @if ($hist->action === 'Simpan Sementara')
-                                                        <span class="badge bg-warning text-dark">
-                                                            <i class="mdi mdi-content-save-edit-outline me-1"></i> Draft
-                                                        </span>
-                                                        @elseif ($hist->action === 'Update Disposisi')
-                                                        <span class="badge bg-info">
-                                                            <i class="ri-edit-2-line me-1"></i> Update Disposisi
-                                                        </span>
-                                                        @else
-                                                        <span class="badge bg-success">
-                                                            <i class="ri-checkbox-circle-line me-1"></i> Simpan Final
-                                                        </span>
-                                                        @endif
-                                                    </td>
-                                                    <td>
-                                                        @if ($hist->uji_kristal === 'positif')
-                                                        <span class="badge bg-danger-subtle text-danger fw-semibold">Positif</span>
-                                                        @elseif ($hist->uji_kristal === 'negatif')
-                                                        <span class="badge bg-success-subtle text-success fw-semibold">Negatif</span>
-                                                        @else
-                                                        <span class="text-muted">-</span>
-                                                        @endif
-                                                    </td>
-                                                    <td>
-                                                        @if ($hist->disposisi === 'Release')
-                                                        <span class="badge bg-success">{{ $hist->disposisi }}</span>
-                                                        @elseif ($hist->disposisi === 'Release Bersyarat' || $hist->disposisi === 'Diterima Bersyarat')
-                                                        <span class="badge bg-warning text-dark">{{ $hist->disposisi }}</span>
-                                                        @elseif ($hist->disposisi === 'Reject')
-                                                        <span class="badge bg-danger">{{ $hist->disposisi }}</span>
-                                                        @else
-                                                        <span class="text-muted">-</span>
-                                                        @endif
-                                                    </td>
-                                                    <td>
-                                                        @if (!empty($hist->group))
-                                                        <span class="badge bg-primary fs-7">{{ $hist->group }}</span>
-                                                        @else
-                                                        <span class="text-muted">-</span>
-                                                        @endif
-                                                    </td>
-                                                    <td>
-                                                        @if (!empty($hPhotos))
-                                                        @php
-                                                            $hUrls = array_map(function($p) { return asset('storage/uploads/attachment_analisa/' . $p); }, $hPhotos);
-                                                        @endphp
-                                                        <div class="d-flex flex-wrap gap-1 align-items-center">
-                                                            @foreach ($hPhotos as $pIdx => $photoPath)
+                            {{-- DATA LOGGER SISTEM: Riwayat Input Per Data Analisis --}}
+                            @if ((isset($analisa_rm_loggers) && $analisa_rm_loggers->isNotEmpty()) || (isset($analisa_long_term_histories) && $analisa_long_term_histories->isNotEmpty()))
+                            <div class="col-lg-12">
+                                <div class="card shadow-sm border">
+                                    <div class="card-header bg-light d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                        <div>
+                                            <h5 class="mb-0 fw-semibold text-dark">
+                                                <i class="mdi mdi-database-eye-outline text-primary me-1"></i> Data Logger Sistem — Riwayat Input Analisis
+                                            </h5>
+                                            <small class="text-muted">
+                                                Rekam historis seluruh akun yang melakukan input data analisis, waktu submit, dan rincian parameter.
+                                            </small>
+                                        </div>
+                                        <span class="badge bg-primary fs-7">
+                                            {{ isset($analisa_rm_loggers) && $analisa_rm_loggers->isNotEmpty() ? $analisa_rm_loggers->count() : $analisa_long_term_histories->count() }} Aktivitas
+                                        </span>
+                                    </div>
+                                    <div class="card-body p-0">
+                                        <div class="table-responsive">
+                                            <table class="table table-hover align-middle mb-0">
+                                                <thead class="table-light text-muted small text-uppercase">
+                                                    <tr>
+                                                        <th width="4%">#</th>
+                                                        <th>Waktu Input</th>
+                                                        <th>Akun / User</th>
+                                                        <th>Kategori</th>
+                                                        <th>Aksi Sistem</th>
+                                                        <th>Disposisi & Group</th>
+                                                        <th>Rincian Data yang Diinput</th>
+                                                        <th>Keterangan</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    @if (isset($analisa_rm_loggers) && $analisa_rm_loggers->isNotEmpty())
+                                                    @foreach ($analisa_rm_loggers as $log)
+                                                    <tr>
+                                                        <td>{{ $loop->iteration }}</td>
+                                                        <td>
+                                                            <div class="fw-semibold text-dark">
+                                                                {{ \Carbon\Carbon::parse($log->created_at)->format('d M Y') }}
+                                                            </div>
+                                                            <small class="text-muted">
+                                                                {{ \Carbon\Carbon::parse($log->created_at)->format('H:i') }} WIB
+                                                            </small>
+                                                        </td>
+                                                        <td>
                                                             @php
-                                                                $photoUrl = asset('storage/uploads/attachment_analisa/' . $photoPath);
+                                                            $uName = $log->user_name ?? ($log->user?->name ?? 'User');
+                                                            $uRole = $log->user_role ?? ($log->user?->role ?? '-');
+                                                            $roleBadge = match(strtolower($uRole)) {
+                                                            'foreman' => 'bg-primary-subtle text-primary border border-primary-subtle',
+                                                            'supervisor', 'head of dapartement' => 'bg-purple-subtle text-purple border border-purple-subtle',
+                                                            'analis field' => 'bg-info-subtle text-info border border-info-subtle',
+                                                            'analis rm', 'analis kimia', 'analis mikro' => 'bg-success-subtle text-success border border-success-subtle',
+                                                            default => 'bg-secondary-subtle text-secondary border border-secondary-subtle',
+                                                            };
                                                             @endphp
-                                                            <a href="javascript:void(0)" 
-                                                               class="d-inline-block border rounded overflow-hidden btn-preview-photo position-relative shadow-sm" 
-                                                               style="width: 34px; height: 34px; cursor: pointer; transition: transform 0.15s ease;"
-                                                               data-photos='@json($hUrls)'
-                                                               data-index="{{ $pIdx }}"
-                                                               data-title="Lampiran Kristal — Riwayat Analisa ({{ \Carbon\Carbon::parse($hist->created_at)->translatedFormat('d M Y H:i') }})"
-                                                               title="Lihat Foto #{{ $pIdx + 1 }}">
-                                                                <img src="{{ $photoUrl }}" alt="Foto {{ $pIdx + 1 }}" style="width: 100%; height: 100%; object-fit: cover;">
-                                                            </a>
-                                                            @endforeach
-                                                            <button type="button" class="btn btn-xs btn-outline-secondary ms-1 py-1 px-2 btn-preview-photo" 
+                                                            <span class="fw-medium text-dark">{{ $uName }}</span>
+                                                            <div>
+                                                                <span class="badge {{ $roleBadge }}" style="font-size: 11px;">{{ $uRole }}</span>
+                                                            </div>
+                                                        </td>
+                                                        <td>
+                                                            @php
+                                                            $kat = strtolower($log->kategori ?? 'incoming');
+                                                            $katBadge = match($kat) {
+                                                            'sta' => 'bg-info text-white',
+                                                            'monitoring' => 'bg-success text-white',
+                                                            'long-term' => 'bg-dark text-white',
+                                                            default => 'bg-primary text-white',
+                                                            };
+                                                            $katLabel = match($kat) {
+                                                            'sta' => 'STA',
+                                                            'monitoring' => 'Monitoring',
+                                                            'long-term' => 'Long Term',
+                                                            default => 'Incoming',
+                                                            };
+                                                            @endphp
+                                                            <span class="badge {{ $katBadge }} px-2 py-1">
+                                                                {{ $katLabel }}
+                                                            </span>
+                                                        </td>
+                                                        <td>
+                                                            @if (stripos($log->action, 'final') !== false)
+                                                            <span class="badge bg-success">
+                                                                <i class="ri-checkbox-circle-line me-1"></i> {{ $log->action }}
+                                                            </span>
+                                                            @elseif (stripos($log->action, 'gross') !== false)
+                                                            <span class="badge bg-info">
+                                                                <i class="ri-scales-3-line me-1"></i> {{ $log->action }}
+                                                            </span>
+                                                            @elseif (stripos($log->action, 'disposisi') !== false)
+                                                            <span class="badge bg-primary">
+                                                                <i class="ri-edit-2-line me-1"></i> {{ $log->action }}
+                                                            </span>
+                                                            @else
+                                                            <span class="badge bg-warning text-dark">
+                                                                <i class="mdi mdi-content-save-edit-outline me-1"></i> {{ $log->action }}
+                                                            </span>
+                                                            @endif
+                                                        </td>
+                                                        <td>
+                                                            @if (!empty($log->disposisi))
+                                                            @php
+                                                            $dispBadge = match($log->disposisi) {
+                                                            'Release' => 'bg-success',
+                                                            'Release Bersyarat', 'Diterima Bersyarat' => 'bg-warning text-dark',
+                                                            'Reject' => 'bg-danger',
+                                                            default => 'bg-secondary',
+                                                            };
+                                                            @endphp
+                                                            <span class="badge {{ $dispBadge }}">{{ $log->disposisi }}</span>
+                                                            @if (!empty($log->group))
+                                                            <span class="badge bg-primary fs-8 ms-1">{{ $log->group }}</span>
+                                                            @endif
+                                                            @else
+                                                            <span class="text-muted small">-</span>
+                                                            @endif
+                                                        </td>
+                                                        <td>
+                                                            @php $pSummary = $log->parameter_summary; @endphp
+                                                            @if (!empty($pSummary) && is_array($pSummary))
+                                                            <div class="d-flex flex-wrap gap-1" style="max-width: 320px;">
+                                                                @foreach ($pSummary as $paramName => $paramVal)
+                                                                <span class="badge bg-light text-dark border small" title="{{ $paramName }}: {{ is_array($paramVal) ? implode(', ', $paramVal) : $paramVal }}">
+                                                                    <strong>{{ $paramName }}:</strong> {{ is_array($paramVal) ? implode(', ', array_slice($paramVal, 0, 3)) : $paramVal }}
+                                                                </span>
+                                                                @endforeach
+                                                            </div>
+                                                            @else
+                                                            <span class="text-muted small">-</span>
+                                                            @endif
+                                                        </td>
+                                                        <td>
+                                                            <span class="small text-muted">{{ $log->keterangan ?? '-' }}</span>
+                                                        </td>
+                                                    </tr>
+                                                    @endforeach
+                                                    @elseif (isset($analisa_long_term_histories) && $analisa_long_term_histories->isNotEmpty())
+                                                    @foreach ($analisa_long_term_histories as $hist)
+                                                    @php $hPhotos = $hist->photos; @endphp
+                                                    <tr>
+                                                        <td>{{ $loop->iteration }}</td>
+                                                        <td>
+                                                            <div class="fw-semibold text-dark">
+                                                                {{ \Carbon\Carbon::parse($hist->created_at)->format('d M Y') }}
+                                                            </div>
+                                                            <small class="text-muted">
+                                                                {{ \Carbon\Carbon::parse($hist->created_at)->format('H:i') }} WIB
+                                                            </small>
+                                                        </td>
+                                                        <td>
+                                                            <span class="fw-medium text-dark">{{ $hist->user->name ?? 'User' }}</span>
+                                                            <div class="small text-muted">{{ $hist->user->role ?? '-' }}</div>
+                                                        </td>
+                                                        <td><span class="badge bg-dark px-2 py-1">Long Term</span></td>
+                                                        <td>
+                                                            @if ($hist->action === 'Simpan Sementara')
+                                                            <span class="badge bg-warning text-dark">
+                                                                <i class="mdi mdi-content-save-edit-outline me-1"></i> Draft
+                                                            </span>
+                                                            @elseif ($hist->action === 'Update Disposisi')
+                                                            <span class="badge bg-info">
+                                                                <i class="ri-edit-2-line me-1"></i> Update Disposisi
+                                                            </span>
+                                                            @else
+                                                            <span class="badge bg-success">
+                                                                <i class="ri-checkbox-circle-line me-1"></i> Simpan Final
+                                                            </span>
+                                                            @endif
+                                                        </td>
+                                                        <td>
+                                                            @if ($hist->disposisi === 'Release')
+                                                            <span class="badge bg-success">{{ $hist->disposisi }}</span>
+                                                            @elseif ($hist->disposisi === 'Release Bersyarat' || $hist->disposisi === 'Diterima Bersyarat')
+                                                            <span class="badge bg-warning text-dark">{{ $hist->disposisi }}</span>
+                                                            @elseif ($hist->disposisi === 'Reject')
+                                                            <span class="badge bg-danger">{{ $hist->disposisi }}</span>
+                                                            @else
+                                                            <span class="text-muted">-</span>
+                                                            @endif
+                                                            @if (!empty($hist->group))
+                                                            <span class="badge bg-primary fs-8 ms-1">{{ $hist->group }}</span>
+                                                            @endif
+                                                        </td>
+                                                        <td>
+                                                            <div class="d-flex flex-wrap gap-1 align-items-center">
+                                                                <span class="badge bg-light text-dark border small">
+                                                                    <strong>Uji Kristal:</strong> {{ $hist->uji_kristal ?? '-' }}
+                                                                </span>
+                                                                @if (!empty($hPhotos))
+                                                                @php
+                                                                $hUrls = array_map(function($p) { return asset('storage/uploads/attachment_analisa/' . $p); }, $hPhotos);
+                                                                @endphp
+                                                                <button type="button" class="btn btn-xs btn-outline-secondary ms-1 py-1 px-2 btn-preview-photo"
                                                                     style="font-size: 0.75rem;"
                                                                     data-photos='@json($hUrls)'
                                                                     data-index="0"
-                                                                    data-title="Lampiran Kristal — Riwayat Analisa ({{ \Carbon\Carbon::parse($hist->created_at)->translatedFormat('d M Y H:i') }})"
+                                                                    data-title="Lampiran Kristal — Riwayat Analisa"
                                                                     title="Lihat Semua Foto">
-                                                                {{ count($hPhotos) }} Foto
-                                                            </button>
-                                                        </div>
-                                                        @else
-                                                        <span class="text-muted">-</span>
-                                                        @endif
-                                                    </td>
-                                                    <td>
-                                                        <span class="small text-muted">{{ $hist->keterangan ?? '-' }}</span>
-                                                    </td>
-                                                </tr>
-                                                @endforeach
-                                            </tbody>
-                                        </table>
+                                                                    {{ count($hPhotos) }} Foto
+                                                                </button>
+                                                                @endif
+                                                            </div>
+                                                        </td>
+                                                        <td>
+                                                            <span class="small text-muted">{{ $hist->keterangan ?? '-' }}</span>
+                                                        </td>
+                                                    </tr>
+                                                    @endforeach
+                                                    @endif
+                                                </tbody>
+                                            </table>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
-                        </div>
-                        @endif
-                        @elseif ($isGaram)
-                        {{-- Garam --}}
-                        <div class="col-lg-12">
-                            <div class="card shadow-sm">
-                                <div class="card-header bg-light d-flex justify-content-between align-items-center flex-wrap gap-2">
-                                    <h5 class="mb-0 fw-semibold text-dark">
-                                        <i class="ri-flask-line text-primary me-1"></i> Hasil Analisa (Garam)
-                                    </h5>
-                                    <div class="d-flex gap-2 flex-wrap align-items-center">
-                                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle fs-7 py-1 px-2">
-                                            Total: {{ $analisa_garam_gula->count() }} Sampel
-                                        </span>
-                                        @if ($analisa_garam_gula->first() && ($analisa_garam_gula->first()->status ?? '') === 'draft')
-                                        <span class="badge bg-warning text-dark border border-warning-subtle fs-7 py-1 px-2">
-                                            <i class="mdi mdi-file-document-edit-outline me-1"></i> Draft
-                                        </span>
-                                        @endif
-                                        @if ($isAnalisField)
-                                        <a href="{{ route('rmpm.analisa', $identitas->id) }}" class="btn btn-sm btn-outline-primary shadow-sm" title="Akses Analis Field: Input Gross Weight">
-                                            <i class="ri-scales-3-line me-1"></i> Update Gross Weight
-                                        </a>
-                                        @else
-                                        <a href="{{ route('rmpm.analisa', $identitas->id) }}" class="btn btn-sm btn-primary shadow-sm">
-                                            <i class="ri-edit-box-line me-1"></i> Update Analisa
-                                        </a>
-                                        @endif
+                            @endif
+                            @elseif ($isGaram)
+                            {{-- Garam --}}
+                            <div class="col-lg-12">
+                                <div class="card shadow-sm">
+                                    <div class="card-header bg-light d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                        <h5 class="mb-0 fw-semibold text-dark">
+                                            <i class="ri-flask-line text-primary me-1"></i> Hasil Analisa (Garam)
+                                        </h5>
+                                        <div class="d-flex gap-2 flex-wrap align-items-center">
+                                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle fs-7 py-1 px-2">
+                                                Total: {{ $analisa_garam_gula->count() }} Sampel
+                                            </span>
+                                            @if ($analisa_garam_gula->first() && ($analisa_garam_gula->first()->status ?? '') === 'draft')
+                                            <span class="badge bg-warning text-dark border border-warning-subtle fs-7 py-1 px-2">
+                                                <i class="mdi mdi-file-document-edit-outline me-1"></i> Draft
+                                            </span>
+                                            @endif
+                                            @if ($isAnalisField)
+                                                @if ($hasGrossWeightParam ?? false)
+                                                <a href="{{ route('rmpm.analisa', $identitas->id) }}" class="btn btn-sm btn-outline-primary shadow-sm" title="Akses Analis Field: Input Gross Weight">
+                                                    <i class="ri-scales-3-line me-1"></i> Update Gross Weight
+                                                </a>
+                                                @else
+                                                <span class="badge bg-secondary-subtle text-secondary border fs-7 py-1 px-2" title="Material ini tidak memiliki parameter Gross Weight di Standar Mutu">
+                                                    <i class="ri-eye-line me-1"></i> Read-Only
+                                                </span>
+                                                @endif
+                                            @else
+                                            <a href="{{ route('rmpm.analisa', $identitas->id) }}" class="btn btn-sm btn-primary shadow-sm">
+                                                <i class="ri-edit-box-line me-1"></i> Update Analisa
+                                            </a>
+                                            @endif
+                                        </div>
                                     </div>
-                                </div>
-                                <div class="card-body p-3">
-                                    <div class="table-responsive">
-                                        <table class="table table-hover table-striped align-middle mb-0">
-                                            <thead class="table-light text-muted text-uppercase small">
-                                                <tr>
-                                                    <th width="4%" class="text-center">#</th>
-                                                    @foreach ($displayFields as $f)
+                                    <div class="card-body p-3">
+                                        <div class="table-responsive">
+                                            <table class="table table-hover table-striped align-middle mb-0">
+                                                <thead class="table-light text-muted text-uppercase small">
+                                                    <tr>
+                                                        <th width="4%" class="text-center">#</th>
+                                                        @foreach ($displayFields as $f)
                                                         <th>{{ $f['label'] }}</th>
-                                                    @endforeach
-                                                    <th>Disposisi</th>
-                                                    <th>Keterangan</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                @forelse ($analisa_garam_gula as $gg)
-                                                <tr>
-                                                    <td class="text-center fw-semibold text-muted">{{ $loop->iteration }}</td>
-                                                    @foreach ($displayFields as $f)
+                                                        @endforeach
+                                                        <th>Disposisi</th>
+                                                        <th>Keterangan</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    @forelse ($analisa_garam_gula as $gg)
+                                                    <tr>
+                                                        <td class="text-center fw-semibold text-muted">{{ $loop->iteration }}</td>
+                                                        @foreach ($displayFields as $f)
                                                         @php $colVal = $gg->{$f['name']} ?? null; @endphp
                                                         @if ($f['name'] === 'organo')
-                                                            <td>
-                                                                @if (!empty($colVal))
-                                                                    <span class="badge {{ in_array(strtoupper($colVal), ['OK', 'SESUAI', 'NORMAL']) ? 'bg-success' : 'bg-warning text-dark' }}">
-                                                                        {{ $colVal }}
-                                                                    </span>
-                                                                @else
-                                                                    -
-                                                                @endif
-                                                            </td>
+                                                        <td>
+                                                            @if (!empty($colVal))
+                                                            <span class="badge {{ in_array(strtoupper($colVal), ['OK', 'SESUAI', 'NORMAL']) ? 'bg-success' : 'bg-warning text-dark' }}">
+                                                                {{ $colVal }}
+                                                            </span>
+                                                            @else
+                                                            -
+                                                            @endif
+                                                        </td>
                                                         @elseif ($f['type'] === 'number')
-                                                            <td class="text-primary">
-                                                                @if ($colVal !== null && is_numeric($colVal))
-                                                                    {{ number_format((float)$colVal, ($f['name'] === 'kotoran' ? 3 : 2), ',', '.') . (!empty($f['unit']) ? ($f['unit'] === '%' ? '%' : ' ' . $f['unit']) : '') }}
-                                                                @else
-                                                                    {{ $colVal ?? '-' }}
-                                                                @endif
-                                                            </td>
+                                                        <td class="text-primary">
+                                                            @if ($colVal !== null && is_numeric($colVal))
+                                                            {{ number_format((float)$colVal, ($f['name'] === 'kotoran' ? 3 : 2), ',', '.') . (!empty($f['unit']) ? ($f['unit'] === '%' ? '%' : ' ' . $f['unit']) : '') }}
+                                                            @else
+                                                            {{ $colVal ?? '-' }}
+                                                            @endif
+                                                        </td>
                                                         @else
-                                                            <td>{{ $colVal ?? '-' }}</td>
+                                                        <td>{{ $colVal ?? '-' }}</td>
                                                         @endif
-                                                    @endforeach
-                                                    <td>
-                                                        @if (($gg->status ?? '') === 'draft' || empty($gg->disposisi) || $gg->disposisi === '-')
+                                                        @endforeach
+                                                        <td>
+                                                            @if (($gg->status ?? '') === 'draft' || empty($gg->disposisi) || $gg->disposisi === '-')
                                                             <span class="badge bg-warning text-dark"><i class="mdi mdi-content-save-edit-outline me-1"></i>Draft</span>
-                                                        @elseif ($gg->disposisi === 'Release')
+                                                            @elseif ($gg->disposisi === 'Release')
                                                             <span class="badge bg-success">{{ $gg->disposisi }}</span>
-                                                        @elseif ($gg->disposisi === 'Release Bersyarat' || $gg->disposisi === 'Diterima Bersyarat')
+                                                            @elseif ($gg->disposisi === 'Release Bersyarat' || $gg->disposisi === 'Diterima Bersyarat')
                                                             <span class="badge bg-warning text-dark">{{ $gg->disposisi }}</span>
-                                                        @else
+                                                            @else
                                                             <span class="badge bg-danger">{{ $gg->disposisi }}</span>
-                                                        @endif
-                                                    </td>
-                                                    <td>{{ $gg->keterangan ?? '-' }}</td>
-                                                </tr>
-                                                @empty
-                                                <tr>
-                                                    <td colspan="{{ count($displayFields) + 3 }}" class="text-center text-muted py-4">
-                                                        Belum ada data analisa
-                                                    </td>
-                                                </tr>
-                                                @endforelse
-                                            </tbody>
-                                            @if ($analisa_garam_gula->isNotEmpty())
-                                            @php
-                                            $avgKaGG = $analisa_garam_gula->pluck('%ka')->filter(fn($v) => is_numeric($v))->map(fn($v) => (float)$v)->avg();
-                                            $avgKotoranGG = $analisa_garam_gula->pluck('kotoran')->filter(fn($v) => is_numeric($v))->map(fn($v) => (float)$v)->avg();
-                                            $avgNaclGG = $analisa_garam_gula->pluck('%nacl')->filter(fn($v) => is_numeric($v))->map(fn($v) => (float)$v)->avg();
-                                            $avgWeightGG = $analisa_garam_gula->pluck('gross_weight')->filter(fn($v) => is_numeric($v))->map(fn($v) => (float)$v)->avg();
-                                            $totalOrganoGG = $analisa_garam_gula->count();
-                                            $organoCountsGG = [];
-                                            foreach ($analisa_garam_gula as $item) {
-                                            $val = trim($item->organo ?? '');
-                                            if ($val !== '') {
-                                            $cat = $val;
-                                            if (stripos($val, 'Lain-lain') === 0) $cat = 'Lain-lain';
-                                            elseif (stripos($val, 'Campuran') === 0) $cat = 'Campuran';
-                                            elseif (in_array(strtoupper($val), ['OK', 'SESUAI', 'NORMAL'])) $cat = 'OK';
-                                            $organoCountsGG[$cat] = ($organoCountsGG[$cat] ?? 0) + 1;
-                                            }
-                                            }
-                                            @endphp
-                                            <tfoot class="table-light">
-                                                <tr class="fw-bold">
-                                                    <td class="text-center"><span class="badge bg-primary px-2 py-1">AVERAGE</span></td>
-                                                    @foreach ($displayFields as $f)
+                                                            @endif
+                                                        </td>
+                                                        <td>{{ $gg->keterangan ?? '-' }}</td>
+                                                    </tr>
+                                                    @empty
+                                                    <tr>
+                                                        <td colspan="{{ count($displayFields) + 3 }}" class="text-center text-muted py-4">
+                                                            Belum ada data analisa
+                                                        </td>
+                                                    </tr>
+                                                    @endforelse
+                                                </tbody>
+                                                @if ($analisa_garam_gula->isNotEmpty())
+                                                @php
+                                                $avgKaGG = $analisa_garam_gula->pluck('%ka')->filter(fn($v) => is_numeric($v))->map(fn($v) => (float)$v)->avg();
+                                                $avgKotoranGG = $analisa_garam_gula->pluck('kotoran')->filter(fn($v) => is_numeric($v))->map(fn($v) => (float)$v)->avg();
+                                                $avgNaclGG = $analisa_garam_gula->pluck('%nacl')->filter(fn($v) => is_numeric($v))->map(fn($v) => (float)$v)->avg();
+                                                $avgWeightGG = $analisa_garam_gula->pluck('gross_weight')->filter(fn($v) => is_numeric($v))->map(fn($v) => (float)$v)->avg();
+                                                $totalOrganoGG = $analisa_garam_gula->count();
+                                                $organoCountsGG = [];
+                                                foreach ($analisa_garam_gula as $item) {
+                                                $val = trim($item->organo ?? '');
+                                                if ($val !== '') {
+                                                $cat = $val;
+                                                if (stripos($val, 'Lain-lain') === 0) $cat = 'Lain-lain';
+                                                elseif (stripos($val, 'Campuran') === 0) $cat = 'Campuran';
+                                                elseif (in_array(strtoupper($val), ['OK', 'SESUAI', 'NORMAL'])) $cat = 'OK';
+                                                $organoCountsGG[$cat] = ($organoCountsGG[$cat] ?? 0) + 1;
+                                                }
+                                                }
+                                                @endphp
+                                                <tfoot class="table-light">
+                                                    <tr class="fw-bold">
+                                                        <td class="text-center"><span class="badge bg-primary px-2 py-1">AVERAGE</span></td>
+                                                        @foreach ($displayFields as $f)
                                                         @if ($f['name'] === 'brix')
-                                                            @php $avgBrixGG = $analisa_garam_gula->pluck('brix')->filter(fn($v) => is_numeric($v))->map(fn($v) => (float)$v)->avg(); @endphp
-                                                            <td class="text-primary">{{ $avgBrixGG !== null ? number_format($avgBrixGG, 2, ',', '.') : '-' }}</td>
+                                                        @php $avgBrixGG = $analisa_garam_gula->pluck('brix')->filter(fn($v) => is_numeric($v))->map(fn($v) => (float)$v)->avg(); @endphp
+                                                        <td class="text-primary">{{ $avgBrixGG !== null ? number_format($avgBrixGG, 2, ',', '.') : '-' }}</td>
                                                         @elseif ($f['name'] === 'ph')
-                                                            @php $avgPhGG = $analisa_garam_gula->pluck('ph')->filter(fn($v) => is_numeric($v))->map(fn($v) => (float)$v)->avg(); @endphp
-                                                            <td class="text-primary">{{ $avgPhGG !== null ? number_format($avgPhGG, 2, ',', '.') : '-' }}</td>
+                                                        @php $avgPhGG = $analisa_garam_gula->pluck('ph')->filter(fn($v) => is_numeric($v))->map(fn($v) => (float)$v)->avg(); @endphp
+                                                        <td class="text-primary">{{ $avgPhGG !== null ? number_format($avgPhGG, 2, ',', '.') : '-' }}</td>
                                                         @elseif ($f['name'] === 'kotoran')
-                                                            <td class="text-primary">{{ $avgKotoranGG !== null ? number_format($avgKotoranGG, 3, ',', '.') : '-' }}</td>
+                                                        <td class="text-primary">{{ $avgKotoranGG !== null ? number_format($avgKotoranGG, 3, ',', '.') : '-' }}</td>
                                                         @elseif ($f['name'] === 'ka' || $f['name'] === '%ka')
-                                                            <td class="text-primary">{{ $avgKaGG !== null ? number_format($avgKaGG, 2, ',', '.') . '%' : '-' }}</td>
+                                                        <td class="text-primary">{{ $avgKaGG !== null ? number_format($avgKaGG, 2, ',', '.') . '%' : '-' }}</td>
                                                         @elseif ($f['name'] === 'organo')
-                                                            <td>
-                                                                <div class="d-flex flex-wrap gap-1">
-                                                                    @forelse ($organoCountsGG as $cat => $cnt)
-                                                                    @php
-                                                                    $pct = $totalOrganoGG > 0 ? round(($cnt / $totalOrganoGG) * 100) : 0;
-                                                                    $isOk = ($cat === 'OK');
-                                                                    @endphp
-                                                                    <span class="badge {{ $isOk ? 'bg-success' : 'bg-warning text-dark' }} fs-8" title="{{ $cnt }}/{{ $totalOrganoGG }} sampel">
-                                                                        {{ $cat }}: {{ $pct }}%
-                                                                    </span>
-                                                                    @empty
-                                                                    <span class="text-muted small">-</span>
-                                                                    @endforelse
-                                                                </div>
-                                                            </td>
+                                                        <td>
+                                                            <div class="d-flex flex-wrap gap-1">
+                                                                @forelse ($organoCountsGG as $cat => $cnt)
+                                                                @php
+                                                                $pct = $totalOrganoGG > 0 ? round(($cnt / $totalOrganoGG) * 100) : 0;
+                                                                $isOk = ($cat === 'OK');
+                                                                @endphp
+                                                                <span class="badge {{ $isOk ? 'bg-success' : 'bg-warning text-dark' }} fs-8" title="{{ $cnt }}/{{ $totalOrganoGG }} sampel">
+                                                                    {{ $cat }}: {{ $pct }}%
+                                                                </span>
+                                                                @empty
+                                                                <span class="text-muted small">-</span>
+                                                                @endforelse
+                                                            </div>
+                                                        </td>
                                                         @elseif ($f['name'] === '%nacl')
-                                                            <td class="text-primary">{{ $avgNaclGG !== null ? number_format($avgNaclGG, 2, ',', '.') . '%' : '-' }}</td>
+                                                        <td class="text-primary">{{ $avgNaclGG !== null ? number_format($avgNaclGG, 2, ',', '.') . '%' : '-' }}</td>
                                                         @elseif ($f['name'] === 'gross_weight')
-                                                            <td class="text-primary">{{ $avgWeightGG !== null ? number_format($avgWeightGG, 2, ',', '.') . ' kg' : '-' }}</td>
+                                                        <td class="text-primary">{{ $avgWeightGG !== null ? number_format($avgWeightGG, 2, ',', '.') . ' kg' : '-' }}</td>
                                                         @else
-                                                            <td class="text-muted small">-</td>
+                                                        <td class="text-muted small">-</td>
                                                         @endif
-                                                    @endforeach
-                                                    <td class="text-muted small">-</td>
-                                                    <td class="text-muted small">-</td>
-                                                </tr>
-                                            </tfoot>
-                                            @endif
-                                        </table>
+                                                        @endforeach
+                                                        <td class="text-muted small">-</td>
+                                                        <td class="text-muted small">-</td>
+                                                    </tr>
+                                                </tfoot>
+                                                @endif
+                                            </table>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
-                        </div>
-                        @elseif ($isBahanKering)
-                        {{-- Bahan Kering (MSG, ND, Rafinasi) --}}
-                        <div class="col-lg-12">
-                            <div class="card shadow-sm">
-                                <div class="card-header bg-light d-flex justify-content-between align-items-center flex-wrap gap-2">
-                                    <h5 class="mb-0 fw-semibold text-dark">
-                                        <i class="ri-archive-line text-primary me-1"></i> Hasil Analisa (Bahan Kering / {{ $identitas->jenis }})
-                                    </h5>
-                                    <div class="d-flex gap-2 flex-wrap align-items-center">
-                                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle fs-7 py-1 px-2">
-                                            Total: {{ $analisa_bahan_kering->count() }} Sampel
-                                        </span>
-                                        @if ($analisa_bahan_kering->first() && ($analisa_bahan_kering->first()->status ?? '') === 'draft')
-                                        <span class="badge bg-warning text-dark border border-warning-subtle fs-7 py-1 px-2">
-                                            <i class="mdi mdi-file-document-edit-outline me-1"></i> Draft
-                                        </span>
-                                        @endif
-                                        @if ($isAnalisField)
-                                        <a href="{{ route('rmpm.analisa', $identitas->id) }}" class="btn btn-sm btn-outline-primary shadow-sm" title="Akses Analis Field: Input Gross Weight">
-                                            <i class="ri-scales-3-line me-1"></i> Update Gross Weight
-                                        </a>
-                                        @else
-                                        <a href="{{ route('rmpm.analisa', $identitas->id) }}" class="btn btn-sm btn-primary shadow-sm">
-                                            <i class="ri-edit-box-line me-1"></i> Update Analisa
-                                        </a>
-                                        @endif
+                            @elseif ($isBahanKering)
+                            {{-- Bahan Kering (MSG, ND, Rafinasi) --}}
+                            <div class="col-lg-12">
+                                <div class="card shadow-sm">
+                                    <div class="card-header bg-light d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                        <h5 class="mb-0 fw-semibold text-dark">
+                                            <i class="ri-archive-line text-primary me-1"></i> Hasil Analisa (Bahan Kering / {{ $identitas->jenis }})
+                                        </h5>
+                                        <div class="d-flex gap-2 flex-wrap align-items-center">
+                                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle fs-7 py-1 px-2">
+                                                Total: {{ $analisa_bahan_kering->count() }} Sampel
+                                            </span>
+                                            @if ($analisa_bahan_kering->first() && ($analisa_bahan_kering->first()->status ?? '') === 'draft')
+                                            <span class="badge bg-warning text-dark border border-warning-subtle fs-7 py-1 px-2">
+                                                <i class="mdi mdi-file-document-edit-outline me-1"></i> Draft
+                                            </span>
+                                            @endif
+                                            @if ($isAnalisField)
+                                                @if ($hasGrossWeightParam ?? false)
+                                                <a href="{{ route('rmpm.analisa', $identitas->id) }}" class="btn btn-sm btn-outline-primary shadow-sm" title="Akses Analis Field: Input Gross Weight">
+                                                    <i class="ri-scales-3-line me-1"></i> Update Gross Weight
+                                                </a>
+                                                @else
+                                                <span class="badge bg-secondary-subtle text-secondary border fs-7 py-1 px-2" title="Material ini tidak memiliki parameter Gross Weight di Standar Mutu">
+                                                    <i class="ri-eye-line me-1"></i> Read-Only
+                                                </span>
+                                                @endif
+                                            @else
+                                            <a href="{{ route('rmpm.analisa', $identitas->id) }}" class="btn btn-sm btn-primary shadow-sm">
+                                                <i class="ri-edit-box-line me-1"></i> Update Analisa
+                                            </a>
+                                            @endif
+                                        </div>
                                     </div>
-                                </div>
-                                <div class="card-body p-3">
-                                    <div class="table-responsive">
-                                        <table class="table table-hover table-striped align-middle mb-0">
-                                            <thead class="table-light text-muted text-uppercase small">
-                                                <tr>
-                                                    <th width="4%" class="text-center">#</th>
-                                                    @foreach ($displayFields as $f)
+                                    <div class="card-body p-3">
+                                        <div class="table-responsive">
+                                            <table class="table table-hover table-striped align-middle mb-0">
+                                                <thead class="table-light text-muted text-uppercase small">
+                                                    <tr>
+                                                        <th width="4%" class="text-center">#</th>
+                                                        @foreach ($displayFields as $f)
                                                         <th>{{ $f['label'] }}</th>
-                                                    @endforeach
-                                                    <th>Disposisi</th>
-                                                    <th>Keterangan</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                @forelse ($analisa_bahan_kering as $bk)
-                                                <tr>
-                                                    <td class="text-center fw-semibold text-muted">{{ $loop->iteration }}</td>
-                                                    @foreach ($displayFields as $f)
+                                                        @endforeach
+                                                        <th>Disposisi</th>
+                                                        <th>Keterangan</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    @forelse ($analisa_bahan_kering as $bk)
+                                                    <tr>
+                                                        <td class="text-center fw-semibold text-muted">{{ $loop->iteration }}</td>
+                                                        @foreach ($displayFields as $f)
                                                         @php $colVal = $bk->{$f['name']} ?? null; @endphp
                                                         @if ($f['name'] === 'organo')
-                                                            <td>
-                                                                @if (!empty($colVal))
-                                                                    <span class="badge {{ in_array(strtoupper($colVal), ['OK', 'SESUAI', 'NORMAL']) ? 'bg-success' : 'bg-warning text-dark' }}">
-                                                                        {{ $colVal }}
-                                                                    </span>
-                                                                @else
-                                                                    -
-                                                                @endif
-                                                            </td>
+                                                        <td>
+                                                            @if (!empty($colVal))
+                                                            <span class="badge {{ in_array(strtoupper($colVal), ['OK', 'SESUAI', 'NORMAL']) ? 'bg-success' : 'bg-warning text-dark' }}">
+                                                                {{ $colVal }}
+                                                            </span>
+                                                            @else
+                                                            -
+                                                            @endif
+                                                        </td>
                                                         @elseif ($f['type'] === 'number')
-                                                            <td class="text-primary">
-                                                                @if ($colVal !== null && is_numeric($colVal))
-                                                                    {{ number_format((float)$colVal, ($f['name'] === 'kotoran' ? 3 : 2), ',', '.') . (!empty($f['unit']) ? ($f['unit'] === '%' ? '%' : ' ' . $f['unit']) : '') }}
-                                                                @else
-                                                                    {{ $colVal ?? '-' }}
-                                                                @endif
-                                                            </td>
+                                                        <td class="text-primary">
+                                                            @if ($colVal !== null && is_numeric($colVal))
+                                                            {{ number_format((float)$colVal, ($f['name'] === 'kotoran' ? 3 : 2), ',', '.') . (!empty($f['unit']) ? ($f['unit'] === '%' ? '%' : ' ' . $f['unit']) : '') }}
+                                                            @else
+                                                            {{ $colVal ?? '-' }}
+                                                            @endif
+                                                        </td>
                                                         @else
-                                                            <td>{{ $colVal ?? '-' }}</td>
+                                                        <td>{{ $colVal ?? '-' }}</td>
                                                         @endif
-                                                    @endforeach
-                                                    <td>
-                                                        @if (($bk->status ?? '') === 'draft' || empty($bk->disposisi) || $bk->disposisi === '-')
+                                                        @endforeach
+                                                        <td>
+                                                            @if (($bk->status ?? '') === 'draft' || empty($bk->disposisi) || $bk->disposisi === '-')
                                                             <span class="badge bg-warning text-dark"><i class="mdi mdi-content-save-edit-outline me-1"></i>Draft</span>
-                                                        @elseif ($bk->disposisi === 'Release')
+                                                            @elseif ($bk->disposisi === 'Release')
                                                             <span class="badge bg-success">{{ $bk->disposisi }}</span>
-                                                        @elseif ($bk->disposisi === 'Release Bersyarat' || $bk->disposisi === 'Diterima Bersyarat')
+                                                            @elseif ($bk->disposisi === 'Release Bersyarat' || $bk->disposisi === 'Diterima Bersyarat')
                                                             <span class="badge bg-warning text-dark">{{ $bk->disposisi }}</span>
-                                                        @else
+                                                            @else
                                                             <span class="badge bg-danger">{{ $bk->disposisi }}</span>
-                                                        @endif
-                                                    </td>
-                                                    <td>{{ $bk->keterangan ?? '-' }}</td>
-                                                </tr>
-                                                @empty
-                                                <tr>
-                                                    <td colspan="{{ count($displayFields) + 3 }}" class="text-center text-muted py-4">
-                                                        Belum ada data analisa
-                                                    </td>
-                                                </tr>
-                                                @endforelse
-                                            </tbody>
-                                            @if ($analisa_bahan_kering->isNotEmpty())
-                                            <tfoot class="table-light fw-bold">
-                                                <tr>
-                                                    <td class="text-center"><span class="badge bg-primary px-2 py-1">AVERAGE</span></td>
-                                                    @foreach ($displayFields as $f)
+                                                            @endif
+                                                        </td>
+                                                        <td>{{ $bk->keterangan ?? '-' }}</td>
+                                                    </tr>
+                                                    @empty
+                                                    <tr>
+                                                        <td colspan="{{ count($displayFields) + 3 }}" class="text-center text-muted py-4">
+                                                            Belum ada data analisa
+                                                        </td>
+                                                    </tr>
+                                                    @endforelse
+                                                </tbody>
+                                                @if ($analisa_bahan_kering->isNotEmpty())
+                                                <tfoot class="table-light fw-bold">
+                                                    <tr>
+                                                        <td class="text-center"><span class="badge bg-primary px-2 py-1">AVERAGE</span></td>
+                                                        @foreach ($displayFields as $f)
                                                         @if ($f['type'] === 'number')
-                                                            @php
-                                                            $numValsBK = $analisa_bahan_kering->pluck($f['name'])->filter(fn($v) => is_numeric($v))->map(fn($v) => (float)$v);
-                                                            $avgVal = $numValsBK->isNotEmpty() ? $numValsBK->avg() : null;
-                                                            @endphp
-                                                            <td class="text-primary">{{ $avgVal !== null ? number_format($avgVal, ($f['name'] === 'kotoran' ? 3 : 2), ',', '.') . (!empty($f['unit']) ? ($f['unit'] === '%' ? '%' : ' ' . $f['unit']) : '') : '-' }}</td>
+                                                        @php
+                                                        $numValsBK = $analisa_bahan_kering->pluck($f['name'])->filter(fn($v) => is_numeric($v))->map(fn($v) => (float)$v);
+                                                        $avgVal = $numValsBK->isNotEmpty() ? $numValsBK->avg() : null;
+                                                        @endphp
+                                                        <td class="text-primary">{{ $avgVal !== null ? number_format($avgVal, ($f['name'] === 'kotoran' ? 3 : 2), ',', '.') . (!empty($f['unit']) ? ($f['unit'] === '%' ? '%' : ' ' . $f['unit']) : '') : '-' }}</td>
                                                         @elseif ($f['name'] === 'organo')
-                                                            <td>
-                                                                @php
-                                                                    $totalOrg = $analisa_bahan_kering->whereNotNull('organo')->count();
-                                                                    $okOrg = $analisa_bahan_kering->filter(fn($i) => in_array(strtoupper(trim($i->organo ?? '')), ['OK', 'SESUAI', 'NORMAL']))->count();
-                                                                    $pctOrg = $totalOrg > 0 ? round(($okOrg / $totalOrg) * 100) : 0;
-                                                                @endphp
-                                                                <span class="badge {{ $pctOrg >= 90 ? 'bg-success' : 'bg-warning text-dark' }}">{{ $pctOrg }}% OK</span>
-                                                            </td>
+                                                        <td>
+                                                            @php
+                                                            $totalOrg = $analisa_bahan_kering->whereNotNull('organo')->count();
+                                                            $okOrg = $analisa_bahan_kering->filter(fn($i) => in_array(strtoupper(trim($i->organo ?? '')), ['OK', 'SESUAI', 'NORMAL']))->count();
+                                                            $pctOrg = $totalOrg > 0 ? round(($okOrg / $totalOrg) * 100) : 0;
+                                                            @endphp
+                                                            <span class="badge {{ $pctOrg >= 90 ? 'bg-success' : 'bg-warning text-dark' }}">{{ $pctOrg }}% OK</span>
+                                                        </td>
                                                         @else
-                                                            <td class="text-muted small">-</td>
+                                                        <td class="text-muted small">-</td>
                                                         @endif
-                                                    @endforeach
-                                                    <td class="text-muted small">-</td>
-                                                    <td class="text-muted small">-</td>
-                                                </tr>
-                                            </tfoot>
-                                            @endif
-                                        </table>
+                                                        @endforeach
+                                                        <td class="text-muted small">-</td>
+                                                        <td class="text-muted small">-</td>
+                                                    </tr>
+                                                </tfoot>
+                                                @endif
+                                            </table>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
-                        </div>
-                        @elseif ($isBahanCair)
-                        {{-- Bahan Cair (Glukosa, HFCS, Sari Kecap, Karamel) --}}
-                        <div class="col-lg-12">
-                            <div class="card shadow-sm">
-                                <div class="card-header bg-light d-flex justify-content-between align-items-center flex-wrap gap-2">
-                                    <h5 class="mb-0 fw-semibold text-dark">
-                                        <i class="ri-drop-line text-primary me-1"></i> Hasil Analisa (Bahan Cair / {{ $identitas->jenis }})
-                                    </h5>
-                                    <div class="d-flex gap-2 flex-wrap align-items-center">
-                                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle fs-7 py-1 px-2">
-                                            Total: {{ $analisa_bahan_cair->count() }} Sampel
-                                        </span>
-                                        @if ($analisa_bahan_cair->first() && ($analisa_bahan_cair->first()->status ?? '') === 'draft')
-                                        <span class="badge bg-warning text-dark border border-warning-subtle fs-7 py-1 px-2">
-                                            <i class="mdi mdi-file-document-edit-outline me-1"></i> Draft
-                                        </span>
-                                        @endif
-                                        @if ($isAnalisField)
-                                        <a href="{{ route('rmpm.analisa', $identitas->id) }}" class="btn btn-sm btn-outline-primary shadow-sm" title="Akses Analis Field: Input Gross Weight">
-                                            <i class="ri-scales-3-line me-1"></i> Update Gross Weight
-                                        </a>
-                                        @else
-                                        <a href="{{ route('rmpm.analisa', $identitas->id) }}" class="btn btn-sm btn-primary shadow-sm">
-                                            <i class="ri-edit-box-line me-1"></i> Update Analisa
-                                        </a>
-                                        @endif
+                            @elseif ($isBahanCair)
+                            {{-- Bahan Cair (Glukosa, HFCS, Sari Kecap, Karamel) --}}
+                            <div class="col-lg-12">
+                                <div class="card shadow-sm">
+                                    <div class="card-header bg-light d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                        <h5 class="mb-0 fw-semibold text-dark">
+                                            <i class="ri-drop-line text-primary me-1"></i> Hasil Analisa (Bahan Cair / {{ $identitas->jenis }})
+                                        </h5>
+                                        <div class="d-flex gap-2 flex-wrap align-items-center">
+                                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle fs-7 py-1 px-2">
+                                                Total: {{ $analisa_bahan_cair->count() }} Sampel
+                                            </span>
+                                            @if ($analisa_bahan_cair->first() && ($analisa_bahan_cair->first()->status ?? '') === 'draft')
+                                            <span class="badge bg-warning text-dark border border-warning-subtle fs-7 py-1 px-2">
+                                                <i class="mdi mdi-file-document-edit-outline me-1"></i> Draft
+                                            </span>
+                                            @endif
+                                            @if ($isAnalisField)
+                                                @if ($hasGrossWeightParam ?? false)
+                                                <a href="{{ route('rmpm.analisa', $identitas->id) }}" class="btn btn-sm btn-outline-primary shadow-sm" title="Akses Analis Field: Input Gross Weight">
+                                                    <i class="ri-scales-3-line me-1"></i> Update Gross Weight
+                                                </a>
+                                                @else
+                                                <span class="badge bg-secondary-subtle text-secondary border fs-7 py-1 px-2" title="Material ini tidak memiliki parameter Gross Weight di Standar Mutu">
+                                                    <i class="ri-eye-line me-1"></i> Read-Only
+                                                </span>
+                                                @endif
+                                            @else
+                                            <a href="{{ route('rmpm.analisa', $identitas->id) }}" class="btn btn-sm btn-primary shadow-sm">
+                                                <i class="ri-edit-box-line me-1"></i> Update Analisa
+                                            </a>
+                                            @endif
+                                        </div>
                                     </div>
-                                </div>
-                                <div class="card-body p-3">
-                                    <div class="table-responsive">
-                                        <table class="table table-hover table-striped align-middle mb-0">
-                                            <thead class="table-light text-muted text-uppercase small">
-                                                <tr>
-                                                    <th width="4%" class="text-center">#</th>
-                                                    @foreach ($displayFields as $f)
+                                    <div class="card-body p-3">
+                                        <div class="table-responsive">
+                                            <table class="table table-hover table-striped align-middle mb-0">
+                                                <thead class="table-light text-muted text-uppercase small">
+                                                    <tr>
+                                                        <th width="4%" class="text-center">#</th>
+                                                        @foreach ($displayFields as $f)
                                                         <th>{{ $f['label'] }}</th>
-                                                    @endforeach
-                                                    <th>Disposisi</th>
-                                                    <th>Keterangan</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                @forelse ($analisa_bahan_cair as $bc)
-                                                <tr>
-                                                    <td class="text-center fw-semibold text-muted">{{ $loop->iteration }}</td>
-                                                    @foreach ($displayFields as $f)
+                                                        @endforeach
+                                                        <th>Disposisi</th>
+                                                        <th>Keterangan</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    @forelse ($analisa_bahan_cair as $bc)
+                                                    <tr>
+                                                        <td class="text-center fw-semibold text-muted">{{ $loop->iteration }}</td>
+                                                        @foreach ($displayFields as $f)
                                                         @php $colVal = $bc->{$f['name']} ?? null; @endphp
                                                         @if ($f['name'] === 'organo')
-                                                            <td>
-                                                                @if (!empty($colVal))
-                                                                    <span class="badge {{ in_array(strtoupper($colVal), ['OK', 'SESUAI', 'NORMAL']) ? 'bg-success' : 'bg-warning text-dark' }}">
-                                                                        {{ $colVal }}
-                                                                    </span>
-                                                                @else
-                                                                    -
-                                                                @endif
-                                                            </td>
+                                                        <td>
+                                                            @if (!empty($colVal))
+                                                            <span class="badge {{ in_array(strtoupper($colVal), ['OK', 'SESUAI', 'NORMAL']) ? 'bg-success' : 'bg-warning text-dark' }}">
+                                                                {{ $colVal }}
+                                                            </span>
+                                                            @else
+                                                            -
+                                                            @endif
+                                                        </td>
                                                         @elseif ($f['type'] === 'number')
-                                                            <td class="text-primary">
-                                                                @if ($colVal !== null && is_numeric($colVal))
-                                                                    {{ number_format((float)$colVal, ($f['name'] === 'kotoran' ? 3 : 2), ',', '.') . (!empty($f['unit']) ? ($f['unit'] === '%' ? '%' : ' ' . $f['unit']) : '') }}
-                                                                @else
-                                                                    {{ $colVal ?? '-' }}
-                                                                @endif
-                                                            </td>
+                                                        <td class="text-primary">
+                                                            @if ($colVal !== null && is_numeric($colVal))
+                                                            {{ number_format((float)$colVal, ($f['name'] === 'kotoran' ? 3 : 2), ',', '.') . (!empty($f['unit']) ? ($f['unit'] === '%' ? '%' : ' ' . $f['unit']) : '') }}
+                                                            @else
+                                                            {{ $colVal ?? '-' }}
+                                                            @endif
+                                                        </td>
                                                         @else
-                                                            <td>{{ $colVal ?? '-' }}</td>
+                                                        <td>{{ $colVal ?? '-' }}</td>
                                                         @endif
-                                                    @endforeach
-                                                    <td>
-                                                        @if (($bc->status ?? '') === 'draft' || empty($bc->disposisi) || $bc->disposisi === '-')
+                                                        @endforeach
+                                                        <td>
+                                                            @if (($bc->status ?? '') === 'draft' || empty($bc->disposisi) || $bc->disposisi === '-')
                                                             <span class="badge bg-warning text-dark"><i class="mdi mdi-content-save-edit-outline me-1"></i>Draft</span>
-                                                        @elseif ($bc->disposisi === 'Release')
+                                                            @elseif ($bc->disposisi === 'Release')
                                                             <span class="badge bg-success">{{ $bc->disposisi }}</span>
-                                                        @elseif ($bc->disposisi === 'Release Bersyarat' || $bc->disposisi === 'Diterima Bersyarat')
+                                                            @elseif ($bc->disposisi === 'Release Bersyarat' || $bc->disposisi === 'Diterima Bersyarat')
                                                             <span class="badge bg-warning text-dark">{{ $bc->disposisi }}</span>
-                                                        @else
+                                                            @else
                                                             <span class="badge bg-danger">{{ $bc->disposisi }}</span>
-                                                        @endif
-                                                    </td>
-                                                    <td>{{ $bc->keterangan ?? '-' }}</td>
-                                                </tr>
-                                                @empty
-                                                <tr>
-                                                    <td colspan="{{ count($displayFields) + 3 }}" class="text-center text-muted py-4">
-                                                        Belum ada data analisa
-                                                    </td>
-                                                </tr>
-                                                @endforelse
-                                            </tbody>
-                                            @if ($analisa_bahan_cair->isNotEmpty())
-                                            <tfoot class="table-light fw-bold">
-                                                <tr>
-                                                    <td class="text-center"><span class="badge bg-primary px-2 py-1">AVERAGE</span></td>
-                                                    @foreach ($displayFields as $f)
+                                                            @endif
+                                                        </td>
+                                                        <td>{{ $bc->keterangan ?? '-' }}</td>
+                                                    </tr>
+                                                    @empty
+                                                    <tr>
+                                                        <td colspan="{{ count($displayFields) + 3 }}" class="text-center text-muted py-4">
+                                                            Belum ada data analisa
+                                                        </td>
+                                                    </tr>
+                                                    @endforelse
+                                                </tbody>
+                                                @if ($analisa_bahan_cair->isNotEmpty())
+                                                <tfoot class="table-light fw-bold">
+                                                    <tr>
+                                                        <td class="text-center"><span class="badge bg-primary px-2 py-1">AVERAGE</span></td>
+                                                        @foreach ($displayFields as $f)
                                                         @if ($f['type'] === 'number')
-                                                            @php
-                                                            $numValsBC = $analisa_bahan_cair->pluck($f['name'])->filter(fn($v) => is_numeric($v))->map(fn($v) => (float)$v);
-                                                            $avgVal = $numValsBC->isNotEmpty() ? $numValsBC->avg() : null;
-                                                            @endphp
-                                                            <td class="text-primary">{{ $avgVal !== null ? number_format($avgVal, ($f['name'] === 'kotoran' ? 3 : 2), ',', '.') . (!empty($f['unit']) ? ($f['unit'] === '%' ? '%' : ' ' . $f['unit']) : '') : '-' }}</td>
+                                                        @php
+                                                        $numValsBC = $analisa_bahan_cair->pluck($f['name'])->filter(fn($v) => is_numeric($v))->map(fn($v) => (float)$v);
+                                                        $avgVal = $numValsBC->isNotEmpty() ? $numValsBC->avg() : null;
+                                                        @endphp
+                                                        <td class="text-primary">{{ $avgVal !== null ? number_format($avgVal, ($f['name'] === 'kotoran' ? 3 : 2), ',', '.') . (!empty($f['unit']) ? ($f['unit'] === '%' ? '%' : ' ' . $f['unit']) : '') : '-' }}</td>
                                                         @elseif ($f['name'] === 'organo')
-                                                            <td>
-                                                                @php
-                                                                    $totalOrg = $analisa_bahan_cair->whereNotNull('organo')->count();
-                                                                    $okOrg = $analisa_bahan_cair->filter(fn($i) => in_array(strtoupper(trim($i->organo ?? '')), ['OK', 'SESUAI', 'NORMAL']))->count();
-                                                                    $pctOrg = $totalOrg > 0 ? round(($okOrg / $totalOrg) * 100) : 0;
-                                                                @endphp
-                                                                <span class="badge {{ $pctOrg >= 90 ? 'bg-success' : 'bg-warning text-dark' }}">{{ $pctOrg }}% OK</span>
-                                                            </td>
+                                                        <td>
+                                                            @php
+                                                            $totalOrg = $analisa_bahan_cair->whereNotNull('organo')->count();
+                                                            $okOrg = $analisa_bahan_cair->filter(fn($i) => in_array(strtoupper(trim($i->organo ?? '')), ['OK', 'SESUAI', 'NORMAL']))->count();
+                                                            $pctOrg = $totalOrg > 0 ? round(($okOrg / $totalOrg) * 100) : 0;
+                                                            @endphp
+                                                            <span class="badge {{ $pctOrg >= 90 ? 'bg-success' : 'bg-warning text-dark' }}">{{ $pctOrg }}% OK</span>
+                                                        </td>
                                                         @else
-                                                            <td class="text-muted small">-</td>
+                                                        <td class="text-muted small">-</td>
                                                         @endif
-                                                    @endforeach
-                                                    <td class="text-muted small">-</td>
-                                                    <td class="text-muted small">-</td>
-                                                </tr>
-                                            </tfoot>
-                                            @endif
-                                        </table>
+                                                        @endforeach
+                                                        <td class="text-muted small">-</td>
+                                                        <td class="text-muted small">-</td>
+                                                    </tr>
+                                                </tfoot>
+                                                @endif
+                                            </table>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
-                        </div>
-                        @else
-                        {{-- Sisanya: Short Term (e.g. GULA, MSG) --}}
-                        <div class="col-lg-12">
-                            <div class="card shadow-sm">
-                                <div class="card-header bg-light d-flex justify-content-between align-items-center flex-wrap gap-2">
-                                    <h5 class="mb-0 fw-semibold text-dark">
-                                        <i class="ri-flask-line text-primary me-1"></i> Hasil Analisa Short Term
-                                    </h5>
-                                    <div class="d-flex gap-2 flex-wrap align-items-center">
-                                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle fs-7 py-1 px-2">
-                                            Short Term: {{ $analisa_short_term->count() }} Sampel
-                                        </span>
-                                        @if ($isAnalisField)
-                                        <a href="{{ route('rmpm.analisa', $identitas->id) }}" class="btn btn-sm btn-outline-primary shadow-sm" title="Akses Analis Field: Input Gross Weight">
-                                            <i class="ri-scales-3-line me-1"></i> Update Gross Weight
-                                        </a>
-                                        @else
-                                        <a href="{{ route('rmpm.analisa', $identitas->id) }}" class="btn btn-sm btn-primary shadow-sm">
-                                            <i class="ri-edit-box-line me-1"></i> Update Analisa
-                                        </a>
-                                        @endif
+                            @else
+                            {{-- Sisanya: Short Term (e.g. GULA, MSG) --}}
+                            <div class="col-lg-12">
+                                <div class="card shadow-sm">
+                                    <div class="card-header bg-light d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                        <h5 class="mb-0 fw-semibold text-dark">
+                                            <i class="ri-flask-line text-primary me-1"></i> Hasil Analisa Short Term
+                                        </h5>
+                                        <div class="d-flex gap-2 flex-wrap align-items-center">
+                                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle fs-7 py-1 px-2">
+                                                Short Term: {{ $analisa_short_term->count() }} Sampel
+                                            </span>
+                                            @if ($isAnalisField)
+                                                @if ($hasGrossWeightParam ?? false)
+                                                <a href="{{ route('rmpm.analisa', $identitas->id) }}" class="btn btn-sm btn-outline-primary shadow-sm" title="Akses Analis Field: Input Gross Weight">
+                                                    <i class="ri-scales-3-line me-1"></i> Update Gross Weight
+                                                </a>
+                                                @else
+                                                <span class="badge bg-secondary-subtle text-secondary border fs-7 py-1 px-2" title="Material ini tidak memiliki parameter Gross Weight di Standar Mutu">
+                                                    <i class="ri-eye-line me-1"></i> Read-Only
+                                                </span>
+                                                @endif
+                                            @else
+                                            <a href="{{ route('rmpm.analisa', $identitas->id) }}" class="btn btn-sm btn-primary shadow-sm">
+                                                <i class="ri-edit-box-line me-1"></i> Update Analisa
+                                            </a>
+                                            @endif
+                                        </div>
                                     </div>
-                                </div>
-                                <div class="card-body p-3">
-                                    <div class="table-responsive">
-                                        <table class="table table-hover align-middle mb-0">
-                                            <thead class="table-light text-muted text-uppercase small">
-                                                <tr>
-                                                    <th width="4%" class="text-center">#</th>
-                                                    @foreach ($displayFields as $f)
+                                    <div class="card-body p-3">
+                                        <div class="table-responsive">
+                                            <table class="table table-hover align-middle mb-0">
+                                                <thead class="table-light text-muted text-uppercase small">
+                                                    <tr>
+                                                        <th width="4%" class="text-center">#</th>
+                                                        @foreach ($displayFields as $f)
                                                         <th>{{ $f['label'] }}</th>
-                                                    @endforeach
-                                                    <th>Disposisi</th>
-                                                    <th>Group</th>
-                                                    <th>Status</th>
-                                                    <th>Keterangan</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                @forelse ($analisa_short_term as $short)
-                                                <tr>
-                                                    <td class="text-center fw-semibold text-muted">{{ $loop->iteration }}</td>
-                                                    @foreach ($displayFields as $f)
+                                                        @endforeach
+                                                        <th>Disposisi</th>
+                                                        <th>Group</th>
+                                                        <th>Status</th>
+                                                        <th>Keterangan</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    @forelse ($analisa_short_term as $short)
+                                                    <tr>
+                                                        <td class="text-center fw-semibold text-muted">{{ $loop->iteration }}</td>
+                                                        @foreach ($displayFields as $f)
                                                         @php $colVal = $short->{$f['name']} ?? null; @endphp
                                                         @if ($f['name'] === 'organo')
-                                                            <td>
-                                                                @if (!empty($colVal))
-                                                                    <span class="badge {{ in_array(strtoupper($colVal), ['OK', 'SESUAI', 'NORMAL']) ? 'bg-success' : 'bg-warning text-dark' }}">
-                                                                        {{ $colVal }}
-                                                                    </span>
-                                                                @else
-                                                                    -
-                                                                @endif
-                                                            </td>
+                                                        <td>
+                                                            @if (!empty($colVal))
+                                                            <span class="badge {{ in_array(strtoupper($colVal), ['OK', 'SESUAI', 'NORMAL']) ? 'bg-success' : 'bg-warning text-dark' }}">
+                                                                {{ $colVal }}
+                                                            </span>
+                                                            @else
+                                                            -
+                                                            @endif
+                                                        </td>
                                                         @elseif ($f['type'] === 'number')
-                                                            <td class="text-primary">
-                                                                @if ($colVal !== null && is_numeric($colVal))
-                                                                    {{ number_format((float)$colVal, ($f['name'] === 'kotoran' ? 3 : 2), ',', '.') . (!empty($f['unit']) ? ($f['unit'] === '%' ? '%' : ' ' . $f['unit']) : '') }}
-                                                                @else
-                                                                    {{ $colVal ?? '-' }}
-                                                                @endif
-                                                            </td>
+                                                        <td class="text-primary">
+                                                            @if ($colVal !== null && is_numeric($colVal))
+                                                            {{ number_format((float)$colVal, ($f['name'] === 'kotoran' ? 3 : 2), ',', '.') . (!empty($f['unit']) ? ($f['unit'] === '%' ? '%' : ' ' . $f['unit']) : '') }}
+                                                            @else
+                                                            {{ $colVal ?? '-' }}
+                                                            @endif
+                                                        </td>
                                                         @else
-                                                            <td>{{ $colVal ?? '-' }}</td>
+                                                        <td>{{ $colVal ?? '-' }}</td>
                                                         @endif
-                                                    @endforeach
-                                                    <td>
-                                                        @if ($short->disposisi === 'Release')
-                                                        <span class="badge bg-success">{{ $short->disposisi }}</span>
-                                                        @elseif ($short->disposisi === 'Release Bersyarat' || $short->disposisi === 'Diterima Bersyarat')
-                                                        <span class="badge bg-warning text-dark">{{ $short->disposisi }}</span>
-                                                        @elseif ($short->disposisi === 'Reject')
-                                                        <span class="badge bg-danger">{{ $short->disposisi }}</span>
-                                                        @else
-                                                        <span class="badge bg-secondary">{{ $short->disposisi ?? '-' }}</span>
-                                                        @endif
-                                                    </td>
-                                                    <td>
-                                                        @if (!empty($short->group))
-                                                        <span class="badge bg-primary fs-7">{{ $short->group }}</span>
-                                                        @else
-                                                        <span class="text-muted">-</span>
-                                                        @endif
-                                                    </td>
-                                                    <td>
-                                                        @php
-                                                        $isRowDraft = (($short->status ?? '') === 'draft' || empty($short->disposisi) || $short->disposisi === '-');
-                                                        @endphp
-                                                        @if ($isRowDraft)
-                                                        <span class="badge bg-warning text-dark">
-                                                            <i class="mdi mdi-content-save-edit-outline me-1"></i> Draft
-                                                        </span>
-                                                        @else
-                                                        <span class="badge bg-success-subtle text-success">
-                                                            <i class="ri-checkbox-circle-line me-1"></i> Final
-                                                        </span>
-                                                        @endif
-                                                    </td>
-                                                    <td><small class="text-muted">{{ $short->keterangan ?? '-' }}</small></td>
-                                                </tr>
-                                                @empty
-                                                <tr>
-                                                    <td colspan="{{ count($displayFields) + 5 }}" class="text-center text-muted py-4">
-                                                        Belum ada data analisa Short Term
-                                                    </td>
-                                                </tr>
-                                                @endforelse
-                                            </tbody>
-                                            @if ($analisa_short_term->isNotEmpty())
-                                            @php
-                                            $monitoringSamplesST = $analisa_short_term->filter(fn($item) => strtolower($item->kategori ?? '') === 'monitoring');
-                                            $shortTermSamplesST = $analisa_short_term->filter(fn($item) => strtolower($item->kategori ?? '') !== 'monitoring');
-                                            
-                                            $hasMonitoringST = $monitoringSamplesST->isNotEmpty();
-                                            $hasShortTermST = $shortTermSamplesST->isNotEmpty();
+                                                        @endforeach
+                                                        <td>
+                                                            @if ($short->disposisi === 'Release')
+                                                            <span class="badge bg-success">{{ $short->disposisi }}</span>
+                                                            @elseif ($short->disposisi === 'Release Bersyarat' || $short->disposisi === 'Diterima Bersyarat')
+                                                            <span class="badge bg-warning text-dark">{{ $short->disposisi }}</span>
+                                                            @elseif ($short->disposisi === 'Reject')
+                                                            <span class="badge bg-danger">{{ $short->disposisi }}</span>
+                                                            @else
+                                                            <span class="badge bg-secondary">{{ $short->disposisi ?? '-' }}</span>
+                                                            @endif
+                                                        </td>
+                                                        <td>
+                                                            @if (!empty($short->group))
+                                                            <span class="badge bg-primary fs-7">{{ $short->group }}</span>
+                                                            @else
+                                                            <span class="text-muted">-</span>
+                                                            @endif
+                                                        </td>
+                                                        <td>
+                                                            @php
+                                                            $isRowDraft = (($short->status ?? '') === 'draft' || empty($short->disposisi) || $short->disposisi === '-');
+                                                            @endphp
+                                                            @if ($isRowDraft)
+                                                            <span class="badge bg-warning text-dark">
+                                                                <i class="mdi mdi-content-save-edit-outline me-1"></i> Draft
+                                                            </span>
+                                                            @if (!empty($short->created_by_name))
+                                                            <div class="small text-muted mt-1" style="font-size: 11px;">
+                                                                oleh <strong>{{ $short->created_by_name }}</strong>{{ !empty($short->created_by_role) ? ' (' . $short->created_by_role . ')' : '' }}
+                                                            </div>
+                                                            @endif
+                                                            @else
+                                                            <span class="badge bg-success-subtle text-success">
+                                                                <i class="ri-checkbox-circle-line me-1"></i> Final
+                                                            </span>
+                                                            @endif
+                                                        </td>
+                                                        <td><small class="text-muted">{{ $short->keterangan ?? '-' }}</small></td>
+                                                    </tr>
+                                                    @empty
+                                                    <tr>
+                                                        <td colspan="{{ count($displayFields) + 5 }}" class="text-center text-muted py-4">
+                                                            Belum ada data analisa Short Term
+                                                        </td>
+                                                    </tr>
+                                                    @endforelse
+                                                </tbody>
+                                                @if ($analisa_short_term->isNotEmpty())
+                                                @php
+                                                $monitoringSamplesST = $analisa_short_term->filter(fn($item) => strtolower($item->kategori ?? '') === 'monitoring');
+                                                $shortTermSamplesST = $analisa_short_term->filter(fn($item) => strtolower($item->kategori ?? '') !== 'monitoring');
 
-                                            if ($hasMonitoringST && $hasShortTermST) {
+                                                $hasMonitoringST = $monitoringSamplesST->isNotEmpty();
+                                                $hasShortTermST = $shortTermSamplesST->isNotEmpty();
+
+                                                if ($hasMonitoringST && $hasShortTermST) {
                                                 $calcItemsST = $analisa_short_term;
                                                 $avgLabelST = 'AVERAGE (STR & LONG TERM)';
                                                 $avgTooltipST = 'Rata-rata Gabungan Short Term & Long Term (Monitoring) - Total: ' . $calcItemsST->count() . ' Sampel';
-                                            } elseif ($hasMonitoringST) {
+                                                } elseif ($hasMonitoringST) {
                                                 $calcItemsST = $monitoringSamplesST;
                                                 $avgLabelST = 'AVERAGE (LONG TERM)';
                                                 $avgTooltipST = 'Rata-rata Long Term (Monitoring) - ' . $calcItemsST->count() . ' Sampel';
-                                            } else {
+                                                } else {
                                                 $calcItemsST = $shortTermSamplesST->isNotEmpty() ? $shortTermSamplesST : $analisa_short_term;
                                                 $avgLabelST = 'AVERAGE (STR)';
                                                 $avgTooltipST = 'Rata-rata Short Term - ' . $calcItemsST->count() . ' Sampel';
-                                            }
+                                                }
 
-                                            $totalOrganoST = $calcItemsST->count();
-                                            $organoCountsST = [];
-                                            foreach ($calcItemsST as $item) {
+                                                $totalOrganoST = $calcItemsST->count();
+                                                $organoCountsST = [];
+                                                foreach ($calcItemsST as $item) {
                                                 $val = trim($item->organo ?? '');
                                                 if ($val !== '') {
-                                                    $cat = $val;
-                                                    if (stripos($val, 'Lain-lain') === 0) $cat = 'Lain-lain';
-                                                    elseif (stripos($val, 'Campuran') === 0) $cat = 'Campuran';
-                                                    elseif (in_array(strtoupper($val), ['OK', 'SESUAI', 'NORMAL'])) $cat = 'OK';
-                                                    $organoCountsST[$cat] = ($organoCountsST[$cat] ?? 0) + 1;
+                                                $cat = $val;
+                                                if (stripos($val, 'Lain-lain') === 0) $cat = 'Lain-lain';
+                                                elseif (stripos($val, 'Campuran') === 0) $cat = 'Campuran';
+                                                elseif (in_array(strtoupper($val), ['OK', 'SESUAI', 'NORMAL'])) $cat = 'OK';
+                                                $organoCountsST[$cat] = ($organoCountsST[$cat] ?? 0) + 1;
                                                 }
-                                            }
-                                            @endphp
-                                            <tfoot class="table-light">
-                                                <tr class="fw-bold">
-                                                    <td class="text-center"><span class="badge bg-primary px-2 py-1" title="{{ $avgTooltipST }}">{{ $avgLabelST }}</span></td>
-                                                    @foreach ($displayFields as $f)
+                                                }
+                                                @endphp
+                                                <tfoot class="table-light">
+                                                    <tr class="fw-bold">
+                                                        <td class="text-center"><span class="badge bg-primary px-2 py-1" title="{{ $avgTooltipST }}">{{ $avgLabelST }}</span></td>
+                                                        @foreach ($displayFields as $f)
                                                         @if ($f['name'] === 'organo')
-                                                            <td>
-                                                                <div class="d-flex flex-wrap gap-1">
-                                                                    @forelse ($organoCountsST as $cat => $cnt)
-                                                                    @php
-                                                                    $pct = $totalOrganoST > 0 ? round(($cnt / $totalOrganoST) * 100) : 0;
-                                                                    $isOk = ($cat === 'OK');
-                                                                    @endphp
-                                                                    <span class="badge {{ $isOk ? 'bg-success' : 'bg-warning text-dark' }} fs-8" title="{{ $cnt }}/{{ $totalOrganoST }} sampel">
-                                                                        {{ $cat }}: {{ $pct }}%
-                                                                    </span>
-                                                                    @empty
-                                                                    <span class="text-muted small">-</span>
-                                                                    @endforelse
-                                                                </div>
-                                                            </td>
+                                                        <td>
+                                                            <div class="d-flex flex-wrap gap-1">
+                                                                @forelse ($organoCountsST as $cat => $cnt)
+                                                                @php
+                                                                $pct = $totalOrganoST > 0 ? round(($cnt / $totalOrganoST) * 100) : 0;
+                                                                $isOk = ($cat === 'OK');
+                                                                @endphp
+                                                                <span class="badge {{ $isOk ? 'bg-success' : 'bg-warning text-dark' }} fs-8" title="{{ $cnt }}/{{ $totalOrganoST }} sampel">
+                                                                    {{ $cat }}: {{ $pct }}%
+                                                                </span>
+                                                                @empty
+                                                                <span class="text-muted small">-</span>
+                                                                @endforelse
+                                                            </div>
+                                                        </td>
                                                         @elseif ($f['type'] === 'number')
-                                                            @php
-                                                            $numColValsST = $calcItemsST->pluck($f['name'])->filter(fn($v) => is_numeric($v))->map(fn($v) => (float)$v);
-                                                            $avgCol = $numColValsST->isNotEmpty() ? $numColValsST->avg() : null;
-                                                            @endphp
-                                                            <td class="text-primary">
-                                                                @if ($avgCol !== null)
-                                                                    {{ number_format((float)$avgCol, ($f['name'] === 'kotoran' ? 3 : 2), ',', '.') . (!empty($f['unit']) ? ($f['unit'] === '%' ? '%' : ' ' . $f['unit']) : '') }}
-                                                                @else
-                                                                    -
-                                                                @endif
-                                                            </td>
+                                                        @php
+                                                        $numColValsST = $calcItemsST->pluck($f['name'])->filter(fn($v) => is_numeric($v))->map(fn($v) => (float)$v);
+                                                        $avgCol = $numColValsST->isNotEmpty() ? $numColValsST->avg() : null;
+                                                        @endphp
+                                                        <td class="text-primary">
+                                                            @if ($avgCol !== null)
+                                                            {{ number_format((float)$avgCol, ($f['name'] === 'kotoran' ? 3 : 2), ',', '.') . (!empty($f['unit']) ? ($f['unit'] === '%' ? '%' : ' ' . $f['unit']) : '') }}
+                                                            @else
+                                                            -
+                                                            @endif
+                                                        </td>
                                                         @else
-                                                            <td class="text-muted small">-</td>
+                                                        <td class="text-muted small">-</td>
                                                         @endif
-                                                    @endforeach
-                                                    <td class="text-muted small">-</td>
-                                                    <td class="text-muted small">-</td>
-                                                    <td class="text-muted small">-</td>
-                                                </tr>
-                                            </tfoot>
-                                            @endif
-                                        </table>
+                                                        @endforeach
+                                                        <td class="text-muted small">-</td>
+                                                        <td class="text-muted small">-</td>
+                                                        <td class="text-muted small">-</td>
+                                                    </tr>
+                                                </tfoot>
+                                                @endif
+                                            </table>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
-                        </div>
-                        @endif
+                            @endif
 
-                    </div>{{-- end .row --}}
-                </div>{{-- end #demo --}}
+                        </div>{{-- end .row --}}
+                    </div>{{-- end #demo --}}
+                </div>
             </div>
+
         </div>
-
     </div>
-</div>
 
-{{-- Pilihan Sampling --}}
-<div class="modal fade" id="samplingModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Pilih Kategori Sampling</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                @php
-                $samplingComplete =
-                !is_null($data_mobil) &&
-                !is_null($data_dokumen) &&
-                !is_null($data_kemasan) &&
-                !is_null($data_raw);
-                @endphp
-                @if ($samplingComplete)
-                <div class="alert alert-info text-center">Anda sudah mengisi semua sampling.</div>
-                @else
-                <p>Silakan pilih kategori sampling yang ingin Anda isi.</p>
-                <div class="list-group">
-                    @if (is_null($data_mobil))
-                    <button type="button" class="list-group-item list-group-item-action btn-open-sampling-modal"
-                        data-target-modal="#modalKondisiMobil" data-bs-target="#modalKondisiMobil">
-                        <i class="ri-truck-line me-2 text-primary"></i> Sampling Kondisi Mobil
-                    </button>
-                    @endif
-                    @if (is_null($data_dokumen))
-                    <button type="button" class="list-group-item list-group-item-action btn-open-sampling-modal"
-                        data-target-modal="#modalDokumen" data-bs-target="#modalDokumen">
-                        <i class="ri-file-text-line me-2 text-success"></i> Sampling Dokumen
-                    </button>
-                    @endif
-                    @if (is_null($data_kemasan))
-                    <button type="button" class="list-group-item list-group-item-action btn-open-sampling-modal"
-                        data-target-modal="#modalKemasan" data-bs-target="#modalKemasan">
-                        <i class="ri-inbox-line me-2 text-warning"></i> Sampling Kemasan
-                    </button>
-                    @endif
-                    @if (is_null($data_raw))
-                    <button type="button" class="list-group-item list-group-item-action btn-open-sampling-modal"
-                        data-target-modal="#modalRaw" data-bs-target="#modalRaw">
-                        <i class="ri-flask-line me-2 text-danger"></i> Sampling Raw
-                    </button>
+    {{-- Pilihan Sampling --}}
+    <div class="modal fade" id="samplingModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Pilih Kategori Sampling</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    @php
+                    $samplingComplete =
+                    !is_null($data_mobil) &&
+                    !is_null($data_dokumen) &&
+                    !is_null($data_kemasan) &&
+                    !is_null($data_raw);
+                    @endphp
+                    @if ($samplingComplete)
+                    <div class="alert alert-info text-center">Anda sudah mengisi semua sampling.</div>
+                    @else
+                    <p>Silakan pilih kategori sampling yang ingin Anda isi.</p>
+                    <div class="list-group">
+                        @if (is_null($data_mobil))
+                        <button type="button" class="list-group-item list-group-item-action btn-open-sampling-modal"
+                            data-target-modal="#modalKondisiMobil" data-bs-target="#modalKondisiMobil">
+                            <i class="ri-truck-line me-2 text-primary"></i> Sampling Kondisi Mobil
+                        </button>
+                        @endif
+                        @if (is_null($data_dokumen))
+                        <button type="button" class="list-group-item list-group-item-action btn-open-sampling-modal"
+                            data-target-modal="#modalDokumen" data-bs-target="#modalDokumen">
+                            <i class="ri-file-text-line me-2 text-success"></i> Sampling Dokumen
+                        </button>
+                        @endif
+                        @if (is_null($data_kemasan))
+                        <button type="button" class="list-group-item list-group-item-action btn-open-sampling-modal"
+                            data-target-modal="#modalKemasan" data-bs-target="#modalKemasan">
+                            <i class="ri-inbox-line me-2 text-warning"></i> Sampling Kemasan
+                        </button>
+                        @endif
+                        @if (is_null($data_raw))
+                        <button type="button" class="list-group-item list-group-item-action btn-open-sampling-modal"
+                            data-target-modal="#modalRaw" data-bs-target="#modalRaw">
+                            <i class="ri-flask-line me-2 text-danger"></i> Sampling Raw
+                        </button>
+                        @endif
+                    </div>
                     @endif
                 </div>
-                @endif
             </div>
         </div>
     </div>
-</div>
 
-{{-- Sampling Kondisi Mobil --}}
-<div class="modal fade" id="modalKondisiMobil" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Sampling Kondisi Mobil</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <form class="form-sampling" id="form-kondisi-mobil">
-                    @csrf
-                    <input type="hidden" name="id_identitas" value="{{ $identitas->id }}">
-                    @foreach (['bersih' => 'a. Bersih', 'kering' => 'b. Kering', 'benda_asing' => 'c. Tidak Ada Benda Asing', 'cacat' => 'd. Tidak Cacat / Bolong', 'segel' => 'e. Segel', 'berbau' => 'f. Tidak Berbau'] as $field => $label)
-                    <div class="mb-3">
-                        <div class="d-flex justify-content-between align-items-center">
-                            <label class="form-label mb-0 fw-semibold">{{ $label }}</label>
-                            <div>
-                                <div class="form-check form-check-inline">
-                                    <input class="form-check-input" type="radio" name="{{ $field }}"
-                                        id="{{ $field }}-yes" value="yes">
-                                    <label class="form-check-label" for="{{ $field }}-yes">Iya</label>
-                                </div>
-                                <div class="form-check form-check-inline">
-                                    <input class="form-check-input" type="radio" name="{{ $field }}"
-                                        id="{{ $field }}-no" value="no">
-                                    <label class="form-check-label" for="{{ $field }}-no">Tidak</label>
+    {{-- Sampling Kondisi Mobil --}}
+    <div class="modal fade" id="modalKondisiMobil" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Sampling Kondisi Mobil</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form class="form-sampling" id="form-kondisi-mobil">
+                        @csrf
+                        <input type="hidden" name="id_identitas" value="{{ $identitas->id }}">
+                        @foreach (['bersih' => 'a. Bersih', 'kering' => 'b. Kering', 'benda_asing' => 'c. Tidak Ada Benda Asing', 'cacat' => 'd. Tidak Cacat / Bolong', 'segel' => 'e. Segel', 'berbau' => 'f. Tidak Berbau'] as $field => $label)
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <label class="form-label mb-0 fw-semibold">{{ $label }}</label>
+                                <div>
+                                    <div class="form-check form-check-inline">
+                                        <input class="form-check-input" type="radio" name="{{ $field }}"
+                                            id="{{ $field }}-yes" value="yes">
+                                        <label class="form-check-label" for="{{ $field }}-yes">Iya</label>
+                                    </div>
+                                    <div class="form-check form-check-inline">
+                                        <input class="form-check-input" type="radio" name="{{ $field }}"
+                                            id="{{ $field }}-no" value="no">
+                                        <label class="form-check-label" for="{{ $field }}-no">Tidak</label>
+                                    </div>
                                 </div>
                             </div>
+                            <div class="mobil-input-wrapper mt-2" style="display:none;">
+                                <label class="form-label small text-muted">Keterangan temuan / alasan tidak sesuai:</label>
+                                <input type="text" class="form-control form-control-sm" name="keterangan_{{ $field }}"
+                                    placeholder="Keterangan temuan / alasan...">
+                            </div>
                         </div>
-                        <div class="mobil-input-wrapper mt-2" style="display:none;">
-                            <label class="form-label small text-muted">Keterangan temuan / alasan tidak sesuai:</label>
-                            <input type="text" class="form-control form-control-sm" name="keterangan_{{ $field }}"
-                                placeholder="Keterangan temuan / alasan...">
+                        <hr class="my-2">
+                        @endforeach
+                        <div class="d-flex justify-content-end">
+                            <button type="submit" class="btn btn-primary">Simpan Kondisi</button>
                         </div>
-                    </div>
-                    <hr class="my-2">
-                    @endforeach
-                    <div class="d-flex justify-content-end">
-                        <button type="submit" class="btn btn-primary">Simpan Kondisi</button>
-                    </div>
-                </form>
+                    </form>
+                </div>
             </div>
         </div>
     </div>
-</div>
 
-{{-- Edit Kondisi Mobil --}}
-<div class="modal fade" id="editModalMobil" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Update Kondisi Mobil</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <form id="editMobilForm">
-                    @csrf
-                    <input type="hidden" name="id" value="{{ $data_mobil->id ?? null }}">
-                    <input type="hidden" name="id_mobil" value="{{ $data_mobil->id ?? null }}">
-                    @foreach (['bersih' => 'a. Bersih', 'kering' => 'b. Kering', 'benda_asing' => 'c. Tidak Ada Benda Asing', 'cacat' => 'd. Tidak Cacat', 'segel' => 'e. Segel', 'berbau' => 'f. Tidak Berbau'] as $field => $label)
-                    @php
+    {{-- Edit Kondisi Mobil --}}
+    <div class="modal fade" id="editModalMobil" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Update Kondisi Mobil</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="editMobilForm">
+                        @csrf
+                        <input type="hidden" name="id" value="{{ $data_mobil->id ?? null }}">
+                        <input type="hidden" name="id_mobil" value="{{ $data_mobil->id ?? null }}">
+                        @foreach (['bersih' => 'a. Bersih', 'kering' => 'b. Kering', 'benda_asing' => 'c. Tidak Ada Benda Asing', 'cacat' => 'd. Tidak Cacat', 'segel' => 'e. Segel', 'berbau' => 'f. Tidak Berbau'] as $field => $label)
+                        @php
                         $curVal = optional($data_mobil)->$field;
                         $curKet = optional($data_mobil)->{'keterangan_' . $field};
-                    @endphp
-                    <div class="mb-3">
-                        <div class="d-flex justify-content-between align-items-center">
+                        @endphp
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <label class="form-label mb-0 fw-semibold">{{ $label }}</label>
+                                <div>
+                                    <div class="form-check form-check-inline">
+                                        <input class="form-check-input" type="radio" name="{{ $field }}"
+                                            id="{{ $field }}_yes_edit" value="yes"
+                                            {{ $curVal === 'yes' ? 'checked' : '' }}>
+                                        <label class="form-check-label" for="{{ $field }}_yes_edit">Iya</label>
+                                    </div>
+                                    <div class="form-check form-check-inline">
+                                        <input class="form-check-input" type="radio" name="{{ $field }}"
+                                            id="{{ $field }}_no_edit" value="no"
+                                            {{ $curVal === 'no' ? 'checked' : '' }}>
+                                        <label class="form-check-label" for="{{ $field }}_no_edit">Tidak</label>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="mobil-input-wrapper-edit mt-2" style="{{ $curVal === 'no' ? '' : 'display:none;' }}">
+                                <label class="form-label small text-muted">Keterangan temuan / alasan tidak sesuai:</label>
+                                <input type="text" class="form-control form-control-sm" name="keterangan_{{ $field }}"
+                                    value="{{ $curKet }}" placeholder="Keterangan temuan / alasan...">
+                            </div>
+                        </div>
+                        <hr class="my-2">
+                        @endforeach
+                        <div class="d-flex justify-content-end mt-4">
+                            <button type="submit" class="btn btn-primary">Simpan Kondisi Mobil</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {{-- Sampling Dokumen --}}
+    <div class="modal fade" id="modalDokumen" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Sampling Dokumen — {{ $identitas->jenis }}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form class="form-sampling" id="form-dokumen">
+                        @csrf
+                        <input type="hidden" name="id_identitas" value="{{ $identitas->id }}">
+                        @foreach (['coa' => 'a. CoA', 'surat_jalan' => 'b. Surat Jalan Vendor', 'packing_list' => 'c. Packing List', 'identitas_kemasan' => 'd. Identitas di Kemasan', 'logo_halal' => 'e. Logo Halal di Kemasan', 'kesesuaian_matriks_bahan' => 'f. Kesesuaian dengan Matriks Bahan Baku'] as $field => $label)
+                        <div class="mb-3 d-flex justify-content-between align-items-center">
+                            <label class="form-label mb-0 fw-semibold">{{ $label }}</label>
+                            <div>
+                                <div class="form-check form-check-inline">
+                                    <input class="form-check-input" type="radio" name="{{ $field }}"
+                                        id="{{ $field }}_yes" value="yes">
+                                    <label class="form-check-label" for="{{ $field }}_yes">Iya</label>
+                                </div>
+                                <div class="form-check form-check-inline">
+                                    <input class="form-check-input" type="radio" name="{{ $field }}"
+                                        id="{{ $field }}_no" value="no">
+                                    <label class="form-check-label" for="{{ $field }}_no">Tidak</label>
+                                </div>
+                            </div>
+                        </div>
+                        <hr class="my-2">
+                        @endforeach
+                        <div class="d-flex justify-content-end mt-4">
+                            <button type="submit" class="btn btn-primary">Simpan Sampling</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {{-- Edit Dokumen --}}
+    <div class="modal fade" id="editModalDokumen" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Update Dokumen Pendukung</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="editDokumenForm">
+                        @csrf
+                        <input type="hidden" name="id_dokumen" value="{{ $data_dokumen->id ?? '' }}">
+                        @foreach (['coa' => 'a. CoA', 'surat_jalan' => 'b. Surat Jalan Vendor', 'packing_list' => 'c. Packing List', 'identitas_kemasan' => 'd. Identitas di Kemasan', 'logo_halal' => 'e. Logo Halal di Kemasan', 'kesesuaian_matriks_bahan' => 'f. Kesesuaian dengan Matriks Bahan Baku'] as $field => $label)
+                        <div class="mb-3 d-flex justify-content-between align-items-center">
                             <label class="form-label mb-0 fw-semibold">{{ $label }}</label>
                             <div>
                                 <div class="form-check form-check-inline">
                                     <input class="form-check-input" type="radio" name="{{ $field }}"
                                         id="{{ $field }}_yes_edit" value="yes"
-                                        {{ $curVal === 'yes' ? 'checked' : '' }}>
+                                        {{ optional($data_dokumen)->$field === 'yes' ? 'checked' : '' }}>
                                     <label class="form-check-label" for="{{ $field }}_yes_edit">Iya</label>
                                 </div>
                                 <div class="form-check form-check-inline">
                                     <input class="form-check-input" type="radio" name="{{ $field }}"
                                         id="{{ $field }}_no_edit" value="no"
-                                        {{ $curVal === 'no' ? 'checked' : '' }}>
+                                        {{ optional($data_dokumen)->$field === 'no' ? 'checked' : '' }}>
                                     <label class="form-check-label" for="{{ $field }}_no_edit">Tidak</label>
                                 </div>
                             </div>
                         </div>
-                        <div class="mobil-input-wrapper-edit mt-2" style="{{ $curVal === 'no' ? '' : 'display:none;' }}">
-                            <label class="form-label small text-muted">Keterangan temuan / alasan tidak sesuai:</label>
-                            <input type="text" class="form-control form-control-sm" name="keterangan_{{ $field }}"
-                                value="{{ $curKet }}" placeholder="Keterangan temuan / alasan...">
+                        <hr class="my-2">
+                        @endforeach
+                        <div class="d-flex justify-content-end mt-4">
+                            <button type="submit" class="btn btn-primary">Simpan Sampling</button>
                         </div>
-                    </div>
-                    <hr class="my-2">
-                    @endforeach
-                    <div class="d-flex justify-content-end mt-4">
-                        <button type="submit" class="btn btn-primary">Simpan Kondisi Mobil</button>
-                    </div>
-                </form>
+                    </form>
+                </div>
             </div>
         </div>
     </div>
-</div>
 
-{{-- Sampling Dokumen --}}
-<div class="modal fade" id="modalDokumen" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Sampling Dokumen — {{ $identitas->jenis }}</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <form class="form-sampling" id="form-dokumen">
-                    @csrf
-                    <input type="hidden" name="id_identitas" value="{{ $identitas->id }}">
-                    @foreach (['coa' => 'a. CoA', 'surat_jalan' => 'b. Surat Jalan Vendor', 'packing_list' => 'c. Packing List', 'identitas_kemasan' => 'd. Identitas di Kemasan', 'logo_halal' => 'e. Logo Halal di Kemasan', 'kesesuaian_matriks_bahan' => 'f. Kesesuaian dengan Matriks Bahan Baku'] as $field => $label)
-                    <div class="mb-3 d-flex justify-content-between align-items-center">
-                        <label class="form-label mb-0 fw-semibold">{{ $label }}</label>
-                        <div>
-                            <div class="form-check form-check-inline">
-                                <input class="form-check-input" type="radio" name="{{ $field }}"
-                                    id="{{ $field }}_yes" value="yes">
-                                <label class="form-check-label" for="{{ $field }}_yes">Iya</label>
+    {{-- Sampling Kemasan --}}
+    <div class="modal fade" id="modalKemasan" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Sampling Kemasan — {{ $identitas->jenis }}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form class="form-sampling" id="form-kemasan">
+                        @csrf
+                        <input type="hidden" name="id_identitas" value="{{ $identitas->id }}">
+                        @if ($isGaram)
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <label class="form-label mb-0 fw-semibold">a. Kotor</label>
+                                <div>
+                                    <div class="form-check form-check-inline">
+                                        <input class="form-check-input" type="radio" name="kotor" id="kotor-yes"
+                                            value="yes">
+                                        <label class="form-check-label" for="kotor-yes">Iya</label>
+                                    </div>
+                                    <div class="form-check form-check-inline">
+                                        <input class="form-check-input" type="radio" name="kotor" id="kotor-no"
+                                            value="no">
+                                        <label class="form-check-label" for="kotor-no">Tidak</label>
+                                    </div>
+                                </div>
                             </div>
-                            <div class="form-check form-check-inline">
-                                <input class="form-check-input" type="radio" name="{{ $field }}"
-                                    id="{{ $field }}_no" value="no">
-                                <label class="form-check-label" for="{{ $field }}_no">Tidak</label>
+                            <div class="zak-input-wrapper mt-2" style="display:none;">
+                                <label class="form-label small text-muted">Keterangan temuan / jumlah zak:</label>
+                                <input type="text" class="form-control form-control-sm" name="keterangan_kotor"
+                                    placeholder="Contoh: 5 zak kotor terkena noda / kotoran">
                             </div>
                         </div>
-                    </div>
-                    <hr class="my-2">
-                    @endforeach
-                    <div class="d-flex justify-content-end mt-4">
-                        <button type="submit" class="btn btn-primary">Simpan Sampling</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-</div>
-
-{{-- Edit Dokumen --}}
-<div class="modal fade" id="editModalDokumen" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Update Dokumen Pendukung</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <form id="editDokumenForm">
-                    @csrf
-                    <input type="hidden" name="id_dokumen" value="{{ $data_dokumen->id ?? '' }}">
-                    @foreach (['coa' => 'a. CoA', 'surat_jalan' => 'b. Surat Jalan Vendor', 'packing_list' => 'c. Packing List', 'identitas_kemasan' => 'd. Identitas di Kemasan', 'logo_halal' => 'e. Logo Halal di Kemasan', 'kesesuaian_matriks_bahan' => 'f. Kesesuaian dengan Matriks Bahan Baku'] as $field => $label)
-                    <div class="mb-3 d-flex justify-content-between align-items-center">
-                        <label class="form-label mb-0 fw-semibold">{{ $label }}</label>
-                        <div>
-                            <div class="form-check form-check-inline">
-                                <input class="form-check-input" type="radio" name="{{ $field }}"
-                                    id="{{ $field }}_yes_edit" value="yes"
-                                    {{ optional($data_dokumen)->$field === 'yes' ? 'checked' : '' }}>
-                                <label class="form-check-label" for="{{ $field }}_yes_edit">Iya</label>
-                            </div>
-                            <div class="form-check form-check-inline">
-                                <input class="form-check-input" type="radio" name="{{ $field }}"
-                                    id="{{ $field }}_no_edit" value="no"
-                                    {{ optional($data_dokumen)->$field === 'no' ? 'checked' : '' }}>
-                                <label class="form-check-label" for="{{ $field }}_no_edit">Tidak</label>
-                            </div>
-                        </div>
-                    </div>
-                    <hr class="my-2">
-                    @endforeach
-                    <div class="d-flex justify-content-end mt-4">
-                        <button type="submit" class="btn btn-primary">Simpan Sampling</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-</div>
-
-{{-- Sampling Kemasan --}}
-<div class="modal fade" id="modalKemasan" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Sampling Kemasan — {{ $identitas->jenis }}</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <form class="form-sampling" id="form-kemasan">
-                    @csrf
-                    <input type="hidden" name="id_identitas" value="{{ $identitas->id }}">
-                    @if ($isGaram)
-                    <div class="mb-3">
-                        <div class="d-flex justify-content-between align-items-center">
-                            <label class="form-label mb-0 fw-semibold">a. Kotor</label>
+                        <hr class="my-2">
+                        <div class="mb-3 d-flex justify-content-between align-items-center">
+                            <label class="form-label mb-0 fw-semibold">b. Berair</label>
                             <div>
                                 <div class="form-check form-check-inline">
-                                    <input class="form-check-input" type="radio" name="kotor" id="kotor-yes"
+                                    <input class="form-check-input" type="radio" name="berair" id="berair-yes"
                                         value="yes">
-                                    <label class="form-check-label" for="kotor-yes">Iya</label>
+                                    <label class="form-check-label" for="berair-yes">Iya</label>
                                 </div>
                                 <div class="form-check form-check-inline">
-                                    <input class="form-check-input" type="radio" name="kotor" id="kotor-no"
+                                    <input class="form-check-input" type="radio" name="berair" id="berair-no"
                                         value="no">
-                                    <label class="form-check-label" for="kotor-no">Tidak</label>
+                                    <label class="form-check-label" for="berair-no">Tidak</label>
                                 </div>
                             </div>
                         </div>
-                        <div class="zak-input-wrapper mt-2" style="display:none;">
-                            <label class="form-label small text-muted">Keterangan temuan / jumlah zak:</label>
-                            <input type="text" class="form-control form-control-sm" name="keterangan_kotor"
-                                placeholder="Contoh: 5 zak kotor terkena noda / kotoran">
-                        </div>
-                    </div>
-                    <hr class="my-2">
-                    <div class="mb-3 d-flex justify-content-between align-items-center">
-                        <label class="form-label mb-0 fw-semibold">b. Berair</label>
-                        <div>
-                            <div class="form-check form-check-inline">
-                                <input class="form-check-input" type="radio" name="berair" id="berair-yes"
-                                    value="yes">
-                                <label class="form-check-label" for="berair-yes">Iya</label>
-                            </div>
-                            <div class="form-check form-check-inline">
-                                <input class="form-check-input" type="radio" name="berair" id="berair-no"
-                                    value="no">
-                                <label class="form-check-label" for="berair-no">Tidak</label>
-                            </div>
-                        </div>
-                    </div>
-                    <hr class="my-2">
-                    <div class="mb-3 d-flex justify-content-between align-items-center">
-                        <label class="form-label mb-0 fw-semibold">c. Basah</label>
-                        <div>
-                            <div class="form-check form-check-inline">
-                                <input class="form-check-input" type="radio" name="basah" id="basah-yes"
-                                    value="yes">
-                                <label class="form-check-label" for="basah-yes">Iya</label>
-                            </div>
-                            <div class="form-check form-check-inline">
-                                <input class="form-check-input" type="radio" name="basah" id="basah-no"
-                                    value="no">
-                                <label class="form-check-label" for="basah-no">Tidak</label>
-                            </div>
-                        </div>
-                    </div>
-                    <hr class="my-2">
-                    <div class="mb-3 d-flex justify-content-between align-items-center">
-                        <label class="form-label mb-0 fw-semibold">d. Campuran</label>
-                        <div>
-                            <div class="form-check form-check-inline">
-                                <input class="form-check-input" type="radio" name="campuran" id="campuran-yes"
-                                    value="yes">
-                                <label class="form-check-label" for="campuran-yes">Iya</label>
-                            </div>
-                            <div class="form-check form-check-inline">
-                                <input class="form-check-input" type="radio" name="campuran" id="campuran-no"
-                                    value="no">
-                                <label class="form-check-label" for="campuran-no">Tidak</label>
-                            </div>
-                        </div>
-                    </div>
-                    <hr class="my-2">
-                    <div class="mb-3">
-                        <div class="d-flex justify-content-between align-items-center">
-                            <label class="form-label mb-0 fw-semibold">e. Rusak / Sobek</label>
+                        <hr class="my-2">
+                        <div class="mb-3 d-flex justify-content-between align-items-center">
+                            <label class="form-label mb-0 fw-semibold">c. Basah</label>
                             <div>
                                 <div class="form-check form-check-inline">
-                                    <input class="form-check-input" type="radio" name="rusak" id="rusak-yes"
+                                    <input class="form-check-input" type="radio" name="basah" id="basah-yes"
                                         value="yes">
-                                    <label class="form-check-label" for="rusak-yes">Iya</label>
+                                    <label class="form-check-label" for="basah-yes">Iya</label>
                                 </div>
                                 <div class="form-check form-check-inline">
-                                    <input class="form-check-input" type="radio" name="rusak" id="rusak-no"
+                                    <input class="form-check-input" type="radio" name="basah" id="basah-no"
                                         value="no">
-                                    <label class="form-check-label" for="rusak-no">Tidak</label>
+                                    <label class="form-check-label" for="basah-no">Tidak</label>
                                 </div>
                             </div>
                         </div>
-                        <div class="zak-input-wrapper mt-2" style="display:none;">
-                            <label class="form-label small text-muted">Keterangan temuan / jumlah zak:</label>
-                            <input type="text" class="form-control form-control-sm" name="keterangan_rusak"
-                                placeholder="Contoh: 3 zak sobek samping / bocor halus">
-                        </div>
-                    </div>
-                    <hr class="my-2">
-                    <div class="mb-3">
-                        <div class="d-flex justify-content-between align-items-center">
-                            <label class="form-label mb-0 fw-semibold">f. Sesuai STD</label>
+                        <hr class="my-2">
+                        <div class="mb-3 d-flex justify-content-between align-items-center">
+                            <label class="form-label mb-0 fw-semibold">d. Campuran</label>
                             <div>
                                 <div class="form-check form-check-inline">
-                                    <input class="form-check-input" type="radio" name="sesuai_std"
-                                        id="sesuai_std-yes" value="yes">
-                                    <label class="form-check-label" for="sesuai_std-yes">Iya</label>
-                                </div>
-                                <div class="form-check form-check-inline">
-                                    <input class="form-check-input" type="radio" name="sesuai_std"
-                                        id="sesuai_std-no" value="no">
-                                    <label class="form-check-label" for="sesuai_std-no">Tidak</label>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="zak-input-wrapper mt-2" style="display:none;">
-                            <label class="form-label small text-muted">Keterangan temuan / jumlah zak:</label>
-                            <input type="text" class="form-control form-control-sm"
-                                name="keterangan_sesuai_std" placeholder="Contoh: 5 zak kemasan basah / tidak rapi">
-                        </div>
-                    </div>
-                    @else
-                    <div class="mb-3">
-                        <div class="d-flex justify-content-between align-items-center">
-                            <label class="form-label mb-0 fw-semibold">a. Kotor</label>
-                            <div>
-                                <div class="form-check form-check-inline">
-                                    <input class="form-check-input" type="radio" name="kotor" id="kotor-yes"
+                                    <input class="form-check-input" type="radio" name="campuran" id="campuran-yes"
                                         value="yes">
-                                    <label class="form-check-label" for="kotor-yes">Iya</label>
+                                    <label class="form-check-label" for="campuran-yes">Iya</label>
                                 </div>
                                 <div class="form-check form-check-inline">
-                                    <input class="form-check-input" type="radio" name="kotor" id="kotor-no"
+                                    <input class="form-check-input" type="radio" name="campuran" id="campuran-no"
                                         value="no">
-                                    <label class="form-check-label" for="kotor-no">Tidak</label>
+                                    <label class="form-check-label" for="campuran-no">Tidak</label>
                                 </div>
                             </div>
                         </div>
-                        <div class="zak-input-wrapper mt-2" style="display:none;">
-                            <label class="form-label small text-muted">Keterangan temuan / jumlah zak:</label>
-                            <input type="text" class="form-control form-control-sm" name="keterangan_kotor"
-                                placeholder="Contoh: 5 zak kotor terkena noda / kotoran">
-                        </div>
-                    </div>
-                    <hr class="my-2">
-                    <div class="mb-3">
-                        <div class="d-flex justify-content-between align-items-center">
-                            <label class="form-label mb-0 fw-semibold">b. Rusak / Sobek</label>
-                            <div>
-                                <div class="form-check form-check-inline">
-                                    <input class="form-check-input" type="radio" name="rusak" id="rusak-yes"
-                                        value="yes">
-                                    <label class="form-check-label" for="rusak-yes">Iya</label>
-                                </div>
-                                <div class="form-check form-check-inline">
-                                    <input class="form-check-input" type="radio" name="rusak" id="rusak-no"
-                                        value="no">
-                                    <label class="form-check-label" for="rusak-no">Tidak</label>
+                        <hr class="my-2">
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <label class="form-label mb-0 fw-semibold">e. Rusak / Sobek</label>
+                                <div>
+                                    <div class="form-check form-check-inline">
+                                        <input class="form-check-input" type="radio" name="rusak" id="rusak-yes"
+                                            value="yes">
+                                        <label class="form-check-label" for="rusak-yes">Iya</label>
+                                    </div>
+                                    <div class="form-check form-check-inline">
+                                        <input class="form-check-input" type="radio" name="rusak" id="rusak-no"
+                                            value="no">
+                                        <label class="form-check-label" for="rusak-no">Tidak</label>
+                                    </div>
                                 </div>
                             </div>
-                        </div>
-                        <div class="zak-input-wrapper mt-2" style="display:none;">
-                            <label class="form-label small text-muted">Keterangan temuan / jumlah zak:</label>
-                            <input type="text" class="form-control form-control-sm" name="keterangan_rusak"
-                                placeholder="Contoh: 3 zak sobek samping / bocor halus">
-                        </div>
-                    </div>
-                    <hr class="my-2">
-                    <div class="mb-3">
-                        <div class="d-flex justify-content-between align-items-center">
-                            <label class="form-label mb-0 fw-semibold">c. Sesuai STD</label>
-                            <div>
-                                <div class="form-check form-check-inline">
-                                    <input class="form-check-input" type="radio" name="sesuai_std"
-                                        id="sesuai_std-yes" value="yes">
-                                    <label class="form-check-label" for="sesuai_std-yes">Iya</label>
-                                </div>
-                                <div class="form-check form-check-inline">
-                                    <input class="form-check-input" type="radio" name="sesuai_std"
-                                        id="sesuai_std-no" value="no">
-                                    <label class="form-check-label" for="sesuai_std-no">Tidak</label>
-                                </div>
+                            <div class="zak-input-wrapper mt-2" style="display:none;">
+                                <label class="form-label small text-muted">Keterangan temuan / jumlah zak:</label>
+                                <input type="text" class="form-control form-control-sm" name="keterangan_rusak"
+                                    placeholder="Contoh: 3 zak sobek samping / bocor halus">
                             </div>
                         </div>
-                        <div class="zak-input-wrapper mt-2" style="display:none;">
-                            <label class="form-label small text-muted">Keterangan temuan / jumlah zak:</label>
-                            <input type="text" class="form-control form-control-sm"
-                                name="keterangan_sesuai_std" placeholder="Contoh: 5 zak kemasan basah / tidak rapi">
+                        <hr class="my-2">
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <label class="form-label mb-0 fw-semibold">f. Sesuai STD</label>
+                                <div>
+                                    <div class="form-check form-check-inline">
+                                        <input class="form-check-input" type="radio" name="sesuai_std"
+                                            id="sesuai_std-yes" value="yes">
+                                        <label class="form-check-label" for="sesuai_std-yes">Iya</label>
+                                    </div>
+                                    <div class="form-check form-check-inline">
+                                        <input class="form-check-input" type="radio" name="sesuai_std"
+                                            id="sesuai_std-no" value="no">
+                                        <label class="form-check-label" for="sesuai_std-no">Tidak</label>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="zak-input-wrapper mt-2" style="display:none;">
+                                <label class="form-label small text-muted">Keterangan temuan / jumlah zak:</label>
+                                <input type="text" class="form-control form-control-sm"
+                                    name="keterangan_sesuai_std" placeholder="Contoh: 5 zak kemasan basah / tidak rapi">
+                            </div>
                         </div>
-                    </div>
-                    <hr class="my-2">
-                    <div class="mb-3 d-flex justify-content-between align-items-center">
-                        <label class="form-label mb-0 fw-semibold">d. Lain-lain</label>
-                        <input class="form-control w-50" type="text" name="lain_lain">
-                    </div>
-                    @endif
-                    <div class="d-flex justify-content-end">
-                        <button type="submit" class="btn btn-primary">Simpan Sampling</button>
-                    </div>
-                </form>
+                        @else
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <label class="form-label mb-0 fw-semibold">a. Kotor</label>
+                                <div>
+                                    <div class="form-check form-check-inline">
+                                        <input class="form-check-input" type="radio" name="kotor" id="kotor-yes"
+                                            value="yes">
+                                        <label class="form-check-label" for="kotor-yes">Iya</label>
+                                    </div>
+                                    <div class="form-check form-check-inline">
+                                        <input class="form-check-input" type="radio" name="kotor" id="kotor-no"
+                                            value="no">
+                                        <label class="form-check-label" for="kotor-no">Tidak</label>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="zak-input-wrapper mt-2" style="display:none;">
+                                <label class="form-label small text-muted">Keterangan temuan / jumlah zak:</label>
+                                <input type="text" class="form-control form-control-sm" name="keterangan_kotor"
+                                    placeholder="Contoh: 5 zak kotor terkena noda / kotoran">
+                            </div>
+                        </div>
+                        <hr class="my-2">
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <label class="form-label mb-0 fw-semibold">b. Rusak / Sobek</label>
+                                <div>
+                                    <div class="form-check form-check-inline">
+                                        <input class="form-check-input" type="radio" name="rusak" id="rusak-yes"
+                                            value="yes">
+                                        <label class="form-check-label" for="rusak-yes">Iya</label>
+                                    </div>
+                                    <div class="form-check form-check-inline">
+                                        <input class="form-check-input" type="radio" name="rusak" id="rusak-no"
+                                            value="no">
+                                        <label class="form-check-label" for="rusak-no">Tidak</label>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="zak-input-wrapper mt-2" style="display:none;">
+                                <label class="form-label small text-muted">Keterangan temuan / jumlah zak:</label>
+                                <input type="text" class="form-control form-control-sm" name="keterangan_rusak"
+                                    placeholder="Contoh: 3 zak sobek samping / bocor halus">
+                            </div>
+                        </div>
+                        <hr class="my-2">
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <label class="form-label mb-0 fw-semibold">c. Sesuai STD</label>
+                                <div>
+                                    <div class="form-check form-check-inline">
+                                        <input class="form-check-input" type="radio" name="sesuai_std"
+                                            id="sesuai_std-yes" value="yes">
+                                        <label class="form-check-label" for="sesuai_std-yes">Iya</label>
+                                    </div>
+                                    <div class="form-check form-check-inline">
+                                        <input class="form-check-input" type="radio" name="sesuai_std"
+                                            id="sesuai_std-no" value="no">
+                                        <label class="form-check-label" for="sesuai_std-no">Tidak</label>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="zak-input-wrapper mt-2" style="display:none;">
+                                <label class="form-label small text-muted">Keterangan temuan / jumlah zak:</label>
+                                <input type="text" class="form-control form-control-sm"
+                                    name="keterangan_sesuai_std" placeholder="Contoh: 5 zak kemasan basah / tidak rapi">
+                            </div>
+                        </div>
+                        <hr class="my-2">
+                        <div class="mb-3 d-flex justify-content-between align-items-center">
+                            <label class="form-label mb-0 fw-semibold">d. Lain-lain</label>
+                            <input class="form-control w-50" type="text" name="lain_lain">
+                        </div>
+                        @endif
+                        <div class="d-flex justify-content-end">
+                            <button type="submit" class="btn btn-primary">Simpan Sampling</button>
+                        </div>
+                    </form>
+                </div>
             </div>
         </div>
     </div>
-</div>
 
-{{-- Edit Kemasan --}}
-<div class="modal fade" id="editModalKemasan" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Update Sample Fisik Kemasan</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <form id="editKemasanForm">
-                    @csrf
-                    <input type="hidden" name="id_kemasan" value="{{ $data_kemasan->id ?? null }}">
-                    @php
-                    $modalFields =
-                    $isGaram
-                    ? [
-                    'kotor' => 'a. Kotor',
-                    'berair' => 'b. Berair',
-                    'basah' => 'c. Basah',
-                    'campuran' => 'd. Campuran',
-                    'rusak' => 'e. Rusak / Robek',
-                    'sesuai_std' => 'f. Sesuai STD',
-                    ]
-                    : [
-                    'kotor' => 'a. Kotor',
-                    'rusak' => 'b. Rusak / Sobek',
-                    'sesuai_std' => 'c. Sesuai STD',
-                    ];
-                    @endphp
-                    @foreach ($modalFields as $field => $label)
-                    <div class="mb-3 d-flex justify-content-between align-items-center">
-                        <label class="form-label mb-0 fw-semibold">{{ $label }}</label>
-                        <div>
-                            <div class="form-check form-check-inline">
-                                <input class="form-check-input" type="radio" name="{{ $field }}"
-                                    id="{{ $field }}_yes_edit" value="yes"
-                                    {{ optional($data_kemasan)->$field === 'yes' ? 'checked' : '' }}>
-                                <label class="form-check-label" for="{{ $field }}_yes_edit">Iya</label>
-                            </div>
-                            <div class="form-check form-check-inline">
-                                <input class="form-check-input" type="radio" name="{{ $field }}"
-                                    id="{{ $field }}_no_edit" value="no"
-                                    {{ optional($data_kemasan)->$field === 'no' ? 'checked' : '' }}>
-                                <label class="form-check-label" for="{{ $field }}_no_edit">Tidak</label>
-                            </div>
-                        </div>
-                    </div>
-                    <hr class="my-2">
-                    @endforeach
-                    <div class="mb-3">
-                        <label
-                            class="form-label fw-semibold">{{ $isGaram ? 'g. Lain-lain' : 'd. Lain-lain' }}</label>
-                        <input type="text" class="form-control" name="lain_lain"
-                            value="{{ $data_kemasan->lain_lain ?? '' }}" placeholder="Tuliskan keterangan lain...">
-                    </div>
-                    <div class="d-flex justify-content-end mt-4">
-                        <button type="submit" class="btn btn-primary">Simpan Sample Fisik</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-</div>
-
-{{-- Sampling Raw --}}
-<div class="modal fade" id="modalRaw" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Sampling Raw Material — {{ $identitas->jenis }}</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <form class="form-sampling" id="form-raw">
-                    @csrf
-                    <input type="hidden" name="id_identitas" value="{{ $identitas->id }}">
-                    @foreach ([
-                        'sesuai_std' => 'a. Fisik Sesuai Standar',
-                        'warna' => 'b. Warna Sesuai Standar',
-                        'aroma' => 'c. Aroma Sesuai Standar'
-                    ] as $field => $label)
-                    <div class="mb-3">
-                        <div class="d-flex justify-content-between align-items-center">
-                            <label class="form-label mb-0 fw-semibold">{{ $label }}</label>
-                            <div>
-                                <div class="form-check form-check-inline">
-                                    <input class="form-check-input" type="radio" name="{{ $field }}"
-                                        id="{{ $field }}-yes" value="yes">
-                                    <label class="form-check-label" for="{{ $field }}-yes">Iya</label>
-                                </div>
-                                <div class="form-check form-check-inline">
-                                    <input class="form-check-input" type="radio" name="{{ $field }}"
-                                        id="{{ $field }}-no" value="no">
-                                    <label class="form-check-label" for="{{ $field }}-no">Tidak</label>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="zak-input-wrapper mt-2" style="display:none;">
-                            <label class="form-label small text-muted">Keterangan temuan / alasan tidak sesuai:</label>
-                            <input type="text" class="form-control form-control-sm"
-                                name="keterangan_{{ $field }}" placeholder="Contoh: 5 zak leleh / warna kecoklatan / aroma apek">
-                        </div>
-                    </div>
-                    <hr class="my-2">
-                    @endforeach
-                    <div class="d-flex justify-content-end">
-                        <button type="submit" class="btn btn-primary">Simpan Sampling</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-</div>
-
-{{-- Edit Raw --}}
-<div class="modal fade" id="editModalRaw" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Update Sample Fisik Raw</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <form id="editRawForm">
-                    @csrf
-                    <input type="hidden" name="id_raw" value="{{ $data_raw->id ?? null }}">
-                    @foreach ([
-                        'sesuai_std' => 'a. Fisik Sesuai Standar',
-                        'warna' => 'b. Warna Sesuai Standar',
-                        'aroma' => 'c. Aroma Sesuai Standar'
-                    ] as $field => $label)
-                    @php
-                    $value = optional($data_raw)->$field;
-                    $ketField = 'keterangan_' . $field;
-                    $ketValue = optional($data_raw)->$ketField;
-                    @endphp
-                    <div class="mb-3">
-                        <div class="d-flex justify-content-between align-items-center">
+    {{-- Edit Kemasan --}}
+    <div class="modal fade" id="editModalKemasan" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Update Sample Fisik Kemasan</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="editKemasanForm">
+                        @csrf
+                        <input type="hidden" name="id_kemasan" value="{{ $data_kemasan->id ?? null }}">
+                        @php
+                        $modalFields =
+                        $isGaram
+                        ? [
+                        'kotor' => 'a. Kotor',
+                        'berair' => 'b. Berair',
+                        'basah' => 'c. Basah',
+                        'campuran' => 'd. Campuran',
+                        'rusak' => 'e. Rusak / Robek',
+                        'sesuai_std' => 'f. Sesuai STD',
+                        ]
+                        : [
+                        'kotor' => 'a. Kotor',
+                        'rusak' => 'b. Rusak / Sobek',
+                        'sesuai_std' => 'c. Sesuai STD',
+                        ];
+                        @endphp
+                        @foreach ($modalFields as $field => $label)
+                        <div class="mb-3 d-flex justify-content-between align-items-center">
                             <label class="form-label mb-0 fw-semibold">{{ $label }}</label>
                             <div>
                                 <div class="form-check form-check-inline">
                                     <input class="form-check-input" type="radio" name="{{ $field }}"
                                         id="{{ $field }}_yes_edit" value="yes"
-                                        {{ $value === 'yes' ? 'checked' : '' }}>
+                                        {{ optional($data_kemasan)->$field === 'yes' ? 'checked' : '' }}>
                                     <label class="form-check-label" for="{{ $field }}_yes_edit">Iya</label>
                                 </div>
                                 <div class="form-check form-check-inline">
                                     <input class="form-check-input" type="radio" name="{{ $field }}"
                                         id="{{ $field }}_no_edit" value="no"
-                                        {{ $value === 'no' ? 'checked' : '' }}>
+                                        {{ optional($data_kemasan)->$field === 'no' ? 'checked' : '' }}>
                                     <label class="form-check-label" for="{{ $field }}_no_edit">Tidak</label>
                                 </div>
                             </div>
                         </div>
-                        <div class="zak-input-wrapper-edit mt-2" style="{{ $value === 'no' ? '' : 'display:none;' }}">
-                            <label class="form-label small text-muted">Keterangan temuan / alasan tidak sesuai:</label>
-                            <input type="text" class="form-control form-control-sm"
-                                name="keterangan_{{ $field }}" value="{{ $ketValue }}" placeholder="Contoh: 5 zak leleh / warna kecoklatan / aroma apek">
+                        <hr class="my-2">
+                        @endforeach
+                        <div class="mb-3">
+                            <label
+                                class="form-label fw-semibold">{{ $isGaram ? 'g. Lain-lain' : 'd. Lain-lain' }}</label>
+                            <input type="text" class="form-control" name="lain_lain"
+                                value="{{ $data_kemasan->lain_lain ?? '' }}" placeholder="Tuliskan keterangan lain...">
                         </div>
-                    </div>
-                    <hr class="my-2">
-                    @endforeach
-                    <div class="d-flex justify-content-end mt-4">
-                        <button type="submit" class="btn btn-primary">Simpan Sample Fisik Raw</button>
-                    </div>
-                </form>
+                        <div class="d-flex justify-content-end mt-4">
+                            <button type="submit" class="btn btn-primary">Simpan Sample Fisik</button>
+                        </div>
+                    </form>
+                </div>
             </div>
         </div>
     </div>
-</div>
 
-{{-- ============================================================== --}}
-{{-- MODAL KONFIRMASI PER ROLE --}}
-{{-- ============================================================== --}}
-
-{{-- 1. Modal Konfirmasi Jam Sampling (Khusus QC Field & Supervisor) --}}
-@if ($isQcField || $isSupervisor)
-<div class="modal fade" id="modalKonfirmasiSampling" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow">
-            <div class="modal-header bg-warning-subtle py-2">
-                <h5 class="modal-title fw-bold text-dark fs-6">
-                    <i class="ri-time-line text-warning me-1"></i> Konfirmasi Jam Sampling
-                </h5>
-                <span class="badge bg-warning text-dark ms-2">QC Field</span>
-                <button type="button" class="btn-close ms-auto" data-bs-dismiss="modal"></button>
+    {{-- Sampling Raw --}}
+    <div class="modal fade" id="modalRaw" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Sampling Raw Material — {{ $identitas->jenis }}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form class="form-sampling" id="form-raw">
+                        @csrf
+                        <input type="hidden" name="id_identitas" value="{{ $identitas->id }}">
+                        @foreach ([
+                        'sesuai_std' => 'a. Fisik Sesuai Standar',
+                        'warna' => 'b. Warna Sesuai Standar',
+                        'aroma' => 'c. Aroma Sesuai Standar'
+                        ] as $field => $label)
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <label class="form-label mb-0 fw-semibold">{{ $label }}</label>
+                                <div>
+                                    <div class="form-check form-check-inline">
+                                        <input class="form-check-input" type="radio" name="{{ $field }}"
+                                            id="{{ $field }}-yes" value="yes">
+                                        <label class="form-check-label" for="{{ $field }}-yes">Iya</label>
+                                    </div>
+                                    <div class="form-check form-check-inline">
+                                        <input class="form-check-input" type="radio" name="{{ $field }}"
+                                            id="{{ $field }}-no" value="no">
+                                        <label class="form-check-label" for="{{ $field }}-no">Tidak</label>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="zak-input-wrapper mt-2" style="display:none;">
+                                <label class="form-label small text-muted">Keterangan temuan / alasan tidak sesuai:</label>
+                                <input type="text" class="form-control form-control-sm"
+                                    name="keterangan_{{ $field }}" placeholder="Contoh: 5 zak leleh / warna kecoklatan / aroma apek">
+                            </div>
+                        </div>
+                        <hr class="my-2">
+                        @endforeach
+                        <div class="d-flex justify-content-end">
+                            <button type="submit" class="btn btn-primary">Simpan Sampling</button>
+                        </div>
+                    </form>
+                </div>
             </div>
-            <div class="modal-body p-4">
-                <div class="card border border-warning-subtle shadow-none mb-3 bg-light bg-opacity-50">
-                    <div class="card-body p-3">
-                        <div class="d-flex align-items-center justify-content-between mb-2">
-                            <span class="text-muted small">Nama Bahan:</span>
-                            <strong class="text-dark">{{ $identitas->nama_bahan ?? '-' }}</strong>
+        </div>
+    </div>
+
+    {{-- Edit Raw --}}
+    <div class="modal fade" id="editModalRaw" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Update Sample Fisik Raw</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="editRawForm">
+                        @csrf
+                        <input type="hidden" name="id_raw" value="{{ $data_raw->id ?? null }}">
+                        @foreach ([
+                        'sesuai_std' => 'a. Fisik Sesuai Standar',
+                        'warna' => 'b. Warna Sesuai Standar',
+                        'aroma' => 'c. Aroma Sesuai Standar'
+                        ] as $field => $label)
+                        @php
+                        $value = optional($data_raw)->$field;
+                        $ketField = 'keterangan_' . $field;
+                        $ketValue = optional($data_raw)->$ketField;
+                        @endphp
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <label class="form-label mb-0 fw-semibold">{{ $label }}</label>
+                                <div>
+                                    <div class="form-check form-check-inline">
+                                        <input class="form-check-input" type="radio" name="{{ $field }}"
+                                            id="{{ $field }}_yes_edit" value="yes"
+                                            {{ $value === 'yes' ? 'checked' : '' }}>
+                                        <label class="form-check-label" for="{{ $field }}_yes_edit">Iya</label>
+                                    </div>
+                                    <div class="form-check form-check-inline">
+                                        <input class="form-check-input" type="radio" name="{{ $field }}"
+                                            id="{{ $field }}_no_edit" value="no"
+                                            {{ $value === 'no' ? 'checked' : '' }}>
+                                        <label class="form-check-label" for="{{ $field }}_no_edit">Tidak</label>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="zak-input-wrapper-edit mt-2" style="{{ $value === 'no' ? '' : 'display:none;' }}">
+                                <label class="form-label small text-muted">Keterangan temuan / alasan tidak sesuai:</label>
+                                <input type="text" class="form-control form-control-sm"
+                                    name="keterangan_{{ $field }}" value="{{ $ketValue }}" placeholder="Contoh: 5 zak leleh / warna kecoklatan / aroma apek">
+                            </div>
                         </div>
-                        <div class="d-flex align-items-center justify-content-between mb-2">
-                            <span class="text-muted small">No LOT:</span>
-                            <span class="badge bg-secondary-subtle text-secondary">{{ $identitas->no_lot ?? '-' }}</span>
+                        <hr class="my-2">
+                        @endforeach
+                        <div class="d-flex justify-content-end mt-4">
+                            <button type="submit" class="btn btn-primary">Simpan Sample Fisik Raw</button>
                         </div>
-                        <div class="d-flex align-items-center justify-content-between">
-                            <span class="text-muted small">Tanggal Kedatangan:</span>
-                            <span class="text-muted small">{{ $identitas->tanggal_kedatangan ? \Carbon\Carbon::parse($identitas->tanggal_kedatangan)->format('d M Y') : '-' }}</span>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {{-- ============================================================== --}}
+    {{-- MODAL KONFIRMASI PER ROLE --}}
+    {{-- ============================================================== --}}
+
+    {{-- 1. Modal Konfirmasi Jam Sampling (Khusus QC Field & Supervisor) --}}
+    @if ($isQcField || $isSupervisor)
+    <div class="modal fade" id="modalKonfirmasiSampling" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header bg-warning-subtle py-2">
+                    <h5 class="modal-title fw-bold text-dark fs-6">
+                        <i class="ri-time-line text-warning me-1"></i> Konfirmasi Jam Sampling
+                    </h5>
+                    <span class="badge bg-warning text-dark ms-2">QC Field</span>
+                    <button type="button" class="btn-close ms-auto" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="card border border-warning-subtle shadow-none mb-3 bg-light bg-opacity-50">
+                        <div class="card-body p-3">
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <span class="text-muted small">Nama Bahan:</span>
+                                <strong class="text-dark">{{ $identitas->nama_bahan ?? '-' }}</strong>
+                            </div>
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <span class="text-muted small">No LOT:</span>
+                                <span class="badge bg-secondary-subtle text-secondary">{{ $identitas->no_lot ?? '-' }}</span>
+                            </div>
+                            <div class="d-flex align-items-center justify-content-between">
+                                <span class="text-muted small">Tanggal Kedatangan:</span>
+                                <span class="text-muted small">{{ $identitas->tanggal_kedatangan ? \Carbon\Carbon::parse($identitas->tanggal_kedatangan)->format('d M Y') : '-' }}</span>
+                            </div>
                         </div>
                     </div>
-                </div>
 
-                <div class="mb-3">
-                    <label for="jamSamplingInput" class="form-label fw-semibold small text-muted">Tanggal & Jam Sampling</label>
-                    <input type="datetime-local" class="form-control" id="jamSamplingInput">
-                    <div class="mt-2 small" id="jamSamplingStatus"></div>
-                </div>
-            </div>
-            <div class="modal-footer bg-light py-2">
-                <button type="button" class="btn btn-sm btn-light" data-bs-dismiss="modal">Tutup</button>
-                <button type="button" class="btn btn-sm btn-warning fw-semibold" id="btnSimpanSampling">
-                    <i class="ri-save-line me-1"></i> Simpan Jam Sampling
-                </button>
-            </div>
-        </div>
-    </div>
-</div>
-@endif
-
-{{-- 2. Modal Konfirmasi Jam Selesai Analisa (Khusus Analis Lab & Supervisor) --}}
-@if ($isAnalisLab || $isSupervisor)
-<div class="modal fade" id="modalKonfirmasiAnalisa" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow">
-            <div class="modal-header bg-info-subtle py-2">
-                <h5 class="modal-title fw-bold text-dark fs-6">
-                    <i class="ri-flask-line text-info me-1"></i> Konfirmasi Jam Selesai Analisa
-                </h5>
-                <span class="badge bg-info text-white ms-2">Analis Lab</span>
-                <button type="button" class="btn-close ms-auto" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body p-4">
-                <div class="card border border-info-subtle shadow-none mb-3 bg-light bg-opacity-50">
-                    <div class="card-body p-3">
-                        <div class="d-flex align-items-center justify-content-between mb-2">
-                            <span class="text-muted small">Nama Bahan:</span>
-                            <strong class="text-dark">{{ $identitas->nama_bahan ?? '-' }}</strong>
-                        </div>
-                        <div class="d-flex align-items-center justify-content-between mb-2">
-                            <span class="text-muted small">No LOT:</span>
-                            <span class="badge bg-secondary-subtle text-secondary">{{ $identitas->no_lot ?? '-' }}</span>
-                        </div>
-                        <div class="d-flex align-items-center justify-content-between">
-                            <span class="text-muted small">Waktu Sampling (QC Field):</span>
-                            <span id="infoSamplingQCReference" class="small fw-semibold text-muted">Memuat...</span>
-                        </div>
+                    <div class="mb-3">
+                        <label for="jamSamplingInput" class="form-label fw-semibold small text-muted">Tanggal & Jam Sampling</label>
+                        <input type="datetime-local" class="form-control" id="jamSamplingInput">
+                        <div class="mt-2 small" id="jamSamplingStatus"></div>
                     </div>
                 </div>
-
-                <div class="mb-3">
-                    <label for="jamAnalisaInput" class="form-label fw-semibold small text-muted">Tanggal & Jam Selesai Analisa</label>
-                    <input type="datetime-local" class="form-control" id="jamAnalisaInput">
-                    <div class="mt-2 small" id="jamAnalisaStatus"></div>
+                <div class="modal-footer bg-light py-2">
+                    <button type="button" class="btn btn-sm btn-light" data-bs-dismiss="modal">Tutup</button>
+                    <button type="button" class="btn btn-sm btn-warning fw-semibold" id="btnSimpanSampling">
+                        <i class="ri-save-line me-1"></i> Simpan Jam Sampling
+                    </button>
                 </div>
-            </div>
-            <div class="modal-footer bg-light py-2">
-                <button type="button" class="btn btn-sm btn-light" data-bs-dismiss="modal">Tutup</button>
-                <button type="button" class="btn btn-sm btn-info text-white fw-semibold" id="btnSimpanAnalisa">
-                    <i class="ri-save-line me-1"></i> Simpan Jam Selesai Analisa
-                </button>
             </div>
         </div>
     </div>
-</div>
-@endif
+    @endif
 
-{{-- Modal Universal Lightbox Preview Foto --}}
-<div class="modal fade" id="modalUniversalImagePreview" tabindex="-1" aria-hidden="true" style="background-color: rgba(0, 0, 0, 0.85); backdrop-filter: blur(4px);">
-    <div class="modal-dialog modal-dialog-centered modal-xl" style="max-width: 920px;">
-        <div class="modal-content bg-dark text-white border-0 shadow-lg" style="border-radius: 12px; overflow: hidden;">
-            <div class="modal-header border-bottom border-secondary py-2 px-3 bg-black bg-opacity-50 d-flex justify-content-between align-items-center">
-                <div class="d-flex align-items-center gap-2">
-                    <i class="ri-image-line fs-5 text-info"></i>
-                    <h6 class="modal-title mb-0 text-white fw-bold" id="universalImageModalTitle">Pratinjau Foto Lampiran</h6>
-                    <span class="badge bg-secondary ms-2" id="universalImageModalCounter">1 / 1</span>
+    {{-- 2. Modal Konfirmasi Jam Selesai Analisa (Khusus Analis Lab & Supervisor) --}}
+    @if ($isAnalisLab || $isSupervisor)
+    <div class="modal fade" id="modalKonfirmasiAnalisa" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header bg-info-subtle py-2">
+                    <h5 class="modal-title fw-bold text-dark fs-6">
+                        <i class="ri-flask-line text-info me-1"></i> Konfirmasi Jam Selesai Analisa
+                    </h5>
+                    <span class="badge bg-info text-white ms-2">Analis Lab</span>
+                    <button type="button" class="btn-close ms-auto" data-bs-dismiss="modal"></button>
                 </div>
-                <div class="d-flex align-items-center gap-2">
-                    <a href="#" id="universalImageDownloadBtn" target="_blank" download class="btn btn-sm btn-outline-light py-1 px-2" title="Unduh Foto">
-                        <i class="ri-download-2-line me-1"></i> Unduh
-                    </a>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                <div class="modal-body p-4">
+                    <div class="card border border-info-subtle shadow-none mb-3 bg-light bg-opacity-50">
+                        <div class="card-body p-3">
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <span class="text-muted small">Nama Bahan:</span>
+                                <strong class="text-dark">{{ $identitas->nama_bahan ?? '-' }}</strong>
+                            </div>
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <span class="text-muted small">No LOT:</span>
+                                <span class="badge bg-secondary-subtle text-secondary">{{ $identitas->no_lot ?? '-' }}</span>
+                            </div>
+                            <div class="d-flex align-items-center justify-content-between">
+                                <span class="text-muted small">Waktu Sampling (QC Field):</span>
+                                <span id="infoSamplingQCReference" class="small fw-semibold text-muted">Memuat...</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="jamAnalisaInput" class="form-label fw-semibold small text-muted">Tanggal & Jam Selesai Analisa</label>
+                        <input type="datetime-local" class="form-control" id="jamAnalisaInput">
+                        <div class="mt-2 small" id="jamAnalisaStatus"></div>
+                    </div>
                 </div>
-            </div>
-            <div class="modal-body p-0 position-relative text-center d-flex align-items-center justify-content-center" style="min-height: 400px; max-height: 72vh; background-color: #0b0f19;">
-                <!-- Nav Prev -->
-                <button type="button" id="universalImagePrevBtn" class="btn btn-dark bg-opacity-75 text-white position-absolute start-0 top-50 translate-middle-y ms-3 border border-secondary rounded-circle d-flex align-items-center justify-content-center shadow-lg" style="width: 44px; height: 44px; z-index: 10;" title="Foto Sebelumnya (Panah Kiri)">
-                    <i class="ri-arrow-left-s-line fs-2"></i>
-                </button>
-
-                <!-- Main Image -->
-                <img id="universalMainImage" src="" alt="Pratinjau Foto" class="img-fluid" style="max-height: 70vh; max-width: 95%; object-fit: contain; transition: transform 0.2s ease;">
-
-                <!-- Nav Next -->
-                <button type="button" id="universalImageNextBtn" class="btn btn-dark bg-opacity-75 text-white position-absolute end-0 top-50 translate-middle-y me-3 border border-secondary rounded-circle d-flex align-items-center justify-content-center shadow-lg" style="width: 44px; height: 44px; z-index: 10;" title="Foto Berikutnya (Panah Kanan)">
-                    <i class="ri-arrow-right-s-line fs-2"></i>
-                </button>
-            </div>
-            <!-- Bottom Thumbnail Strip -->
-            <div class="modal-footer border-top border-secondary py-2 px-3 bg-black bg-opacity-50 justify-content-center gap-2 overflow-auto" id="universalThumbnailsContainer" style="max-height: 80px;">
-                <!-- Dynamically populated thumbnails -->
+                <div class="modal-footer bg-light py-2">
+                    <button type="button" class="btn btn-sm btn-light" data-bs-dismiss="modal">Tutup</button>
+                    <button type="button" class="btn btn-sm btn-info text-white fw-semibold" id="btnSimpanAnalisa">
+                        <i class="ri-save-line me-1"></i> Simpan Jam Selesai Analisa
+                    </button>
+                </div>
             </div>
         </div>
     </div>
-</div>
+    @endif
+
+    {{-- Modal Universal Lightbox Preview Foto --}}
+    <div class="modal fade" id="modalUniversalImagePreview" tabindex="-1" aria-hidden="true" style="background-color: rgba(0, 0, 0, 0.85); backdrop-filter: blur(4px);">
+        <div class="modal-dialog modal-dialog-centered modal-xl" style="max-width: 920px;">
+            <div class="modal-content bg-dark text-white border-0 shadow-lg" style="border-radius: 12px; overflow: hidden;">
+                <div class="modal-header border-bottom border-secondary py-2 px-3 bg-black bg-opacity-50 d-flex justify-content-between align-items-center">
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="ri-image-line fs-5 text-info"></i>
+                        <h6 class="modal-title mb-0 text-white fw-bold" id="universalImageModalTitle">Pratinjau Foto Lampiran</h6>
+                        <span class="badge bg-secondary ms-2" id="universalImageModalCounter">1 / 1</span>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <a href="#" id="universalImageDownloadBtn" target="_blank" download class="btn btn-sm btn-outline-light py-1 px-2" title="Unduh Foto">
+                            <i class="ri-download-2-line me-1"></i> Unduh
+                        </a>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                </div>
+                <div class="modal-body p-0 position-relative text-center d-flex align-items-center justify-content-center" style="min-height: 400px; max-height: 72vh; background-color: #0b0f19;">
+                    <!-- Nav Prev -->
+                    <button type="button" id="universalImagePrevBtn" class="btn btn-dark bg-opacity-75 text-white position-absolute start-0 top-50 translate-middle-y ms-3 border border-secondary rounded-circle d-flex align-items-center justify-content-center shadow-lg" style="width: 44px; height: 44px; z-index: 10;" title="Foto Sebelumnya (Panah Kiri)">
+                        <i class="ri-arrow-left-s-line fs-2"></i>
+                    </button>
+
+                    <!-- Main Image -->
+                    <img id="universalMainImage" src="" alt="Pratinjau Foto" class="img-fluid" style="max-height: 70vh; max-width: 95%; object-fit: contain; transition: transform 0.2s ease;">
+
+                    <!-- Nav Next -->
+                    <button type="button" id="universalImageNextBtn" class="btn btn-dark bg-opacity-75 text-white position-absolute end-0 top-50 translate-middle-y me-3 border border-secondary rounded-circle d-flex align-items-center justify-content-center shadow-lg" style="width: 44px; height: 44px; z-index: 10;" title="Foto Berikutnya (Panah Kanan)">
+                        <i class="ri-arrow-right-s-line fs-2"></i>
+                    </button>
+                </div>
+                <!-- Bottom Thumbnail Strip -->
+                <div class="modal-footer border-top border-secondary py-2 px-3 bg-black bg-opacity-50 justify-content-center gap-2 overflow-auto" id="universalThumbnailsContainer" style="max-height: 80px;">
+                    <!-- Dynamically populated thumbnails -->
+                </div>
+            </div>
+        </div>
+    </div>
 
 
 
-@endsection
+    @endsection
 
-@section('scripts')
-<script>
-    $(document).ready(function() {
-        $.ajaxSetup({
-            headers: {
-                'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
-            }
-        });
+    @section('scripts')
+    <script>
+        $(document).ready(function() {
+            $.ajaxSetup({
+                headers: {
+                    'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+                }
+            });
 
-        // ── Smooth modal transition from #samplingModal to specific sampling modals (prevents focus trap & blinking) ──
-        $(document).on('click', '.btn-open-sampling-modal', function(e) {
-            e.preventDefault();
-            const targetSelector = $(this).attr('data-target-modal') || $(this).data('target-modal') || $(this).attr('data-bs-target');
-            if (!targetSelector) return;
+            // ── Smooth modal transition from #samplingModal to specific sampling modals (prevents focus trap & blinking) ──
+            $(document).on('click', '.btn-open-sampling-modal', function(e) {
+                e.preventDefault();
+                const targetSelector = $(this).attr('data-target-modal') || $(this).data('target-modal') || $(this).attr('data-bs-target');
+                if (!targetSelector) return;
 
-            const targetModalEl = document.querySelector(targetSelector);
-            if (!targetModalEl) return;
+                const targetModalEl = document.querySelector(targetSelector);
+                if (!targetModalEl) return;
 
-            const targetBsModal = bootstrap.Modal.getOrCreateInstance(targetModalEl);
-            const samplingModalEl = document.getElementById('samplingModal');
+                const targetBsModal = bootstrap.Modal.getOrCreateInstance(targetModalEl);
+                const samplingModalEl = document.getElementById('samplingModal');
 
-            if (samplingModalEl && samplingModalEl.classList.contains('show')) {
-                const samplingBsModal = bootstrap.Modal.getInstance(samplingModalEl) || bootstrap.Modal.getOrCreateInstance(samplingModalEl);
+                if (samplingModalEl && samplingModalEl.classList.contains('show')) {
+                    const samplingBsModal = bootstrap.Modal.getInstance(samplingModalEl) || bootstrap.Modal.getOrCreateInstance(samplingModalEl);
 
-                let targetOpened = false;
-                const openTarget = function() {
-                    if (targetOpened) return;
-                    targetOpened = true;
-                    samplingModalEl.removeEventListener('hidden.bs.modal', openTarget);
+                    let targetOpened = false;
+                    const openTarget = function() {
+                        if (targetOpened) return;
+                        targetOpened = true;
+                        samplingModalEl.removeEventListener('hidden.bs.modal', openTarget);
+                        targetBsModal.show();
+                    };
+
+                    // Register listener before hiding to guarantee catching hidden event
+                    samplingModalEl.addEventListener('hidden.bs.modal', openTarget, {
+                        once: true
+                    });
+                    samplingBsModal.hide();
+
+                    // Fallback in case hidden.bs.modal event is missed or transition delayed
+                    setTimeout(openTarget, 300);
+                } else {
                     targetBsModal.show();
-                };
-
-                // Register listener before hiding to guarantee catching hidden event
-                samplingModalEl.addEventListener('hidden.bs.modal', openTarget, { once: true });
-                samplingBsModal.hide();
-
-                // Fallback in case hidden.bs.modal event is missed or transition delayed
-                setTimeout(openTarget, 300);
-            } else {
-                targetBsModal.show();
-            }
-        });
+                }
+            });
 
 
 
-        // ── Mobil input toggle ──
-        $('#form-kondisi-mobil input[type=radio]').on('change', function() {
-            const $parent = $(this).closest('.mb-3');
-            const $wrapper = $parent.find('.mobil-input-wrapper');
-            if ($(this).val() === 'no') {
-                $wrapper.slideDown(150);
-            } else {
-                $wrapper.slideUp(150).find('input').val('');
-            }
-        });
+            // ── Mobil input toggle ──
+            $('#form-kondisi-mobil input[type=radio]').on('change', function() {
+                const $parent = $(this).closest('.mb-3');
+                const $wrapper = $parent.find('.mobil-input-wrapper');
+                if ($(this).val() === 'no') {
+                    $wrapper.slideDown(150);
+                } else {
+                    $wrapper.slideUp(150).find('input').val('');
+                }
+            });
 
-        $('#editMobilForm input[type=radio]').on('change', function() {
-            const $parent = $(this).closest('.mb-3');
-            const $wrapper = $parent.find('.mobil-input-wrapper-edit');
-            if ($(this).val() === 'no') {
-                $wrapper.slideDown(150);
-            } else {
-                $wrapper.slideUp(150).find('input').val('');
-            }
-        });
+            $('#editMobilForm input[type=radio]').on('change', function() {
+                const $parent = $(this).closest('.mb-3');
+                const $wrapper = $parent.find('.mobil-input-wrapper-edit');
+                if ($(this).val() === 'no') {
+                    $wrapper.slideDown(150);
+                } else {
+                    $wrapper.slideUp(150).find('input').val('');
+                }
+            });
 
-        // ── Zak input toggle ──
-        $('form.form-sampling input[type=radio]').on('change', function() {
-            const $parent = $(this).closest('.mb-3');
-            const $wrapper = $parent.find('.zak-input-wrapper');
-            $wrapper.hide().find('input').val('');
-            const name = $(this).attr('name');
-            if (name === 'sesuai_std' || name === 'warna' || name === 'aroma') {
-                if ($(this).val() === 'no') $wrapper.show();
-            } else {
-                if ($(this).val() === 'yes') $wrapper.show();
-            }
-        });
-
-        $('#editRawForm input[type=radio]').on('change', function() {
-            const $parent = $(this).closest('.mb-3');
-            const $wrapper = $parent.find('.zak-input-wrapper-edit');
-            if ($(this).val() === 'no') {
-                $wrapper.show();
-            } else {
+            // ── Zak input toggle ──
+            $('form.form-sampling input[type=radio]').on('change', function() {
+                const $parent = $(this).closest('.mb-3');
+                const $wrapper = $parent.find('.zak-input-wrapper');
                 $wrapper.hide().find('input').val('');
-            }
-        });
+                const name = $(this).attr('name');
+                if (name === 'sesuai_std' || name === 'warna' || name === 'aroma') {
+                    if ($(this).val() === 'no') $wrapper.show();
+                } else {
+                    if ($(this).val() === 'yes') $wrapper.show();
+                }
+            });
 
-        // ── Generic sampling submit ──
-        const samplingUrls = {
-            'form-kondisi-mobil': "{{ route('sampling-kondisi-mobil.store') }}",
-            'form-dokumen': "{{ route('sampling-dokumen.store') }}",
-            'form-kemasan': "{{ route('sampling-kemasan.store') }}",
-            'form-raw': "{{ route('sampling-raw.store') }}",
-        };
+            $('#editRawForm input[type=radio]').on('change', function() {
+                const $parent = $(this).closest('.mb-3');
+                const $wrapper = $parent.find('.zak-input-wrapper-edit');
+                if ($(this).val() === 'no') {
+                    $wrapper.show();
+                } else {
+                    $wrapper.hide().find('input').val('');
+                }
+            });
 
-        $('.form-sampling').on('submit', function(e) {
-            e.preventDefault();
-            const form = $(this);
-            const btn = form.find('button[type="submit"], input[type="submit"]');
+            // ── Generic sampling submit ──
+            const samplingUrls = {
+                'form-kondisi-mobil': "{{ route('sampling-kondisi-mobil.store') }}",
+                'form-dokumen': "{{ route('sampling-dokumen.store') }}",
+                'form-kemasan': "{{ route('sampling-kemasan.store') }}",
+                'form-raw': "{{ route('sampling-raw.store') }}",
+            };
 
-            if (form.data('submitting')) return false;
-            form.data('submitting', true);
+            $('.form-sampling').on('submit', function(e) {
+                e.preventDefault();
+                const form = $(this);
+                const btn = form.find('button[type="submit"], input[type="submit"]');
 
-            const origHtml = btn.html();
-            btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Menyimpan...');
+                if (form.data('submitting')) return false;
+                form.data('submitting', true);
 
-            const url = samplingUrls[this.id];
-            if (!url) {
-                form.data('submitting', false);
-                btn.prop('disabled', false).html(origHtml);
-                return;
-            }
+                const origHtml = btn.html();
+                btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Menyimpan...');
 
-            $.ajax({
-                type: 'POST',
-                url,
-                data: $(this).serialize(),
-                success: r => {
-                    $(this).closest('.modal').modal('hide');
-                    Swal.fire({
-                            icon: 'success',
-                            title: 'Berhasil',
-                            text: r.message || 'Data berhasil disimpan!'
-                        })
-                        .then(() => location.reload());
-                },
-                error: xhr => {
+                const url = samplingUrls[this.id];
+                if (!url) {
                     form.data('submitting', false);
                     btn.prop('disabled', false).html(origHtml);
-                    if (xhr.status === 422) {
+                    return;
+                }
+
+                $.ajax({
+                    type: 'POST',
+                    url,
+                    data: $(this).serialize(),
+                    success: r => {
+                        $(this).closest('.modal').modal('hide');
                         Swal.fire({
-                            icon: 'warning',
-                            title: 'Validasi Gagal',
-                            html: Object.values(xhr.responseJSON.errors).map(m =>
-                                `• ${m.join('<br>')}`).join('\n')
-                        });
-                    } else {
+                                icon: 'success',
+                                title: 'Berhasil',
+                                text: r.message || 'Data berhasil disimpan!'
+                            })
+                            .then(() => location.reload());
+                    },
+                    error: xhr => {
+                        form.data('submitting', false);
+                        btn.prop('disabled', false).html(origHtml);
+                        if (xhr.status === 422) {
+                            Swal.fire({
+                                icon: 'warning',
+                                title: 'Validasi Gagal',
+                                html: Object.values(xhr.responseJSON.errors).map(m =>
+                                    `• ${m.join('<br>')}`).join('\n')
+                            });
+                        } else {
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Gagal',
+                                text: xhr.responseJSON?.message || 'Terjadi kesalahan!'
+                            });
+                        }
+                    },
+                });
+            });
+
+            // ── Edit Mobil ──
+            $('#editMobilForm').on('submit', function(e) {
+                e.preventDefault();
+                const form = $(this);
+                const btn = form.find('button[type="submit"], input[type="submit"]');
+
+                if (form.data('submitting')) return false;
+                form.data('submitting', true);
+
+                const origHtml = btn.html();
+                btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Memperbarui...');
+
+                $.ajax({
+                    url: "{{ route('sampling-kondisi-mobil.update') }}",
+                    method: 'POST',
+                    data: $(this).serialize(),
+                    success: () => {
+                        $('#editModalMobil').modal('hide');
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Berhasil!',
+                            text: 'Data mobil berhasil diperbarui'
+                        }).then(() => location.reload());
+                    },
+                    error: xhr => {
+                        form.data('submitting', false);
+                        btn.prop('disabled', false).html(origHtml);
                         Swal.fire({
                             icon: 'error',
                             title: 'Gagal',
                             text: xhr.responseJSON?.message || 'Terjadi kesalahan!'
                         });
-                    }
-                },
+                    },
+                });
             });
-        });
 
-        // ── Edit Mobil ──
-        $('#editMobilForm').on('submit', function(e) {
-            e.preventDefault();
-            const form = $(this);
-            const btn = form.find('button[type="submit"], input[type="submit"]');
+            // ── Edit Dokumen ──
+            $('#editDokumenForm').on('submit', function(e) {
+                e.preventDefault();
+                const form = $(this);
+                const btn = form.find('button[type="submit"], input[type="submit"]');
 
-            if (form.data('submitting')) return false;
-            form.data('submitting', true);
+                if (form.data('submitting')) return false;
+                form.data('submitting', true);
 
-            const origHtml = btn.html();
-            btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Memperbarui...');
+                const origHtml = btn.html();
+                btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Memperbarui...');
 
-            $.ajax({
-                url: "{{ route('sampling-kondisi-mobil.update') }}",
-                method: 'POST',
-                data: $(this).serialize(),
-                success: () => {
-                    $('#editModalMobil').modal('hide');
-                    Swal.fire({
-                        icon: 'success',
-                        title: 'Berhasil!',
-                        text: 'Data mobil berhasil diperbarui'
-                    }).then(() => location.reload());
-                },
-                error: xhr => {
-                    form.data('submitting', false);
-                    btn.prop('disabled', false).html(origHtml);
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Gagal',
-                        text: xhr.responseJSON?.message || 'Terjadi kesalahan!'
-                    });
-                },
+                $.ajax({
+                    type: 'POST',
+                    url: "{{ route('sampling-dokumen.update') }}",
+                    data: {
+                        id: $('[name="id_dokumen"]').val(),
+                        coa: $('[name="coa"]:checked').val(),
+                        surat_jalan: $('[name="surat_jalan"]:checked').val(),
+                        packing_list: $('[name="packing_list"]:checked').val(),
+                        identitas_kemasan: $('[name="identitas_kemasan"]:checked').val(),
+                        logo_halal: $('[name="logo_halal"]:checked').val(),
+                        kesesuaian_matriks_bahan: $('[name="kesesuaian_matriks_bahan"]:checked')
+                            .val(),
+                    },
+                    success: r => {
+                        $('#editModalDokumen').modal('hide');
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Berhasil',
+                            text: r.message || 'Data berhasil disimpan!'
+                        }).then(() => location.reload());
+                    },
+                    error: xhr => {
+                        form.data('submitting', false);
+                        btn.prop('disabled', false).html(origHtml);
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Gagal',
+                            text: xhr.responseJSON?.message || 'Terjadi kesalahan!'
+                        });
+                    },
+                });
             });
-        });
 
-        // ── Edit Dokumen ──
-        $('#editDokumenForm').on('submit', function(e) {
-            e.preventDefault();
-            const form = $(this);
-            const btn = form.find('button[type="submit"], input[type="submit"]');
+            // ── Edit Kemasan ──
+            $('#editKemasanForm').on('submit', function(e) {
+                e.preventDefault();
+                const form = $(this);
+                const btn = form.find('button[type="submit"], input[type="submit"]');
 
-            if (form.data('submitting')) return false;
-            form.data('submitting', true);
+                if (form.data('submitting')) return false;
+                form.data('submitting', true);
 
-            const origHtml = btn.html();
-            btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Memperbarui...');
+                const origHtml = btn.html();
+                btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Memperbarui...');
 
-            $.ajax({
-                type: 'POST',
-                url: "{{ route('sampling-dokumen.update') }}",
-                data: {
-                    id: $('[name="id_dokumen"]').val(),
-                    coa: $('[name="coa"]:checked').val(),
-                    surat_jalan: $('[name="surat_jalan"]:checked').val(),
-                    packing_list: $('[name="packing_list"]:checked').val(),
-                    identitas_kemasan: $('[name="identitas_kemasan"]:checked').val(),
-                    logo_halal: $('[name="logo_halal"]:checked').val(),
-                    kesesuaian_matriks_bahan: $('[name="kesesuaian_matriks_bahan"]:checked')
-                        .val(),
-                },
-                success: r => {
-                    $('#editModalDokumen').modal('hide');
-                    Swal.fire({
-                        icon: 'success',
-                        title: 'Berhasil',
-                        text: r.message || 'Data berhasil disimpan!'
-                    }).then(() => location.reload());
-                },
-                error: xhr => {
-                    form.data('submitting', false);
-                    btn.prop('disabled', false).html(origHtml);
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Gagal',
-                        text: xhr.responseJSON?.message || 'Terjadi kesalahan!'
-                    });
-                },
+                $.ajax({
+                    type: 'POST',
+                    url: "{{ route('sampling-kemasan.update') }}",
+                    data: {
+                        id: $('[name="id_kemasan"]').val(),
+                        kotor: $('[name="kotor"]:checked').val(),
+                        rusak: $('[name="rusak"]:checked').val(),
+                        sesuai_std: $('[name="sesuai_std"]:checked').val(),
+                        lain_lain: $('[name="lain_lain"]').val(),
+                        berair: $('[name="berair"]:checked').val(),
+                        basah: $('[name="basah"]:checked').val(),
+                        campuran: $('[name="campuran"]:checked').val(),
+                    },
+                    success: r => {
+                        $('#editModalKemasan').modal('hide');
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Berhasil',
+                            text: r.message || 'Data berhasil disimpan!'
+                        }).then(() => location.reload());
+                    },
+                    error: xhr => {
+                        form.data('submitting', false);
+                        btn.prop('disabled', false).html(origHtml);
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Gagal',
+                            text: xhr.responseJSON?.message || 'Terjadi kesalahan!'
+                        });
+                    },
+                });
             });
-        });
 
-        // ── Edit Kemasan ──
-        $('#editKemasanForm').on('submit', function(e) {
-            e.preventDefault();
-            const form = $(this);
-            const btn = form.find('button[type="submit"], input[type="submit"]');
+            // ── Edit Raw ──
+            $('#editRawForm').on('submit', function(e) {
+                e.preventDefault();
+                const form = $(this);
+                const btn = form.find('button[type="submit"], input[type="submit"]');
 
-            if (form.data('submitting')) return false;
-            form.data('submitting', true);
+                if (form.data('submitting')) return false;
+                form.data('submitting', true);
 
-            const origHtml = btn.html();
-            btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Memperbarui...');
+                const origHtml = btn.html();
+                btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Memperbarui...');
 
-            $.ajax({
-                type: 'POST',
-                url: "{{ route('sampling-kemasan.update') }}",
-                data: {
-                    id: $('[name="id_kemasan"]').val(),
-                    kotor: $('[name="kotor"]:checked').val(),
-                    rusak: $('[name="rusak"]:checked').val(),
-                    sesuai_std: $('[name="sesuai_std"]:checked').val(),
-                    lain_lain: $('[name="lain_lain"]').val(),
-                    berair: $('[name="berair"]:checked').val(),
-                    basah: $('[name="basah"]:checked').val(),
-                    campuran: $('[name="campuran"]:checked').val(),
-                },
-                success: r => {
-                    $('#editModalKemasan').modal('hide');
-                    Swal.fire({
-                        icon: 'success',
-                        title: 'Berhasil',
-                        text: r.message || 'Data berhasil disimpan!'
-                    }).then(() => location.reload());
-                },
-                error: xhr => {
-                    form.data('submitting', false);
-                    btn.prop('disabled', false).html(origHtml);
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Gagal',
-                        text: xhr.responseJSON?.message || 'Terjadi kesalahan!'
-                    });
-                },
+                $.ajax({
+                    type: 'POST',
+                    url: "{{ route('sampling-raw.update') }}",
+                    data: {
+                        _token: "{{ csrf_token() }}",
+                        id: $('[name="id_raw"]').val(),
+                        sesuai_std: $('#editRawForm [name="sesuai_std"]:checked').val(),
+                        keterangan_sesuai_std: $('#editRawForm [name="keterangan_sesuai_std"]').val(),
+                        warna: $('#editRawForm [name="warna"]:checked').val(),
+                        keterangan_warna: $('#editRawForm [name="keterangan_warna"]').val(),
+                        aroma: $('#editRawForm [name="aroma"]:checked').val(),
+                        keterangan_aroma: $('#editRawForm [name="keterangan_aroma"]').val(),
+                    },
+                    success: r => {
+                        $('#editModalRaw').modal('hide');
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Berhasil',
+                            text: r.message || 'Data berhasil disimpan!'
+                        }).then(() => location.reload());
+                    },
+                    error: xhr => {
+                        form.data('submitting', false);
+                        btn.prop('disabled', false).html(origHtml);
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Gagal',
+                            text: xhr.responseJSON?.message || 'Terjadi kesalahan!'
+                        });
+                    },
+                });
             });
-        });
 
-        // ── Edit Raw ──
-        $('#editRawForm').on('submit', function(e) {
-            e.preventDefault();
-            const form = $(this);
-            const btn = form.find('button[type="submit"], input[type="submit"]');
+            // ── Helper format datetime-local ──
+            function getCurrentDateTimeLocal() {
+                const now = new Date();
+                const year = now.getFullYear();
+                const month = String(now.getMonth() + 1).padStart(2, '0');
+                const day = String(now.getDate()).padStart(2, '0');
+                const hours = String(now.getHours()).padStart(2, '0');
+                const minutes = String(now.getMinutes()).padStart(2, '0');
+                return `${year}-${month}-${day}T${hours}:${minutes}`;
+            }
 
-            if (form.data('submitting')) return false;
-            form.data('submitting', true);
+            // ── Konfirmasi Waktu Terpisah Per Role (QC Field vs Analis Lab vs Supervisor) ──
+            function fetchKonfirmasiData(callback) {
+                const defaultNow = getCurrentDateTimeLocal();
 
-            const origHtml = btn.html();
-            btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Memperbarui...');
-
-            $.ajax({
-                type: 'POST',
-                url: "{{ route('sampling-raw.update') }}",
-                data: {
-                    _token: "{{ csrf_token() }}",
-                    id: $('[name="id_raw"]').val(),
-                    sesuai_std: $('#editRawForm [name="sesuai_std"]:checked').val(),
-                    keterangan_sesuai_std: $('#editRawForm [name="keterangan_sesuai_std"]').val(),
-                    warna: $('#editRawForm [name="warna"]:checked').val(),
-                    keterangan_warna: $('#editRawForm [name="keterangan_warna"]').val(),
-                    aroma: $('#editRawForm [name="aroma"]:checked').val(),
-                    keterangan_aroma: $('#editRawForm [name="keterangan_aroma"]').val(),
-                },
-                success: r => {
-                    $('#editModalRaw').modal('hide');
-                    Swal.fire({
-                        icon: 'success',
-                        title: 'Berhasil',
-                        text: r.message || 'Data berhasil disimpan!'
-                    }).then(() => location.reload());
-                },
-                error: xhr => {
-                    form.data('submitting', false);
-                    btn.prop('disabled', false).html(origHtml);
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Gagal',
-                        text: xhr.responseJSON?.message || 'Terjadi kesalahan!'
-                    });
-                },
-            });
-        });
-
-        // ── Helper format datetime-local ──
-        function getCurrentDateTimeLocal() {
-            const now = new Date();
-            const year = now.getFullYear();
-            const month = String(now.getMonth() + 1).padStart(2, '0');
-            const day = String(now.getDate()).padStart(2, '0');
-            const hours = String(now.getHours()).padStart(2, '0');
-            const minutes = String(now.getMinutes()).padStart(2, '0');
-            return `${year}-${month}-${day}T${hours}:${minutes}`;
-        }
-
-        // ── Konfirmasi Waktu Terpisah Per Role (QC Field vs Analis Lab vs Supervisor) ──
-        function fetchKonfirmasiData(callback) {
-            const defaultNow = getCurrentDateTimeLocal();
-
-            $.ajax({
-                url: "{{ url('rmpm/konfirmasi/' . $identitas->id) }}",
-                type: 'GET',
-                dataType: 'json',
-                success: function(r) {
-                    // Populate Jam Sampling
-                    if ($('#jamSamplingInput').length) {
-                        $('#jamSamplingInput').val(r.jam_sampling || defaultNow);
-                        if (r.jam_sampling_exists) {
-                            $('#jamSamplingInput').prop('disabled', true);
-                            $('#btnSimpanSampling').hide();
-                        } else {
-                            $('#jamSamplingInput').prop('disabled', false);
-                            $('#btnSimpanSampling').show();
+                $.ajax({
+                    url: "{{ url('rmpm/konfirmasi/' . $identitas->id) }}",
+                    type: 'GET',
+                    dataType: 'json',
+                    success: function(r) {
+                        // Populate Jam Sampling
+                        if ($('#jamSamplingInput').length) {
+                            $('#jamSamplingInput').val(r.jam_sampling || defaultNow);
+                            if (r.jam_sampling_exists) {
+                                $('#jamSamplingInput').prop('disabled', true);
+                                $('#btnSimpanSampling').hide();
+                            } else {
+                                $('#jamSamplingInput').prop('disabled', false);
+                                $('#btnSimpanSampling').show();
+                            }
                         }
-                    }
-                    if ($('#jamSamplingStatus').length) {
-                        if (r.sampling_by) {
-                            $('#jamSamplingStatus').html(`<span class="text-success"><i class="ri-checkbox-circle-fill me-1"></i> Dikonfirmasi oleh: <strong>${r.sampling_by}</strong> (${r.jam_sampling_formatted || r.jam_sampling})</span> <span class="badge bg-secondary-subtle text-secondary ms-1">Terkunci</span>`);
-                        } else {
-                            $('#jamSamplingStatus').html(`<span class="text-warning"><i class="ri-time-line me-1"></i> Belum dikonfirmasi (QC Field)</span>`);
+                        if ($('#jamSamplingStatus').length) {
+                            if (r.sampling_by) {
+                                $('#jamSamplingStatus').html(`<span class="text-success"><i class="ri-checkbox-circle-fill me-1"></i> Dikonfirmasi oleh: <strong>${r.sampling_by}</strong> (${r.jam_sampling_formatted || r.jam_sampling})</span> <span class="badge bg-secondary-subtle text-secondary ms-1">Terkunci</span>`);
+                            } else {
+                                $('#jamSamplingStatus').html(`<span class="text-warning"><i class="ri-time-line me-1"></i> Belum dikonfirmasi (QC Field)</span>`);
+                            }
                         }
-                    }
 
-                    // Populate Jam Selesai Analisa
-                    if ($('#jamAnalisaInput').length) {
-                        $('#jamAnalisaInput').val(r.jam_analisa || defaultNow);
-                        if (r.jam_analisa_exists) {
-                            $('#jamAnalisaInput').prop('disabled', true);
-                            $('#btnSimpanAnalisa').hide();
-                        } else {
-                            $('#jamAnalisaInput').prop('disabled', false);
-                            $('#btnSimpanAnalisa').show();
+                        // Populate Jam Selesai Analisa
+                        if ($('#jamAnalisaInput').length) {
+                            $('#jamAnalisaInput').val(r.jam_analisa || defaultNow);
+                            if (r.jam_analisa_exists) {
+                                $('#jamAnalisaInput').prop('disabled', true);
+                                $('#btnSimpanAnalisa').hide();
+                            } else {
+                                $('#jamAnalisaInput').prop('disabled', false);
+                                $('#btnSimpanAnalisa').show();
+                            }
                         }
-                    }
-                    if ($('#jamAnalisaStatus').length) {
-                        if (r.analisa_by) {
-                            $('#jamAnalisaStatus').html(`<span class="text-success"><i class="ri-checkbox-circle-fill me-1"></i> Dikonfirmasi oleh: <strong>${r.analisa_by}</strong> (${r.jam_analisa_formatted || r.jam_analisa})</span> <span class="badge bg-secondary-subtle text-secondary ms-1">Terkunci</span>`);
-                        } else {
-                            $('#jamAnalisaStatus').html(`<span class="text-info"><i class="ri-flask-line me-1"></i> Belum dikonfirmasi (Analis Lab)</span>`);
+                        if ($('#jamAnalisaStatus').length) {
+                            if (r.analisa_by) {
+                                $('#jamAnalisaStatus').html(`<span class="text-success"><i class="ri-checkbox-circle-fill me-1"></i> Dikonfirmasi oleh: <strong>${r.analisa_by}</strong> (${r.jam_analisa_formatted || r.jam_analisa})</span> <span class="badge bg-secondary-subtle text-secondary ms-1">Terkunci</span>`);
+                            } else {
+                                $('#jamAnalisaStatus').html(`<span class="text-info"><i class="ri-flask-line me-1"></i> Belum dikonfirmasi (Analis Lab)</span>`);
+                            }
                         }
-                    }
 
-                    // Info Referensi Jam Sampling QC di Modal Analisa
-                    if ($('#infoSamplingQCReference').length) {
-                        if (r.jam_sampling) {
-                            $('#infoSamplingQCReference').html(`<span class="text-success"><i class="ri-checkbox-circle-fill me-1"></i> ${r.jam_sampling_formatted || r.jam_sampling} WIB ${r.sampling_by ? '(' + r.sampling_by + ')' : ''}</span>`);
-                        } else {
-                            $('#infoSamplingQCReference').html(`<span class="text-warning"><i class="ri-time-line me-1"></i> Belum dikonfirmasi oleh QC Field</span>`);
+                        // Info Referensi Jam Sampling QC di Modal Analisa
+                        if ($('#infoSamplingQCReference').length) {
+                            if (r.jam_sampling) {
+                                $('#infoSamplingQCReference').html(`<span class="text-success"><i class="ri-checkbox-circle-fill me-1"></i> ${r.jam_sampling_formatted || r.jam_sampling} WIB ${r.sampling_by ? '(' + r.sampling_by + ')' : ''}</span>`);
+                            } else {
+                                $('#infoSamplingQCReference').html(`<span class="text-warning"><i class="ri-time-line me-1"></i> Belum dikonfirmasi oleh QC Field</span>`);
+                            }
                         }
+
+                        if (typeof callback === 'function') {
+                            callback(r);
+                        }
+                    },
+                    error: function() {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error',
+                            text: 'Gagal memuat status konfirmasi.'
+                        });
                     }
-
-                    if (typeof callback === 'function') {
-                        callback(r);
-                    }
-                },
-                error: function() {
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Gagal memuat status konfirmasi.'
-                    });
-                }
-            });
-        }
-
-        // Buka Modal Konfirmasi Jam Sampling (QC Field & Supervisor)
-        $(document).on('click', '#btnBukaModalKonfirmasiSampling, .btn-trigger-sampling', function() {
-            const btn = $(this);
-            btn.prop('disabled', true);
-            fetchKonfirmasiData(function(r) {
-                btn.prop('disabled', false);
-                if (r && r.jam_sampling_exists) {
-                    Swal.fire({
-                        icon: 'info',
-                        title: 'Terkunci',
-                        text: 'Jam Sampling sudah dikonfirmasi dan tidak dapat diubah lagi.'
-                    });
-                    return;
-                }
-                $('#modalKonfirmasiSampling').modal('show');
-            });
-        });
-
-        // Buka Modal Konfirmasi Jam Selesai Analisa (Analis Lab & Supervisor)
-        $(document).on('click', '#btnBukaModalKonfirmasiAnalisa, .btn-trigger-analisa', function() {
-            const btn = $(this);
-            btn.prop('disabled', true);
-            fetchKonfirmasiData(function(r) {
-                btn.prop('disabled', false);
-                if (r && r.jam_analisa_exists) {
-                    Swal.fire({
-                        icon: 'info',
-                        title: 'Terkunci',
-                        text: 'Jam Selesai Analisa sudah dikonfirmasi dan tidak dapat diubah lagi.'
-                    });
-                    return;
-                }
-                $('#modalKonfirmasiAnalisa').modal('show');
-            });
-        });
-
-        // Simpan Jam Sampling (QC Field & Supervisor)
-        $(document).on('click', '#btnSimpanSampling', function() {
-            const btn = $(this);
-            if (btn.prop('disabled')) return false;
-
-            const jamVal = $('#jamSamplingInput').val();
-            if (!jamVal) {
-                return Swal.fire({
-                    icon: 'warning',
-                    text: 'Silakan isi tanggal & jam sampling terlebih dahulu.'
                 });
             }
 
-            btn.prop('disabled', true);
-            Swal.fire({
-                title: 'Menyimpan Jam Sampling...',
-                allowOutsideClick: false,
-                didOpen: () => Swal.showLoading()
-            });
-
-            $.ajax({
-                url: "{{ route('rmpm.konfirmasi.update') }}",
-                type: 'POST',
-                dataType: 'json',
-                data: {
-                    _token: "{{ csrf_token() }}",
-                    id: "{{ $identitas->id }}",
-                    tipe: 'sampling',
-                    jam: jamVal,
-                },
-                success: function(r) {
-                    $('#modalKonfirmasiSampling').modal('hide');
-                    Swal.fire({
-                        icon: 'success',
-                        title: 'Berhasil',
-                        text: r.message || 'Jam Sampling berhasil dikonfirmasi!'
-                    }).then(() => location.reload());
-                },
-                error: function(xhr) {
+            // Buka Modal Konfirmasi Jam Sampling (QC Field & Supervisor)
+            $(document).on('click', '#btnBukaModalKonfirmasiSampling, .btn-trigger-sampling', function() {
+                const btn = $(this);
+                btn.prop('disabled', true);
+                fetchKonfirmasiData(function(r) {
                     btn.prop('disabled', false);
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Gagal',
-                        text: xhr.responseJSON?.message || 'Gagal menyimpan konfirmasi sampling.'
-                    });
-                }
-            });
-        });
-
-        // Simpan Jam Selesai Analisa (Analis Lab & Supervisor)
-        $(document).on('click', '#btnSimpanAnalisa', function() {
-            const btn = $(this);
-            if (btn.prop('disabled')) return false;
-
-            const jamVal = $('#jamAnalisaInput').val();
-            if (!jamVal) {
-                return Swal.fire({
-                    icon: 'warning',
-                    text: 'Silakan isi tanggal & jam selesai analisa terlebih dahulu.'
+                    if (r && r.jam_sampling_exists) {
+                        Swal.fire({
+                            icon: 'info',
+                            title: 'Terkunci',
+                            text: 'Jam Sampling sudah dikonfirmasi dan tidak dapat diubah lagi.'
+                        });
+                        return;
+                    }
+                    $('#modalKonfirmasiSampling').modal('show');
                 });
-            }
-
-            btn.prop('disabled', true);
-            Swal.fire({
-                title: 'Menyimpan Jam Selesai Analisa...',
-                allowOutsideClick: false,
-                didOpen: () => Swal.showLoading()
             });
 
-            $.ajax({
-                url: "{{ route('rmpm.konfirmasi.update') }}",
-                type: 'POST',
-                dataType: 'json',
-                data: {
-                    _token: "{{ csrf_token() }}",
-                    id: "{{ $identitas->id }}",
-                    tipe: 'analisa',
-                    jam: jamVal,
-                },
-                success: function(r) {
-                    $('#modalKonfirmasiAnalisa').modal('hide');
-                    Swal.fire({
-                        icon: 'success',
-                        title: 'Berhasil',
-                        text: r.message || 'Jam Selesai Analisa berhasil dikonfirmasi!'
-                    }).then(() => location.reload());
-                },
-                error: function(xhr) {
+            // Buka Modal Konfirmasi Jam Selesai Analisa (Analis Lab & Supervisor)
+            $(document).on('click', '#btnBukaModalKonfirmasiAnalisa, .btn-trigger-analisa', function() {
+                const btn = $(this);
+                btn.prop('disabled', true);
+                fetchKonfirmasiData(function(r) {
                     btn.prop('disabled', false);
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Gagal',
-                        text: xhr.responseJSON?.message || 'Gagal menyimpan konfirmasi analisa.'
+                    if (r && r.jam_analisa_exists) {
+                        Swal.fire({
+                            icon: 'info',
+                            title: 'Terkunci',
+                            text: 'Jam Selesai Analisa sudah dikonfirmasi dan tidak dapat diubah lagi.'
+                        });
+                        return;
+                    }
+                    $('#modalKonfirmasiAnalisa').modal('show');
+                });
+            });
+
+            // Simpan Jam Sampling (QC Field & Supervisor)
+            $(document).on('click', '#btnSimpanSampling', function() {
+                const btn = $(this);
+                if (btn.prop('disabled')) return false;
+
+                const jamVal = $('#jamSamplingInput').val();
+                if (!jamVal) {
+                    return Swal.fire({
+                        icon: 'warning',
+                        text: 'Silakan isi tanggal & jam sampling terlebih dahulu.'
                     });
                 }
+
+                btn.prop('disabled', true);
+                Swal.fire({
+                    title: 'Menyimpan Jam Sampling...',
+                    allowOutsideClick: false,
+                    didOpen: () => Swal.showLoading()
+                });
+
+                $.ajax({
+                    url: "{{ route('rmpm.konfirmasi.update') }}",
+                    type: 'POST',
+                    dataType: 'json',
+                    data: {
+                        _token: "{{ csrf_token() }}",
+                        id: "{{ $identitas->id }}",
+                        tipe: 'sampling',
+                        jam: jamVal,
+                    },
+                    success: function(r) {
+                        $('#modalKonfirmasiSampling').modal('hide');
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Berhasil',
+                            text: r.message || 'Jam Sampling berhasil dikonfirmasi!'
+                        }).then(() => location.reload());
+                    },
+                    error: function(xhr) {
+                        btn.prop('disabled', false);
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Gagal',
+                            text: xhr.responseJSON?.message || 'Gagal menyimpan konfirmasi sampling.'
+                        });
+                    }
+                });
             });
-        });
 
-        // ── Universal Image Lightbox Preview ──
-        let activeGalleryPhotos = [];
-        let activeGalleryIndex = 0;
+            // Simpan Jam Selesai Analisa (Analis Lab & Supervisor)
+            $(document).on('click', '#btnSimpanAnalisa', function() {
+                const btn = $(this);
+                if (btn.prop('disabled')) return false;
 
-        function showGalleryImage(index) {
-            if (!activeGalleryPhotos.length) return;
-            if (index < 0) index = activeGalleryPhotos.length - 1;
-            if (index >= activeGalleryPhotos.length) index = 0;
-            activeGalleryIndex = index;
+                const jamVal = $('#jamAnalisaInput').val();
+                if (!jamVal) {
+                    return Swal.fire({
+                        icon: 'warning',
+                        text: 'Silakan isi tanggal & jam selesai analisa terlebih dahulu.'
+                    });
+                }
 
-            const currentUrl = activeGalleryPhotos[activeGalleryIndex];
-            $('#universalMainImage').attr('src', currentUrl);
-            $('#universalImageDownloadBtn').attr('href', currentUrl);
-            $('#universalImageModalCounter').text(`${activeGalleryIndex + 1} / ${activeGalleryPhotos.length}`).show();
+                btn.prop('disabled', true);
+                Swal.fire({
+                    title: 'Menyimpan Jam Selesai Analisa...',
+                    allowOutsideClick: false,
+                    didOpen: () => Swal.showLoading()
+                });
 
-            // Toggle nav buttons
-            if (activeGalleryPhotos.length <= 1) {
-                $('#universalImagePrevBtn, #universalImageNextBtn').hide();
-                $('#universalThumbnailsContainer').hide();
-            } else {
-                $('#universalImagePrevBtn, #universalImageNextBtn').show();
-                $('#universalThumbnailsContainer').show();
-            }
+                $.ajax({
+                    url: "{{ route('rmpm.konfirmasi.update') }}",
+                    type: 'POST',
+                    dataType: 'json',
+                    data: {
+                        _token: "{{ csrf_token() }}",
+                        id: "{{ $identitas->id }}",
+                        tipe: 'analisa',
+                        jam: jamVal,
+                    },
+                    success: function(r) {
+                        $('#modalKonfirmasiAnalisa').modal('hide');
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Berhasil',
+                            text: r.message || 'Jam Selesai Analisa berhasil dikonfirmasi!'
+                        }).then(() => location.reload());
+                    },
+                    error: function(xhr) {
+                        btn.prop('disabled', false);
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Gagal',
+                            text: xhr.responseJSON?.message || 'Gagal menyimpan konfirmasi analisa.'
+                        });
+                    }
+                });
+            });
 
-            // Highlight thumbnail
-            $('#universalThumbnailsContainer .thumb-item')
-                .css({'opacity': '0.5', 'border': '2px solid transparent', 'transform': 'scale(1)'});
-            $(`#universalThumbnailsContainer .thumb-item[data-thumb-idx="${activeGalleryIndex}"]`)
-                .css({'opacity': '1', 'border': '2px solid #0dcaf0', 'transform': 'scale(1.08)'});
-        }
+            // ── Universal Image Lightbox Preview ──
+            let activeGalleryPhotos = [];
+            let activeGalleryIndex = 0;
 
-        $(document).on('click', '.btn-preview-photo', function(e) {
-            e.preventDefault();
-            const photosData = $(this).attr('data-photos');
-            const title = $(this).attr('data-title') || 'Pratinjau Foto Lampiran';
-            const startIndex = parseInt($(this).attr('data-index') || 0);
+            function showGalleryImage(index) {
+                if (!activeGalleryPhotos.length) return;
+                if (index < 0) index = activeGalleryPhotos.length - 1;
+                if (index >= activeGalleryPhotos.length) index = 0;
+                activeGalleryIndex = index;
 
-            try {
-                activeGalleryPhotos = JSON.parse(photosData);
-            } catch(err) {
-                activeGalleryPhotos = [];
-            }
+                const currentUrl = activeGalleryPhotos[activeGalleryIndex];
+                $('#universalMainImage').attr('src', currentUrl);
+                $('#universalImageDownloadBtn').attr('href', currentUrl);
+                $('#universalImageModalCounter').text(`${activeGalleryIndex + 1} / ${activeGalleryPhotos.length}`).show();
 
-            if (!Array.isArray(activeGalleryPhotos) || activeGalleryPhotos.length === 0) {
-                const singleSrc = $(this).attr('data-src') || $(this).find('img').attr('src');
-                if (singleSrc) {
-                    activeGalleryPhotos = [singleSrc];
+                // Toggle nav buttons
+                if (activeGalleryPhotos.length <= 1) {
+                    $('#universalImagePrevBtn, #universalImageNextBtn').hide();
+                    $('#universalThumbnailsContainer').hide();
                 } else {
-                    return;
+                    $('#universalImagePrevBtn, #universalImageNextBtn').show();
+                    $('#universalThumbnailsContainer').show();
                 }
+
+                // Highlight thumbnail
+                $('#universalThumbnailsContainer .thumb-item')
+                    .css({
+                        'opacity': '0.5',
+                        'border': '2px solid transparent',
+                        'transform': 'scale(1)'
+                    });
+                $(`#universalThumbnailsContainer .thumb-item[data-thumb-idx="${activeGalleryIndex}"]`)
+                    .css({
+                        'opacity': '1',
+                        'border': '2px solid #0dcaf0',
+                        'transform': 'scale(1.08)'
+                    });
             }
 
-            $('#universalImageModalTitle').text(title);
+            $(document).on('click', '.btn-preview-photo', function(e) {
+                e.preventDefault();
+                const photosData = $(this).attr('data-photos');
+                const title = $(this).attr('data-title') || 'Pratinjau Foto Lampiran';
+                const startIndex = parseInt($(this).attr('data-index') || 0);
 
-            // Populate thumbnails
-            const thumbContainer = $('#universalThumbnailsContainer');
-            thumbContainer.empty();
-            if (activeGalleryPhotos.length > 1) {
-                activeGalleryPhotos.forEach((url, i) => {
-                    const thumb = $(`
+                try {
+                    activeGalleryPhotos = JSON.parse(photosData);
+                } catch (err) {
+                    activeGalleryPhotos = [];
+                }
+
+                if (!Array.isArray(activeGalleryPhotos) || activeGalleryPhotos.length === 0) {
+                    const singleSrc = $(this).attr('data-src') || $(this).find('img').attr('src');
+                    if (singleSrc) {
+                        activeGalleryPhotos = [singleSrc];
+                    } else {
+                        return;
+                    }
+                }
+
+                $('#universalImageModalTitle').text(title);
+
+                // Populate thumbnails
+                const thumbContainer = $('#universalThumbnailsContainer');
+                thumbContainer.empty();
+                if (activeGalleryPhotos.length > 1) {
+                    activeGalleryPhotos.forEach((url, i) => {
+                        const thumb = $(`
                         <div class="thumb-item rounded overflow-hidden shadow-sm" 
                              data-thumb-idx="${i}" 
                              style="width: 48px; height: 48px; cursor: pointer; transition: all 0.2s ease; flex-shrink: 0; opacity: 0.5;">
                             <img src="${url}" style="width: 100%; height: 100%; object-fit: cover;">
                         </div>
                     `);
-                    thumb.on('click', function() {
-                        showGalleryImage(i);
+                        thumb.on('click', function() {
+                            showGalleryImage(i);
+                        });
+                        thumbContainer.append(thumb);
                     });
-                    thumbContainer.append(thumb);
-                });
-            }
-
-            showGalleryImage(startIndex);
-            $('#modalUniversalImagePreview').modal('show');
-        });
-
-        $('#universalImagePrevBtn').on('click', function(e) {
-            e.preventDefault();
-            showGalleryImage(activeGalleryIndex - 1);
-        });
-
-        $('#universalImageNextBtn').on('click', function(e) {
-            e.preventDefault();
-            showGalleryImage(activeGalleryIndex + 1);
-        });
-
-        $(document).on('keydown', function(e) {
-            if ($('#modalUniversalImagePreview').is(':visible')) {
-                if (e.key === 'ArrowLeft') {
-                    showGalleryImage(activeGalleryIndex - 1);
-                } else if (e.key === 'ArrowRight') {
-                    showGalleryImage(activeGalleryIndex + 1);
                 }
-            }
+
+                showGalleryImage(startIndex);
+                $('#modalUniversalImagePreview').modal('show');
+            });
+
+            $('#universalImagePrevBtn').on('click', function(e) {
+                e.preventDefault();
+                showGalleryImage(activeGalleryIndex - 1);
+            });
+
+            $('#universalImageNextBtn').on('click', function(e) {
+                e.preventDefault();
+                showGalleryImage(activeGalleryIndex + 1);
+            });
+
+            $(document).on('keydown', function(e) {
+                if ($('#modalUniversalImagePreview').is(':visible')) {
+                    if (e.key === 'ArrowLeft') {
+                        showGalleryImage(activeGalleryIndex - 1);
+                    } else if (e.key === 'ArrowRight') {
+                        showGalleryImage(activeGalleryIndex + 1);
+                    }
+                }
+            });
         });
-    });
-</script>
-@endsection
+    </script>
+    @endsection

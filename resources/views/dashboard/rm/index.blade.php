@@ -519,6 +519,7 @@
                             <option value="today">Hari Ini</option>
                             <option value="7days">7 Hari Terakhir</option>
                             <option value="30days">30 Hari Terakhir</option>
+                            <option value="range">Rentang Tanggal (Custom Range)</option>
                             <option value="custom">Pilih Tanggal Tertentu</option>
                         </select>
                     </div>
@@ -526,6 +527,15 @@
                     <div class="col-xl-3 col-md-6" id="datePickerCol" style="display: none;">
                         <label class="form-label"><i class="ri-calendar-event-line me-1"></i> Tanggal Kedatangan</label>
                         <input type="date" class="form-control" id="dateFilter" value="{{ $defaultDate ?? date('Y-m-d') }}">
+                    </div>
+
+                    <div class="col-xl-3 col-md-6" id="dateRangePickerCol" style="display: none;">
+                        <label class="form-label"><i class="ri-calendar-event-line me-1"></i> Rentang Tanggal Kedatangan</label>
+                        <div class="d-flex align-items-center gap-1">
+                            <input type="date" class="form-control form-control-sm" id="startDateFilter" value="{{ date('Y-m-01') }}" title="Mulai Tanggal">
+                            <span class="text-muted small px-1">s/d</span>
+                            <input type="date" class="form-control form-control-sm" id="endDateFilter" value="{{ date('Y-m-d') }}" title="Sampai Tanggal">
+                        </div>
                     </div>
 
                     <div class="col-xl-3 col-md-6">
@@ -1003,15 +1013,18 @@
                     </div>
                 </div>
 
-                <!-- Frekuensi Supplier Raw Material -->
+                <!-- Kinerja & Kualitas Mutu Supplier Raw Material -->
                 <div class="col-12 col-xl-4">
                     <div class="card chart-card">
                         <div class="chart-header d-flex justify-content-between align-items-center">
                             <div>
-                                <h5 class="chart-title">Frekuensi Supplier</h5>
-                                <p class="text-muted mb-0 small">Frekuensi pengiriman bahan baku per pemasok (SPB)</p>
+                                <h5 class="chart-title" id="supplierChartTitle">Kualitas Mutu per Vendor</h5>
+                                <p class="text-muted mb-0 small" id="supplierChartSubtitle">Persentase kelulusan mutu & disposisi penerimaan per pemasok</p>
                             </div>
-                            <i class="ri-building-line text-muted fs-5"></i>
+                            <div class="btn-group btn-group-sm" role="group">
+                                <button type="button" class="btn btn-outline-primary active py-0 px-2" id="btnVendorQuality" style="font-size: 11px;">Kualitas (%)</button>
+                                <button type="button" class="btn btn-outline-primary py-0 px-2" id="btnVendorVolume" style="font-size: 11px;">Frekuensi (SPB)</button>
+                            </div>
                         </div>
                         <div class="card-body position-relative">
                             <div id="supplierChart"></div>
@@ -1037,6 +1050,8 @@
     <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
     <script>
         let trendChart, dispositionChart, topMaterialsChart, supplierChart, sugarDonutChart, vehicleRadarChart;
+        let currentVendorView = 'quality'; // 'quality' or 'volume'
+        let cachedSupplierData = null;
         const defaultFilterDate = "{{ $defaultDate ?? date('Y-m-d') }}";
 
         $(document).ready(function() {
@@ -1044,10 +1059,34 @@
             $('#periodFilter').on('change', function() {
                 const val = $(this).val();
                 if (val === 'custom') {
+                    $('#dateRangePickerCol').hide();
                     $('#datePickerCol').fadeIn(200);
+                } else if (val === 'range') {
+                    $('#datePickerCol').hide();
+                    $('#dateRangePickerCol').fadeIn(200);
                 } else {
                     $('#datePickerCol').fadeOut(150);
+                    $('#dateRangePickerCol').fadeOut(150);
                 }
+            });
+
+            // Vendor view toggle handler (Kualitas vs Frekuensi)
+            $('#btnVendorQuality').on('click', function() {
+                $('#btnVendorVolume').removeClass('active');
+                $(this).addClass('active');
+                currentVendorView = 'quality';
+                $('#supplierChartTitle').text('Kualitas Mutu per Vendor');
+                $('#supplierChartSubtitle').text('Persentase kelulusan mutu & disposisi penerimaan per pemasok');
+                if (cachedSupplierData) renderSupplierChart(cachedSupplierData);
+            });
+
+            $('#btnVendorVolume').on('click', function() {
+                $('#btnVendorQuality').removeClass('active');
+                $(this).addClass('active');
+                currentVendorView = 'volume';
+                $('#supplierChartTitle').text('Frekuensi Kedatangan Supplier');
+                $('#supplierChartSubtitle').text('Frekuensi pengiriman bahan baku per pemasok (SPB)');
+                if (cachedSupplierData) renderSupplierChart(cachedSupplierData);
             });
 
             // Trigger load data immediately on page load
@@ -1062,6 +1101,7 @@
                 $('#dateFilter').val(defaultFilterDate);
                 $('#materialTypeFilter').val('all');
                 $('#datePickerCol').hide();
+                $('#dateRangePickerCol').hide();
                 $('#dispositionChartFilterGroup button').removeClass('active');
                 $('#dispositionChartFilterGroup button[data-disp="all"]').addClass('active');
                 currentDispositionFilter = 'all';
@@ -1090,6 +1130,8 @@
         function getFilterParams() {
             const period = $('#periodFilter').val();
             const date = $('#dateFilter').val();
+            const startDate = $('#startDateFilter').val();
+            const endDate = $('#endDateFilter').val();
             const materialType = $('#materialTypeFilter').val();
 
             const params = {
@@ -1100,6 +1142,9 @@
 
             if (period === 'custom' && date) {
                 params.date = date;
+            } else if (period === 'range') {
+                if (startDate) params.start_date = startDate;
+                if (endDate) params.end_date = endDate;
             }
 
             return params;
@@ -1619,7 +1664,7 @@
             });
         }
 
-        // 7. Load Supplier Frequency Chart
+        // 7. Load & Render Supplier Performance (Kualitas Mutu % & Frekuensi SPB)
         function loadSupplierChart(params) {
             $('#supplierLoading').removeClass('d-none');
 
@@ -1630,74 +1675,14 @@
                 success: function(response) {
                     $('#supplierLoading').addClass('d-none');
 
-                    if (!response.success || response.data.values.length === 0) {
+                    if (!response.success || !response.data || response.data.labels.length === 0) {
                         if (supplierChart) supplierChart.destroy();
+                        cachedSupplierData = null;
                         showEmptyState('#supplierChart', '#emptyStateSupplier');
                         return;
                     }
-                    showChart('#supplierChart', '#emptyStateSupplier');
-
-                    const chartData = (response.data.totals && response.data.totals.length > 0)
-                        ? response.data.totals
-                        : response.data.values;
-
-                    const options = {
-                        series: [{
-                            name: 'Frekuensi Pengiriman (SPB)',
-                            data: chartData
-                        }],
-                        chart: {
-                            type: 'bar',
-                            height: window.innerWidth < 768 ? 230 : 270,
-                            toolbar: { show: false }
-                        },
-                        plotOptions: {
-                            bar: {
-                                borderRadius: 5,
-                                dataLabels: { position: 'top' },
-                                columnWidth: '45%'
-                            }
-                        },
-                        dataLabels: {
-                            enabled: true,
-                            formatter: function(val) { return val + " SPB"; },
-                            offsetY: -20,
-                            style: { fontSize: '11px', colors: ["#334155"], fontWeight: 600 }
-                        },
-                        xaxis: {
-                            categories: response.data.labels,
-                            tickAmount: window.innerWidth < 768 ? 5 : undefined,
-                            labels: {
-                                rotate: -30,
-                                trim: true,
-                                maxHeight: 60,
-                                style: { fontSize: window.innerWidth < 768 ? '10px' : '11px' }
-                            }
-                        },
-                        yaxis: {
-                            forceNiceScale: true,
-                            min: 0,
-                            labels: {
-                                formatter: function(val) { return Math.round(val) + ' SPB'; }
-                            }
-                        },
-                        colors: ['#059669'],
-                        tooltip: {
-                            y: {
-                                formatter: function(val, opt) {
-                                    let str = val + ' Pengiriman (SPB)';
-                                    if (response.data.values && response.data.values[opt.dataPointIndex] !== undefined) {
-                                        str += ' • Mutu: ' + response.data.values[opt.dataPointIndex] + '% Lulus';
-                                    }
-                                    return str;
-                                }
-                            }
-                        }
-                    };
-
-                    if (supplierChart) supplierChart.destroy();
-                    supplierChart = new ApexCharts(document.querySelector("#supplierChart"), options);
-                    supplierChart.render();
+                    cachedSupplierData = response.data;
+                    renderSupplierChart(response.data);
                 },
                 error: function() {
                     $('#supplierLoading').addClass('d-none');
@@ -1705,6 +1690,140 @@
                     showEmptyState('#supplierChart', '#emptyStateSupplier');
                 }
             });
+        }
+
+        function renderSupplierChart(data) {
+            showChart('#supplierChart', '#emptyStateSupplier');
+
+            const isQualityView = (currentVendorView === 'quality');
+            const isMobile = window.innerWidth < 768;
+
+            let seriesData, yaxisConfig, dataLabelsFormatter, chartColors, tooltipConfig;
+
+            if (isQualityView) {
+                const rates = data.rates || data.values || [];
+                seriesData = [{
+                    name: 'Tingkat Kelulusan Mutu (%)',
+                    data: rates
+                }];
+                chartColors = [function({ value }) {
+                    if (value >= 90) return '#10b981'; // Sesuai standar / aman
+                    if (value >= 75) return '#f59e0b'; // Peringatan / bersyarat
+                    return '#ef4444'; // Kritis / reject tinggi
+                }];
+                dataLabelsFormatter = function(val) { return val + '%'; };
+                yaxisConfig = {
+                    min: 0,
+                    max: 100,
+                    labels: {
+                        formatter: function(val) { return Math.round(val) + '%'; }
+                    }
+                };
+                tooltipConfig = {
+                    custom: function({ series, seriesIndex, dataPointIndex }) {
+                        const sup = data.labels[dataPointIndex] || '-';
+                        const rate = (data.rates || data.values)[dataPointIndex] ?? 0;
+                        const total = (data.totals || [])[dataPointIndex] ?? 0;
+                        const rel = (data.release || [])[dataPointIndex] ?? 0;
+                        const ber = (data.bersyarat || [])[dataPointIndex] ?? 0;
+                        const rej = (data.reject || [])[dataPointIndex] ?? 0;
+
+                        return `
+                            <div class="p-2.5 bg-white shadow border rounded" style="font-size: 12px; min-width: 200px;">
+                                <div class="fw-bold text-dark border-bottom pb-1 mb-1.5">${sup}</div>
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <span class="text-muted">Kelulusan Mutu:</span>
+                                    <strong class="fs-6 ${rate >= 90 ? 'text-success' : (rate >= 75 ? 'text-warning' : 'text-danger')}">${rate}%</strong>
+                                </div>
+                                <div class="small d-flex justify-content-between text-muted">
+                                    <span>• Release:</span>
+                                    <span class="text-success fw-semibold">${rel} SPB</span>
+                                </div>
+                                <div class="small d-flex justify-content-between text-muted">
+                                    <span>• Bersyarat:</span>
+                                    <span class="text-warning fw-semibold">${ber} SPB</span>
+                                </div>
+                                <div class="small d-flex justify-content-between text-muted">
+                                    <span>• Reject:</span>
+                                    <span class="text-danger fw-semibold">${rej} SPB</span>
+                                </div>
+                                <div class="mt-1.5 pt-1 border-top small d-flex justify-content-between text-muted">
+                                    <span>Total Kedatangan:</span>
+                                    <span class="fw-bold text-dark">${total} SPB</span>
+                                </div>
+                            </div>
+                        `;
+                    }
+                };
+            } else {
+                const totals = (data.totals && data.totals.length > 0) ? data.totals : data.values;
+                seriesData = [{
+                    name: 'Frekuensi Pengiriman (SPB)',
+                    data: totals
+                }];
+                chartColors = ['#059669'];
+                dataLabelsFormatter = function(val) { return val + ' SPB'; };
+                yaxisConfig = {
+                    forceNiceScale: true,
+                    min: 0,
+                    labels: {
+                        formatter: function(val) { return Math.round(val) + ' SPB'; }
+                    }
+                };
+                tooltipConfig = {
+                    y: {
+                        formatter: function(val, opt) {
+                            let str = val + ' Pengiriman (SPB)';
+                            if (data.rates && data.rates[opt.dataPointIndex] !== undefined) {
+                                str += ' • Kelulusan: ' + data.rates[opt.dataPointIndex] + '%';
+                            }
+                            return str;
+                        }
+                    }
+                };
+            }
+
+            const options = {
+                series: seriesData,
+                chart: {
+                    type: 'bar',
+                    height: isMobile ? 230 : 270,
+                    toolbar: { show: false },
+                    animations: { enabled: true, easing: 'easeinout', speed: 500 }
+                },
+                plotOptions: {
+                    bar: {
+                        borderRadius: 5,
+                        dataLabels: { position: 'top' },
+                        columnWidth: '45%',
+                        distributed: isQualityView
+                    }
+                },
+                dataLabels: {
+                    enabled: true,
+                    formatter: dataLabelsFormatter,
+                    offsetY: -20,
+                    style: { fontSize: '11px', colors: ["#334155"], fontWeight: 600 }
+                },
+                xaxis: {
+                    categories: data.labels,
+                    tickAmount: isMobile ? 5 : undefined,
+                    labels: {
+                        rotate: -30,
+                        trim: true,
+                        maxHeight: 65,
+                        style: { fontSize: isMobile ? '10px' : '11px' }
+                    }
+                },
+                yaxis: yaxisConfig,
+                colors: chartColors,
+                legend: { show: false },
+                tooltip: tooltipConfig
+            };
+
+            if (supplierChart) supplierChart.destroy();
+            supplierChart = new ApexCharts(document.querySelector("#supplierChart"), options);
+            supplierChart.render();
         }
 
         // 8. Quality Control Charts (Diagram Monitoring Bahan Baku vs Standar Mutu)
@@ -1822,6 +1941,11 @@
                                             <i class="ri-pulse-line text-primary me-1"></i> ${param.parameter}
                                         </h6>
                                         ${param.uom ? `<span class="badge bg-light text-dark border font-monospace">${param.uom}</span>` : ''}
+                                        ${param.has_standard_change ? `
+                                            <span class="badge bg-purple-subtle text-purple border border-purple-subtle px-2 py-0.5" style="font-size: 10px;" title="Standar mutu mengalami revisi master data">
+                                                <i class="ri-git-commit-line me-1"></i>Standar Mutu Dinamis
+                                            </span>
+                                        ` : ''}
                                     </div>
                                     <p class="text-muted mb-0 small text-truncate" style="font-size: 11.5px;" title="Batas Standar QC: ${param.standard_label} &bull; Rata-rata: ${param.stats.avg} ${param.uom}">
                                         Batas Standar QC: <strong class="text-dark">${param.standard_label}</strong> &bull; Rata-rata: <strong>${param.stats.avg} ${param.uom}</strong>
@@ -1866,7 +1990,7 @@
                 const yMinChart = (yMinVal !== null) ? Math.max(0, Math.floor(yMinVal - padding)) : undefined;
                 const yMaxChart = (yMaxVal !== null) ? Math.ceil(yMaxVal + padding) : undefined;
 
-                // Annotations for standard limits
+                // Annotations for standard limits (static fallback)
                 const yAnnotations = [];
                 if (param.min !== null) {
                     yAnnotations.push({
@@ -1897,15 +2021,78 @@
                     });
                 }
 
+                // Dynamic Standard Lines & Changing Trendline Colors
+                let chartSeries = [];
+                let chartColors = [];
+                let strokeWidths = [];
+                let strokeDashArrays = [];
+
+                if (param.has_standard_change && param.period_series && param.period_series.length > 1) {
+                    const periodColors = ['#4338ca', '#0ea5e9', '#8b5cf6', '#059669'];
+                    param.period_series.forEach((ps, pIdx) => {
+                        chartSeries.push({
+                            name: ps.name,
+                            data: ps.data
+                        });
+                        chartColors.push(periodColors[pIdx % periodColors.length]);
+                        strokeWidths.push(2.5);
+                        strokeDashArrays.push(0);
+                    });
+
+                    if (param.min !== null || (param.min_series && param.min_series.some(v => v !== null))) {
+                        chartSeries.push({
+                            name: 'Standar Min (Dinamis)',
+                            data: param.min_series
+                        });
+                        chartColors.push('#f59e0b');
+                        strokeWidths.push(2);
+                        strokeDashArrays.push(4);
+                    }
+                    if (param.max !== null || (param.max_series && param.max_series.some(v => v !== null))) {
+                        chartSeries.push({
+                            name: 'Standar Maks (Dinamis)',
+                            data: param.max_series
+                        });
+                        chartColors.push('#ef4444');
+                        strokeWidths.push(2);
+                        strokeDashArrays.push(4);
+                    }
+                } else {
+                    chartSeries.push({
+                        name: `Hasil Lab ${param.parameter}`,
+                        data: param.values
+                    });
+                    chartColors.push('#4338ca');
+                    strokeWidths.push(2.5);
+                    strokeDashArrays.push(0);
+                }
+
+                // Annotations on X-axis jika ada titik perubahan standar mutu
+                const xAnnotations = [];
+                if (param.has_standard_change && param.change_points && param.change_points.length > 0) {
+                    param.change_points.forEach(cp => {
+                        xAnnotations.push({
+                            x: cp.spb,
+                            borderColor: '#8b5cf6',
+                            strokeDashArray: 3,
+                            borderWidth: 2,
+                            label: {
+                                borderColor: '#8b5cf6',
+                                style: { color: '#ffffff', background: '#8b5cf6', fontSize: '9.5px', fontWeight: 600 },
+                                text: `Revisi Std: ${cp.new_std_label}`,
+                                orientation: 'vertical',
+                                offsetY: 0
+                            }
+                        });
+                    });
+                }
+
                 const isMobile = window.innerWidth < 768;
                 const isTablet = window.innerWidth >= 768 && window.innerWidth < 992;
                 const chartHeight = isMobile ? 220 : (isTablet ? 240 : 260);
 
                 const options = {
-                    series: [{
-                        name: `Hasil Lab ${param.parameter}`,
-                        data: param.values
-                    }],
+                    series: chartSeries,
                     chart: {
                         type: 'line',
                         height: chartHeight,
@@ -1942,16 +2129,17 @@
                     ],
                     stroke: {
                         curve: 'straight',
-                        width: 2.5
+                        width: strokeWidths,
+                        dashArray: strokeDashArrays
                     },
-                    colors: ['#4338ca'],
+                    colors: chartColors,
                     markers: {
                         size: isMobile ? 4 : 5,
                         strokeWidth: 2,
                         strokeColors: '#ffffff',
                         hover: { size: 7 },
                         discrete: points.map((pt, pIdx) => ({
-                            seriesIndex: 0,
+                            seriesIndex: (param.has_standard_change && param.period_series && param.period_series.length > 1) ? (pt.period_index || 0) : 0,
                             dataPointIndex: pIdx,
                             fillColor: pt.is_compliant ? '#10b981' : '#ef4444',
                             strokeColor: '#ffffff',
@@ -1983,7 +2171,8 @@
                         }
                     },
                     annotations: {
-                        yaxis: yAnnotations
+                        yaxis: param.has_standard_change ? [] : yAnnotations,
+                        xaxis: xAnnotations
                     },
                     grid: {
                         borderColor: '#f1f5f9',
@@ -2010,9 +2199,14 @@
                                         <strong class="fs-6 ${isGood ? 'text-success' : 'text-danger'}">${pt.formatted}</strong>
                                     </div>
                                     <div class="d-flex justify-content-between align-items-center small text-muted mt-1">
-                                        <span>Batas Standar:</span>
-                                        <span class="badge bg-light text-dark border">${param.standard_label}</span>
+                                        <span>Standar Berlaku:</span>
+                                        <span class="badge bg-light text-dark border">${pt.effective_std_label || param.standard_label}</span>
                                     </div>
+                                    ${pt.is_std_change ? `
+                                        <div class="badge bg-purple-subtle text-purple border my-1 py-1 px-2 d-block text-truncate">
+                                            <i class="ri-git-commit-line me-1"></i>Titik Perubahan Standar Mutu
+                                        </div>
+                                    ` : ''}
                                     <div class="mt-2 pt-1.5 border-top text-center">
                                         ${statusBadge}
                                     </div>
