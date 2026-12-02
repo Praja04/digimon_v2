@@ -43,6 +43,8 @@ class RMPMController extends Controller
     {
         $period = $request->input('period', 'all');
         $date = $request->input('date');
+        $startDate = $request->input('start_date');
+        $endDate = $request->input('end_date');
         $materialType = $request->input('material_type', 'all');
 
         if ($period === 'today') {
@@ -51,6 +53,17 @@ class RMPMController extends Controller
             $query->whereDate('tanggal_kedatangan', '>=', now()->subDays(7)->toDateString());
         } elseif ($period === '30days') {
             $query->whereDate('tanggal_kedatangan', '>=', now()->subDays(30)->toDateString());
+        } elseif ($period === 'range' || ($startDate && $endDate)) {
+            if ($startDate && $endDate) {
+                $query->whereBetween('tanggal_kedatangan', [
+                    Carbon::parse($startDate)->startOfDay(),
+                    Carbon::parse($endDate)->endOfDay()
+                ]);
+            } elseif ($startDate) {
+                $query->whereDate('tanggal_kedatangan', '>=', $startDate);
+            } elseif ($endDate) {
+                $query->whereDate('tanggal_kedatangan', '<=', $endDate);
+            }
         } elseif ($period === 'custom' && $date) {
             $query->whereDate('tanggal_kedatangan', $date);
         } elseif ($period === 'all') {
@@ -111,6 +124,8 @@ class RMPMController extends Controller
     {
         $period = $request->input('period', 'all');
         $date = $request->input('date');
+        $startDate = $request->input('start_date');
+        $endDate = $request->input('end_date');
         $pmCategory = $request->input('pm_category', 'all');
 
         if ($period === 'today') {
@@ -119,6 +134,17 @@ class RMPMController extends Controller
             $query->whereDate('tanggal_kedatangan', '>=', now()->subDays(7)->toDateString());
         } elseif ($period === '30days') {
             $query->whereDate('tanggal_kedatangan', '>=', now()->subDays(30)->toDateString());
+        } elseif ($period === 'range' || ($startDate && $endDate)) {
+            if ($startDate && $endDate) {
+                $query->whereBetween('tanggal_kedatangan', [
+                    Carbon::parse($startDate)->startOfDay(),
+                    Carbon::parse($endDate)->endOfDay()
+                ]);
+            } elseif ($startDate) {
+                $query->whereDate('tanggal_kedatangan', '>=', $startDate);
+            } elseif ($endDate) {
+                $query->whereDate('tanggal_kedatangan', '<=', $endDate);
+            }
         } elseif ($period === 'custom' && $date) {
             $query->whereDate('tanggal_kedatangan', $date);
         } elseif ($period === 'all') {
@@ -395,13 +421,35 @@ class RMPMController extends Controller
     public function getTrendData(Request $request): JsonResponse
     {
         $date = $request->input('date');
+        $period = $request->input('period', 'all');
+        $startDateParam = $request->input('start_date');
+        $endDateParam = $request->input('end_date');
         $category = $request->input('category', 'all');
 
         $includeRm = $this->shouldIncludeRm($category);
         $includePm = $this->shouldIncludePm($category);
 
-        $endDate = $date ? Carbon::parse($date) : Carbon::today();
-        $startDate = $endDate->copy()->subDays(6);
+        if (($period === 'range' || ($startDateParam && $endDateParam)) && $startDateParam && $endDateParam) {
+            $startDate = Carbon::parse($startDateParam)->startOfDay();
+            $endDate = Carbon::parse($endDateParam)->startOfDay();
+            if ($startDate->gt($endDate)) {
+                $temp = $startDate;
+                $startDate = $endDate;
+                $endDate = $temp;
+            }
+            if ($startDate->diffInDays($endDate) > 60) {
+                $startDate = $endDate->copy()->subDays(60);
+            }
+        } elseif ($period === '30days') {
+            $endDate = Carbon::today();
+            $startDate = $endDate->copy()->subDays(29);
+        } elseif ($period === '7days') {
+            $endDate = Carbon::today();
+            $startDate = $endDate->copy()->subDays(6);
+        } else {
+            $endDate = $date ? Carbon::parse($date) : Carbon::today();
+            $startDate = $endDate->copy()->subDays(6);
+        }
 
         $labels = [];
         $rawMaterial = [];
@@ -794,12 +842,27 @@ class RMPMController extends Controller
                 if ($sup === '') continue;
 
                 if (!isset($suppliersData[$sup])) {
-                    $suppliersData[$sup] = ['total' => 0, 'accepted' => 0];
+                    $suppliersData[$sup] = [
+                        'total'     => 0,
+                        'accepted'  => 0,
+                        'release'   => 0,
+                        'bersyarat' => 0,
+                        'reject'    => 0,
+                    ];
                 }
                 $suppliersData[$sup]['total']++;
 
                 $disp = strtolower(trim((string) ($rm->transaksiAnalisa->first()?->disposisi ?? '')));
-                if (in_array($disp, ['release', 'diterima', 'release bersyarat', 'diterima bersyarat'], true)) {
+                if (in_array($disp, ['release', 'diterima'], true)) {
+                    $suppliersData[$sup]['release']++;
+                    $suppliersData[$sup]['accepted']++;
+                } elseif (in_array($disp, ['release bersyarat', 'diterima bersyarat'], true)) {
+                    $suppliersData[$sup]['bersyarat']++;
+                    $suppliersData[$sup]['accepted']++;
+                } elseif (in_array($disp, ['reject', 'ditolak', 'tolak'], true)) {
+                    $suppliersData[$sup]['reject']++;
+                } else {
+                    $suppliersData[$sup]['release']++;
                     $suppliersData[$sup]['accepted']++;
                 }
             }
@@ -828,7 +891,13 @@ class RMPMController extends Controller
                 if ($sup === '') continue;
 
                 if (!isset($suppliersData[$sup])) {
-                    $suppliersData[$sup] = ['total' => 0, 'accepted' => 0];
+                    $suppliersData[$sup] = [
+                        'total'     => 0,
+                        'accepted'  => 0,
+                        'release'   => 0,
+                        'bersyarat' => 0,
+                        'reject'    => 0,
+                    ];
                 }
                 $suppliersData[$sup]['total']++;
 
@@ -839,7 +908,16 @@ class RMPMController extends Controller
                     ?? ''
                 )));
 
-                if (in_array($rek, ['release', 'diterima', 'release bersyarat', 'diterima bersyarat'], true)) {
+                if (in_array($rek, ['release', 'diterima'], true)) {
+                    $suppliersData[$sup]['release']++;
+                    $suppliersData[$sup]['accepted']++;
+                } elseif (in_array($rek, ['release bersyarat', 'diterima bersyarat'], true)) {
+                    $suppliersData[$sup]['bersyarat']++;
+                    $suppliersData[$sup]['accepted']++;
+                } elseif (in_array($rek, ['reject', 'ditolak', 'tolak'], true)) {
+                    $suppliersData[$sup]['reject']++;
+                } else {
+                    $suppliersData[$sup]['release']++;
                     $suppliersData[$sup]['accepted']++;
                 }
             }
@@ -849,9 +927,12 @@ class RMPMController extends Controller
         foreach ($suppliersData as $supName => $d) {
             $rate = $d['total'] > 0 ? round(($d['accepted'] / $d['total']) * 100, 1) : 0;
             $performance[] = [
-                'supplier' => $supName,
-                'rate' => $rate,
-                'total' => $d['total']
+                'supplier'  => $supName,
+                'rate'      => $rate,
+                'total'     => $d['total'],
+                'release'   => $d['release'],
+                'bersyarat' => $d['bersyarat'],
+                'reject'    => $d['reject'],
             ];
         }
 
@@ -860,14 +941,18 @@ class RMPMController extends Controller
             return ($b['total'] <=> $a['total']) ?: ($b['rate'] <=> $a['rate']);
         });
 
-        $topSuppliers = array_slice($performance, 0, 5);
+        $topSuppliers = array_slice($performance, 0, 7);
 
         return response()->json([
             'success' => true,
             'data' => [
-                'labels' => array_column($topSuppliers, 'supplier'),
-                'values' => array_column($topSuppliers, 'rate'),
-                'totals' => array_column($topSuppliers, 'total'),
+                'labels'    => array_column($topSuppliers, 'supplier'),
+                'values'    => array_column($topSuppliers, 'rate'),
+                'rates'     => array_column($topSuppliers, 'rate'),
+                'totals'    => array_column($topSuppliers, 'total'),
+                'release'   => array_column($topSuppliers, 'release'),
+                'bersyarat' => array_column($topSuppliers, 'bersyarat'),
+                'reject'    => array_column($topSuppliers, 'reject'),
             ]
         ]);
     }
@@ -991,10 +1076,7 @@ class RMPMController extends Controller
         }
 
         // RM Kemasan
-        $query = IdentitasRM::query();
-        if ($date) {
-            $query->whereDate('tanggal_kedatangan', $date);
-        }
+        $query = $this->applyRmFilters(IdentitasRM::query(), $request);
         $identitasIds = $query->pluck('id');
 
         $findings = SamplingFisikKemasan::whereIn('id_identitas', $identitasIds)->get();
@@ -1478,6 +1560,9 @@ class RMPMController extends Controller
         // Query transactions for this material
         $query = IdentitasRM::query();
 
+        $startDate = $request->input('start_date');
+        $endDate = $request->input('end_date');
+
         // Filter by period / date
         if ($period === 'today') {
             $query->whereDate('tanggal_kedatangan', now()->toDateString());
@@ -1485,6 +1570,11 @@ class RMPMController extends Controller
             $query->whereDate('tanggal_kedatangan', '>=', now()->subDays(7)->toDateString());
         } elseif ($period === '30days') {
             $query->whereDate('tanggal_kedatangan', '>=', now()->subDays(30)->toDateString());
+        } elseif (($period === 'range' || ($startDate && $endDate)) && $startDate && $endDate) {
+            $query->whereBetween('tanggal_kedatangan', [
+                Carbon::parse($startDate)->startOfDay(),
+                Carbon::parse($endDate)->endOfDay()
+            ]);
         } elseif ($period === 'custom' && $date) {
             $query->whereDate('tanggal_kedatangan', $date);
         }
@@ -1570,9 +1660,16 @@ class RMPMController extends Controller
 
             $categories = [];
             $values = [];
+            $minSeries = [];
+            $maxSeries = [];
             $pointDetails = [];
             $numericValues = [];
             $inSpecCount = 0;
+            $periodIndices = [];
+            $signatureMap = [];
+            $periodLabels = [];
+            $changePoints = [];
+            $prevPeriodIdx = null;
 
             foreach ($rms as $rm) {
                 $tx = $rm->transaksiAnalisa->first();
@@ -1600,9 +1697,25 @@ class RMPMController extends Controller
                     $curMax = $hasDbSnapshot
                         ? ($d->max_standar !== null ? (float)$d->max_standar : null)
                         : $max;
+                    $curTarget = $hasDbSnapshot
+                        ? trim((string)($d->target_text ?? ''))
+                        : $target;
                     $curUom = ($hasDbSnapshot && $d->uom !== null && trim((string)$d->uom) !== '')
                         ? trim((string)$d->uom)
                         : $uom;
+
+                    $curStdLabel = '';
+                    if ($curTarget !== '') {
+                        $curStdLabel = $curTarget;
+                    } elseif ($curMin !== null && $curMax !== null) {
+                        $curStdLabel = "{$curMin} - {$curMax}" . ($curUom ? " {$curUom}" : '');
+                    } elseif ($curMin !== null) {
+                        $curStdLabel = "Min {$curMin}" . ($curUom ? " {$curUom}" : '');
+                    } elseif ($curMax !== null) {
+                        $curStdLabel = "Maks {$curMax}" . ($curUom ? " {$curUom}" : '');
+                    } else {
+                        $curStdLabel = $stdLabel;
+                    }
 
                     $isCompliant = true;
                     if ($curMin !== null && $numVal < $curMin) $isCompliant = false;
@@ -1618,18 +1731,47 @@ class RMPMController extends Controller
                     $xLabel = $spbLabel;
                     $categories[] = $xLabel;
                     $values[] = $numVal;
+                    $minSeries[] = $curMin;
+                    $maxSeries[] = $curMax;
+
+                    $sigKey = ($curMin ?? 'null') . '|' . ($curMax ?? 'null') . '|' . $curTarget;
+                    if (!isset($signatureMap[$sigKey])) {
+                        $newIdx = count($signatureMap);
+                        $signatureMap[$sigKey] = $newIdx;
+                        $periodLabels[$newIdx] = $curStdLabel;
+                    }
+                    $periodIdx = $signatureMap[$sigKey];
+                    $periodIndices[] = $periodIdx;
+
+                    $isStandardChangePoint = false;
+                    if ($prevPeriodIdx !== null && $periodIdx !== $prevPeriodIdx) {
+                        $isStandardChangePoint = true;
+                        $changePoints[] = [
+                            'spb'            => $spbLabel,
+                            'date'           => $dateLabel,
+                            'full_date'      => $fullDate,
+                            'new_std_label'  => $curStdLabel,
+                            'new_min'        => $curMin,
+                            'new_max'        => $curMax,
+                            'data_index'     => count($values) - 1,
+                        ];
+                    }
+                    $prevPeriodIdx = $periodIdx;
 
                     $pointDetails[] = [
-                        'spb'          => $spbLabel,
-                        'lot'          => $rm->lot_batch ?: $spbLabel,
-                        'date'         => $dateLabel,
-                        'full_date'    => $fullDate,
-                        'supplier'     => $rm->supplier ?? '-',
-                        'value'        => $numVal,
-                        'formatted'    => "{$numVal}" . ($curUom ? " {$curUom}" : ''),
-                        'is_compliant' => $isCompliant,
-                        'status_text'  => $isCompliant ? 'Sesuai Standar' : 'Menyimpang (Out of Spec)',
-                        'disposisi'    => $tx->disposisi ?: 'Pending',
+                        'spb'                    => $spbLabel,
+                        'lot'                    => $rm->lot_batch ?: $spbLabel,
+                        'date'                   => $dateLabel,
+                        'full_date'              => $fullDate,
+                        'supplier'               => $rm->supplier ?? '-',
+                        'value'                  => $numVal,
+                        'formatted'              => "{$numVal}" . ($curUom ? " {$curUom}" : ''),
+                        'is_compliant'           => $isCompliant,
+                        'status_text'            => $isCompliant ? 'Sesuai Standar' : 'Menyimpang (Out of Spec)',
+                        'disposisi'              => $tx->disposisi ?: 'Pending',
+                        'period_index'           => $periodIdx,
+                        'effective_std_label'    => $curStdLabel,
+                        'is_std_change'          => $isStandardChangePoint,
                     ];
                 }
             }
@@ -1640,18 +1782,52 @@ class RMPMController extends Controller
                 $avg = $totalPoints > 0 ? round(array_sum($numericValues) / $totalPoints, 2) : 0;
                 $pct = $totalPoints > 0 ? round(($inSpecCount / $totalPoints) * 100, 1) : 0;
 
+                $uniquePeriodsInSample = array_values(array_unique($periodIndices));
+                $hasStandardChange = count($uniquePeriodsInSample) > 1 || count($changePoints) > 0;
+
+                // Bangun series per periode agar ApexCharts dapat mewarnai segmen trendline secara dinamis
+                $periodSeries = [];
+                if ($hasStandardChange) {
+                    foreach ($uniquePeriodsInSample as $uIdx => $uPid) {
+                        $pData = [];
+                        for ($i = 0; $i < $totalPoints; $i++) {
+                            $curP = $periodIndices[$i];
+                            if ($curP === $uPid) {
+                                $pData[] = $values[$i];
+                            } elseif ($i > 0 && $periodIndices[$i - 1] === $uPid && $uIdx === 0) {
+                                $pData[] = $values[$i];
+                            } elseif ($i < $totalPoints - 1 && $periodIndices[$i + 1] === $uPid && $uIdx > 0) {
+                                $pData[] = $values[$i];
+                            } else {
+                                $pData[] = null;
+                            }
+                        }
+                        $lblStd = $periodLabels[$uPid] ?? ($uIdx === 0 ? 'Standar Sebelumnya' : 'Standar Baru');
+                        $periodSeries[] = [
+                            'name'         => "Hasil Lab ({$lblStd})",
+                            'period_index' => $uPid,
+                            'data'         => $pData,
+                        ];
+                    }
+                }
+
                 $parametersData[] = [
-                    'parameter'      => $pName,
-                    'jenis_standar'  => $std->jenis_standar ?: 'kuanti',
-                    'uom'            => $uom,
-                    'min'            => $min,
-                    'max'            => $max,
-                    'target'         => $target,
-                    'standard_label' => $stdLabel,
-                    'categories'     => $categories,
-                    'values'         => $values,
-                    'point_details'  => $pointDetails,
-                    'stats'          => [
+                    'parameter'           => $pName,
+                    'jenis_standar'       => $std->jenis_standar ?: 'kuanti',
+                    'uom'                 => $uom,
+                    'min'                 => $min,
+                    'max'                 => $max,
+                    'target'              => $target,
+                    'standard_label'      => $stdLabel,
+                    'categories'          => $categories,
+                    'values'              => $values,
+                    'min_series'          => $minSeries,
+                    'max_series'          => $maxSeries,
+                    'has_standard_change' => $hasStandardChange,
+                    'change_points'       => $changePoints,
+                    'period_series'       => $periodSeries,
+                    'point_details'       => $pointDetails,
+                    'stats'               => [
                         'total'       => $totalPoints,
                         'in_spec'     => $inSpecCount,
                         'out_spec'    => $totalPoints - $inSpecCount,
@@ -1972,8 +2148,18 @@ class RMPMController extends Controller
                 'transaksiAnalisa'
             ]);
 
-        // Jika ada filter tanggal, periksa data pada tanggal tersebut
-        if ($date) {
+        $startDate = $request->input('start_date');
+        $endDate = $request->input('end_date');
+        $period = $request->input('period', 'all');
+
+        // Jika ada filter rentang tanggal
+        if (($period === 'range' || ($startDate && $endDate)) && $startDate && $endDate) {
+            $sugarRangeQuery = (clone $sugarQuery)->whereBetween('tanggal_kedatangan', [
+                Carbon::parse($startDate)->startOfDay(),
+                Carbon::parse($endDate)->endOfDay()
+            ]);
+            $sugarItems = $sugarRangeQuery->orderByDesc('tanggal_kedatangan')->orderByDesc('id')->get();
+        } elseif ($date) {
             $sugarDateQuery = (clone $sugarQuery)->whereDate('tanggal_kedatangan', $date);
             if ($sugarDateQuery->count() > 0) {
                 $sugarItems = $sugarDateQuery->orderByDesc('tanggal_kedatangan')->orderByDesc('id')->get();

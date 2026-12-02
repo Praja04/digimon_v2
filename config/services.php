@@ -31,8 +31,12 @@ return [
         ],
     ],
 
+    'warehouse' => [
+        'api_url' => env('WRH_API', 'http://10.11.10.130:8087/api'),
+    ],
+
     'wpm' => [
-        'master_barang_url' => env('WPM_API_URL'),
+        'master_barang_url' => env('WPM_API_URL', rtrim(env('WRH_API', 'http://10.11.10.130:8087/api'), '/') . '/wpm/master-barang'),
     ],
 
 ];

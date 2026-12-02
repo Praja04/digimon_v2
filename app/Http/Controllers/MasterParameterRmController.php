@@ -44,6 +44,7 @@ class MasterParameterRmController extends Controller
                         'warna'  => '<span class="badge bg-primary px-2 py-1"><i class="mdi mdi-palette me-1"></i>Warna</span>',
                         'aroma'  => '<span class="badge bg-info px-2 py-1"><i class="mdi mdi-scent me-1"></i>Aroma</span>',
                         'organo' => '<span class="badge bg-warning text-dark px-2 py-1"><i class="mdi mdi-food-apple-outline me-1"></i>Organo (Rasa)</span>',
+                        'fisik'  => '<span class="badge bg-teal-subtle text-teal px-2 py-1" style="background-color:#e0f2f1; color:#00695c;"><i class="mdi mdi-cube-outline me-1"></i>Fisik</span>',
                         default  => '<span class="badge bg-secondary">' . e(ucfirst($item->kategori)) . '</span>',
                     };
                     return $badge;
@@ -112,7 +113,7 @@ class MasterParameterRmController extends Controller
             'kategori' => [
                 'required',
                 'string',
-                'in:warna,aroma,organo',
+                'in:warna,aroma,organo,fisik',
             ],
             'nama_pilihan' => [
                 'required',
@@ -134,7 +135,7 @@ class MasterParameterRmController extends Controller
             ],
         ], [
             'kategori.required'     => 'Kategori parameter wajib dipilih.',
-            'kategori.in'           => 'Kategori parameter harus berupa Warna, Aroma, atau Organo.',
+            'kategori.in'           => 'Kategori parameter harus berupa Warna, Aroma, Organo, atau Fisik.',
             'nama_pilihan.required' => 'Nama / nilai pilihan wajib diisi.',
             'status.required'       => 'Status wajib dipilih.',
         ]);
@@ -212,6 +213,7 @@ class MasterParameterRmController extends Controller
         $warna = [];
         $aroma = [];
         $organo = [];
+        $fisik = [];
 
         foreach ($all as $item) {
             $kat = strtolower($item->kategori);
@@ -226,6 +228,8 @@ class MasterParameterRmController extends Controller
                     'value'    => $val,
                     'isCustom' => (bool) $item->is_custom,
                 ];
+            } elseif ($kat === 'fisik') {
+                if (!in_array($val, $fisik)) $fisik[] = $val;
             }
         }
 
@@ -235,6 +239,7 @@ class MasterParameterRmController extends Controller
                 'warna'  => $warna,
                 'aroma'  => $aroma,
                 'organo' => $organo,
+                'fisik'  => $fisik,
             ],
         ]);
     }

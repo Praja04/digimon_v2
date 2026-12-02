@@ -96,6 +96,7 @@
                     'master-warna-rm.*',
                     'master-aroma-rm.*',
                     'master-organo-rm.*',
+                    'master-fisik-rm.*',
                     'master-parameter-rm.*',
                 ]);
             @endphp
@@ -814,6 +815,14 @@
                                             class="nav-link {{ request()->routeIs('master-organo-rm.*') ? 'active' : '' }}">
                                             <i class="mdi mdi-food-apple-outline"></i>
                                             Organo (Rasa)
+                                        </a>
+                                    </li>
+
+                                    <li class="nav-item">
+                                        <a href="{{ Route::has('master-fisik-rm.index') ? route('master-fisik-rm.index') : '#' }}"
+                                            class="nav-link {{ request()->routeIs('master-fisik-rm.*') ? 'active' : '' }}">
+                                            <i class="mdi mdi-cube-outline"></i>
+                                            Fisik
                                         </a>
                                     </li>
 

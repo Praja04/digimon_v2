@@ -55,7 +55,8 @@
         margin-bottom: 18px;
     }
 
-    .doc-meta-grid th, .doc-meta-grid td {
+    .doc-meta-grid th,
+    .doc-meta-grid td {
         border: 1px solid #000000;
         padding: 4px 8px;
         vertical-align: middle;
@@ -83,7 +84,8 @@
         margin-bottom: 0;
     }
 
-    .table-kalkulasi th, .table-kalkulasi td {
+    .table-kalkulasi th,
+    .table-kalkulasi td {
         border: 1px solid #000000;
         padding: 5px 8px;
         vertical-align: middle;
@@ -120,7 +122,8 @@
         margin-bottom: 10px;
     }
 
-    .table-doc-excel th, .table-doc-excel td {
+    .table-doc-excel th,
+    .table-doc-excel td {
         border: 1px solid #000000;
         padding: 3px 6px;
         vertical-align: middle;
@@ -201,6 +204,7 @@
         border-top-right-radius: 6px;
         padding: 8px 18px;
     }
+
     .nav-tabs-custom .nav-link.active {
         color: #1e40af;
         background-color: #ffffff;
@@ -211,23 +215,29 @@
         body * {
             visibility: hidden;
         }
-        #printableDocArea, #printableDocArea * {
+
+        #printableDocArea,
+        #printableDocArea * {
             visibility: visible;
         }
+
         #printableDocArea {
             position: absolute;
             left: 0;
             top: 0;
             width: 100%;
         }
+
         .no-print {
             display: none !important;
         }
+
         .lembar-sheet-card {
             box-shadow: none;
             border: 1px solid #000;
             padding: 10px;
         }
+
         .bps-plain-input {
             border: none !important;
             box-shadow: none !important;
@@ -244,44 +254,53 @@
         height: 38px;
         padding: 4px 6px;
     }
+
     .select2-container--default.select2-container--focus .select2-selection--single,
     .select2-container--default.select2-container--open .select2-selection--single {
         border-color: #405189;
         outline: 0;
     }
+
     .select2-container--default .select2-selection--single .select2-selection__rendered {
         color: #212529;
         line-height: 28px;
         font-size: 0.85rem;
     }
+
     .select2-container--default .select2-selection--single .select2-selection__arrow {
         height: 36px;
         right: 8px;
     }
+
     .select2-dropdown {
         border: 1px solid #ced4da;
         border-radius: 6px;
         box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
         z-index: 9999;
     }
+
     .select2-container--default .select2-search--dropdown {
         padding: 8px;
         background: #f8fafc;
     }
+
     .select2-container--default .select2-search--dropdown .select2-search__field {
         border: 1px solid #ced4da;
         border-radius: 4px;
         padding: 6px 10px;
         font-size: 0.85rem;
     }
+
     .select2-container--default .select2-search--dropdown .select2-search__field:focus {
         border-color: #405189;
         outline: none;
     }
+
     .select2-container--default .select2-results__option {
         padding: 7px 12px;
         font-size: 0.85rem;
     }
+
     .select2-container--default .select2-results__option--highlighted[aria-selected] {
         background-color: #405189;
         color: #fff;
@@ -319,21 +338,21 @@
                         </label>
                         <select id="selectSpb" class="form-select select2" style="width: 100%;">
                             @foreach($identitasList as $item)
-                                <option value="{{ $item->id }}" {{ $selectedId == $item->id ? 'selected' : '' }}>
-                                    SPB: {{ $item->no_spb ?? '-' }} — {{ $item->jenis ?? 'RM' }} ({{ $item->supplier ?? '-' }})
-                                </option>
+                            <option value="{{ $item->id }}" {{ $selectedId == $item->id ? 'selected' : '' }}>
+                                SPB: {{ $item->no_spb ?? '-' }} — {{ $item->jenis ?? 'RM' }} ({{ $item->supplier ?? '-' }})
+                            </option>
                             @endforeach
                         </select>
                     </div>
 
                     <div class="col-lg-7 col-md-6 text-md-end text-start d-flex flex-wrap gap-2 justify-content-md-end justify-content-start align-items-end">
                         @php
-                            $from = request('from');
-                            if ($from === 'show' && $selectedId) {
-                                $backUrl = route('rmpm.show', $selectedId);
-                            } else {
-                                $backUrl = route('rmpm.rm', ['open' => 'data']);
-                            }
+                        $from = request('from');
+                        if ($from === 'show' && $selectedId) {
+                        $backUrl = route('rmpm.show', $selectedId);
+                        } else {
+                        $backUrl = route('rmpm.rm', ['open' => 'data']);
+                        }
                         @endphp
                         <a href="{{ $backUrl }}" class="btn btn-outline-secondary btn-sm">
                             <i class="ri-arrow-left-line me-1"></i> Kembali
@@ -352,7 +371,7 @@
         {{-- Printable Document Sheet Area --}}
         @if($docData)
         @php
-            $isGulaSpecial = ($docData['is_gula_kelapa'] || $docData['is_gula_tebu']);
+        $isGulaSpecial = ($docData['is_gula_kelapa'] || $docData['is_gula_tebu']);
         @endphp
 
         <div id="printableDocArea">
@@ -381,7 +400,7 @@
                 @if($isGulaSpecial)
                 <div class="tab-pane fade show active" id="pane-kalkulasi" role="tabpanel">
                     <div class="lembar-sheet-card">
-                        
+
                         {{-- Title Center --}}
                         <div class="doc-title-main">
                             {{ $docData['is_gula_tebu'] ? 'GULA TEBU' : 'GULA KELAPA' }}
@@ -408,15 +427,14 @@
                                         <td class="meta-val">
                                             <div class="d-inline-flex align-items-center gap-2">
                                                 <span>:</span>
-                                                <input 
-                                                    type="text" 
-                                                    id="inputStandartBps" 
-                                                    name="standart_bps" 
-                                                    class="bps-plain-input" 
+                                                <input
+                                                    type="text"
+                                                    id="inputStandartBps"
+                                                    name="standart_bps"
+                                                    class="bps-plain-input"
                                                     value="{{ $docData['standart_bps'] ?? '' }}"
                                                     placeholder="Input Standart BPS..."
-                                                    autocomplete="off"
-                                                >
+                                                    autocomplete="off">
                                                 <span id="bpsSaveStatus" class="badge bg-success-subtle text-success fs-12 no-print" style="display:none;">
                                                     <i class="ri-check-line"></i> Tersimpan
                                                 </span>
@@ -445,7 +463,7 @@
 
                         {{-- Two Tables Side-By-Side (Left & Right) Khusus Gula Tebu & Gula Kelapa --}}
                         <div class="row g-4">
-                            
+
                             {{-- TABEL KIRI: pH, Brix, %Kotoran --}}
                             <div class="col-lg-6">
                                 <table class="table-kalkulasi">
@@ -459,9 +477,9 @@
                                     <tbody>
                                         {{-- Section: pH --}}
                                         @php
-                                            $phMinStd = $docData['ph_min_std'] ?? ($docData['is_gula_kelapa'] ? 5.30 : 5.50);
-                                            $phMaxStd = $docData['ph_max_std'] ?? 6.50;
-                                            $phStdLabel = $docData['ph_std_label'] ?? ($docData['is_gula_kelapa'] ? '5,30-6,50' : '5,50-6,50');
+                                        $phMinStd = $docData['ph_min_std'] ?? ($docData['is_gula_kelapa'] ? 5.30 : 5.50);
+                                        $phMaxStd = $docData['ph_max_std'] ?? 6.50;
+                                        $phStdLabel = $docData['ph_std_label'] ?? ($docData['is_gula_kelapa'] ? '5,30-6,50' : '5,50-6,50');
                                         @endphp
                                         <tr>
                                             <td colspan="4" class="section-header">pH (STD : {{ $phStdLabel }})</td>
@@ -487,7 +505,7 @@
                                             </td>
                                             <td></td>
                                         </tr>
-                                        
+
                                         @if($docData['is_gula_kelapa'])
                                         <tr>
                                             <td rowspan="3" class="align-middle fw-semibold text-center" style="width: 25%;">%Qty Sample</td>
@@ -611,21 +629,21 @@
                                         </tr>
                                         <tr>
                                             <td rowspan="3" class="align-middle fw-semibold text-center" style="width: 25%;">%Qty Sample</td>
-                                            <td style="width: 25%;">Kotoran Sesuai Standar (&lt;= {{ number_format($docData['kot_max_std'] ?? 10, 0, ',', '.') }}%) (#)</td>
+                                            <td style="width: 25%;">Kotoran Sesuai Standar (&lt;= {{ $docData['kot_max_label'] ?? number_format($docData['kot_max_std'] ?? 10, 0, ',', '.') }}%) (#)</td>
                                             <td class="cell-center {{ ($docData['pct_kot_inspec'] ?? 0) > 0 ? 'bg-green-highlight' : '' }}">
                                                 {{ number_format($docData['pct_kot_inspec'] ?? 0, 0) }}%
                                             </td>
                                             <td></td>
                                         </tr>
                                         <tr>
-                                            <td>%Qty Sample Kotoran Over {{ number_format($docData['kot_max_std'] ?? 10, 0, ',', '.') }}-14%(#)</td>
+                                            <td>%Qty Sample Kotoran Over {{ $docData['kot_max_label'] ?? number_format($docData['kot_max_std'] ?? 10, 0, ',', '.') }}-{{ $docData['kot_upper_label'] ?? '14' }}%(#)</td>
                                             <td class="cell-center {{ ($docData['pct_kot_10_14'] ?? 0) > 0 ? 'bg-yellow-highlight' : '' }}">
                                                 {{ number_format($docData['pct_kot_10_14'] ?? 0, 0) }}%
                                             </td>
                                             <td></td>
                                         </tr>
                                         <tr>
-                                            <td>%Qty Sample Kotoran Over 14%(#)</td>
+                                            <td>%Qty Sample Kotoran Over {{ $docData['kot_upper_label'] ?? '14' }}%(#)</td>
                                             <td class="cell-center {{ ($docData['pct_kot_over_14'] ?? 0) > 0 ? 'bg-yellow-highlight' : '' }}">
                                                 {{ number_format($docData['pct_kot_over_14'] ?? 0, 0) }}%
                                             </td>
@@ -686,14 +704,14 @@
                                             <td></td>
                                         </tr>
                                         <tr>
-                                            <td>%Qty Sample KA Sesuai Standar (&lt;= {{ number_format($docData['ka_max_std'] ?? 8, 0, ',', '.') }}%) (#)</td>
+                                            <td>%Qty Sample KA Sesuai Standar (&lt;= {{ $docData['ka_max_label'] ?? number_format($docData['ka_max_std'] ?? 8, 0, ',', '.') }}%) (#)</td>
                                             <td class="cell-center {{ ($docData['pct_ka_inspec'] ?? 0) > 0 ? 'bg-green-highlight' : '' }}">
                                                 {{ number_format($docData['pct_ka_inspec'] ?? 0, 2, ',', '.') }}%
                                             </td>
                                             <td></td>
                                         </tr>
                                         <tr>
-                                            <td>%Qty Sample KA Over {{ number_format($docData['ka_max_std'] ?? 8, 0, ',', '.') }}% (#)</td>
+                                            <td>%Qty Sample KA Over {{ $docData['ka_max_label'] ?? number_format($docData['ka_max_std'] ?? 8, 0, ',', '.') }}% (#)</td>
                                             <td class="cell-center {{ ($docData['pct_ka_over'] ?? 0) > 0 ? 'bg-yellow-highlight' : '' }}">
                                                 {{ number_format($docData['pct_ka_over'] ?? 0, 2, ',', '.') }}%
                                             </td>
@@ -772,10 +790,10 @@
 
                         {{-- Body: Left (Pengecekan Kedatangan, Fisik, Dokumen, Serah Terima) & Right (Analisis) --}}
                         <div class="row g-3">
-                            
+
                             {{-- KOLOM KIRI: Kedatangan, Fisik, Dokumen, Serah Terima --}}
                             <div class="col-lg-5">
-                                
+
                                 {{-- 1. Kondisi Mobil --}}
                                 <table class="table-doc-excel">
                                     <thead>
@@ -868,131 +886,54 @@
                                     </tbody>
                                 </table>
 
-                                {{-- 3. Pengecekan Fisik Kemasan --}}
-                                @if($docData['kemasan_type'] === 'cair')
-                                    {{-- Khusus Gula Cair --}}
-                                    <table class="table-doc-excel">
-                                        <thead>
-                                            <tr>
-                                                <th colspan="2" class="th-header">Pengecekan Fisik Material</th>
-                                            </tr>
-                                            <tr>
-                                                <th style="width: 70%;">Spesifikasi</th>
-                                                <th style="width: 30%; text-align: center;">Kondisi</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            <tr>
-                                                <td>Bening, tidak berbau</td>
-                                                <td class="cell-center fw-bold">√</td>
-                                            </tr>
-                                            <tr>
-                                                <td>Tidak berbuih</td>
-                                                <td class="cell-center fw-bold">√</td>
-                                            </tr>
-                                            <tr>
-                                                <td colspan="2" class="small text-muted fst-italic">
-                                                    Note: √ = Ya &nbsp;&nbsp;&nbsp; × = Tidak
-                                                </td>
-                                            </tr>
-                                        </tbody>
-                                    </table>
-                                @elseif($docData['kemasan_type'] === 'drum')
-                                    {{-- Khusus Drum (SKM, Karamel) --}}
-                                    <table class="table-doc-excel">
-                                        <thead>
-                                            <tr>
-                                                <th colspan="3" class="th-header">Pengecekan Fisik</th>
-                                            </tr>
-                                            <tr>
-                                                <th style="width: 50%;">Kriteria</th>
-                                                <th style="width: 25%; text-align: center;">Qty Drum</th>
-                                                <th style="width: 25%; text-align: center;">%</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            <tr>
-                                                <td>Kotor</td>
-                                                <td class="cell-center">{{ $docData['fisik_kemasan']['kotor'] ?? '-' }}</td>
-                                                <td class="cell-center">-</td>
-                                            </tr>
-                                            <tr>
-                                                <td>Kembung</td>
-                                                <td class="cell-center">{{ $docData['fisik_kemasan']['kembung'] ?? '-' }}</td>
-                                                <td class="cell-center">-</td>
-                                            </tr>
-                                            <tr>
-                                                <td>Rusak</td>
-                                                <td class="cell-center">{{ $docData['fisik_kemasan']['rusak'] ?? '-' }}</td>
-                                                <td class="cell-center">-</td>
-                                            </tr>
-                                            <tr style="background-color: #f8fafc;">
-                                                <th class="fw-bold">Total Bagus</th>
-                                                <td colspan="2" class="cell-center fw-bold">{{ $docData['fisik_kemasan']['total_bagus'] ?? '-' }}</td>
-                                            </tr>
-                                        </tbody>
-                                    </table>
-                                @else
-                                    {{-- Khusus Zak (Garam, Minor Ingredient, Gula) --}}
-                                    <table class="table-doc-excel">
-                                        <thead>
-                                            <tr>
-                                                <th colspan="3" class="th-header">Pengecekan Fisik</th>
-                                            </tr>
-                                            <tr>
-                                                <th style="width: 50%;">Kriteria / Fisik Zak</th>
-                                                <th style="width: 25%; text-align: center;">Qty Zak</th>
-                                                <th style="width: 25%; text-align: center;">%</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            @if($docData['template_type'] === 'gula')
-                                            <tr>
-                                                <td>Leleh</td>
-                                                <td class="cell-center">{{ $docData['fisik_kemasan']['leleh'] ?? '-' }}</td>
-                                                <td class="cell-center">-</td>
-                                            </tr>
-                                            @endif
-                                            <tr>
-                                                <td>Kotor</td>
-                                                <td class="cell-center">{{ $docData['fisik_kemasan']['kotor'] ?? '-' }}</td>
-                                                <td class="cell-center">-</td>
-                                            </tr>
-                                            <tr>
-                                                <td>Berair / Basah</td>
-                                                <td class="cell-center">{{ $docData['fisik_kemasan']['berair'] !== '-' ? $docData['fisik_kemasan']['berair'] : ($docData['fisik_kemasan']['basah'] ?? '-') }}</td>
-                                                <td class="cell-center">-</td>
-                                            </tr>
-                                            <tr>
-                                                <td>Warna</td>
-                                                <td class="cell-center">{{ $docData['fisik_kemasan']['warna'] ?? '-' }}</td>
-                                                <td class="cell-center">-</td>
-                                            </tr>
-                                            <tr>
-                                                <td>Campuran</td>
-                                                <td class="cell-center">{{ $docData['fisik_kemasan']['campuran'] ?? '-' }}</td>
-                                                <td class="cell-center">-</td>
-                                            </tr>
-                                            <tr>
-                                                <td>Aroma</td>
-                                                <td class="cell-center">{{ $docData['fisik_kemasan']['aroma'] ?? '-' }}</td>
-                                                <td class="cell-center">-</td>
-                                            </tr>
-                                            <tr>
-                                                <td>Rusak / Robek</td>
-                                                <td class="cell-center">{{ $docData['fisik_kemasan']['rusak'] ?? '-' }}</td>
-                                                <td class="cell-center">-</td>
-                                            </tr>
-                                            <tr style="background-color: #f1f5f9;">
-                                                <th colspan="3" class="fw-semibold">Reject: Zak Pupuk, Bahan Kimia, Pakan Ternak</th>
-                                            </tr>
-                                            <tr style="background-color: #f8fafc;">
-                                                <th class="fw-bold">Total Bagus</th>
-                                                <td colspan="2" class="cell-center fw-bold">{{ $docData['fisik_kemasan']['total_bagus'] ?? '-' }}</td>
-                                            </tr>
-                                        </tbody>
-                                    </table>
-                                @endif
+                                {{-- 3. Pengecekan Fisik (Disamakan persis dengan Sample Fisik Kemasan & Raw di sistem) --}}
+                                <table class="table-doc-excel">
+                                    <thead>
+                                        <tr>
+                                            <th colspan="3" class="th-header">Pengecekan Fisik</th>
+                                        </tr>
+                                        <tr>
+                                            <th style="width: 45%;">Kriteria</th>
+                                            <th style="width: 20%; text-align: center;">Kondisi</th>
+                                            <th style="width: 35%; text-align: center;">Keterangan</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td colspan="3" class="th-sub">Sample Fisik Kemasan</td>
+                                        </tr>
+                                        @foreach($docData['fisik_kemasan_items'] ?? [] as $fk)
+                                        <tr>
+                                            <td class="{{ $fk['is_bad'] ? 'text-danger fw-semibold' : '' }}">{{ $fk['status'] }}</td>
+                                            <td class="cell-center fw-bold {{ $fk['is_bad'] ? 'text-danger' : ($fk['symbol'] === '√' ? 'text-success' : '') }}">{{ $fk['symbol'] }}</td>
+                                            <td class="cell-center {{ $fk['is_bad'] && $fk['keterangan'] !== '-' ? 'text-danger fst-italic' : '' }}">{{ $fk['keterangan'] }}</td>
+                                        </tr>
+                                        @endforeach
+                                        @if(!empty($docData['fisik_kemasan_lain']))
+                                        <tr>
+                                            <td>Lain-lain</td>
+                                            <td class="cell-center fw-bold">-</td>
+                                            <td class="cell-center fst-italic">{{ $docData['fisik_kemasan_lain'] }}</td>
+                                        </tr>
+                                        @endif
+
+                                        <tr>
+                                            <td colspan="3" class="th-sub">Sample Fisik Raw</td>
+                                        </tr>
+                                        @foreach($docData['fisik_raw_items'] ?? [] as $fr)
+                                        <tr>
+                                            <td class="{{ $fr['is_bad'] ? 'text-danger fw-semibold' : '' }}">{{ $fr['status'] }}</td>
+                                            <td class="cell-center fw-bold {{ $fr['is_bad'] ? 'text-danger' : ($fr['symbol'] === '√' ? 'text-success' : '') }}">{{ $fr['symbol'] }}</td>
+                                            <td class="cell-center {{ $fr['is_bad'] && $fr['keterangan'] !== '-' ? 'text-danger fst-italic' : '' }}">{{ $fr['keterangan'] }}</td>
+                                        </tr>
+                                        @endforeach
+                                        <tr>
+                                            <td colspan="3" class="small text-muted fst-italic">
+                                                Note: √ = Baik / Sesuai &nbsp;&nbsp;&nbsp; × = Bermasalah / Tidak Sesuai
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
 
                                 {{-- 4. Serah Terima Sampel & Disposisi --}}
                                 <table class="table-doc-excel">
@@ -1009,43 +950,43 @@
                                     </thead>
                                     <tbody>
                                         @if($docData['template_type'] === 'gula_cair')
-                                            <tr>
-                                                <td>Sampling 1</td>
-                                                <td class="cell-center">{{ $docData['serah_terima']['jam_sampling'] ?? '-' }}</td>
-                                                <td class="cell-center">{{ $docData['serah_terima']['ttd_sampling'] ?? '-' }}</td>
-                                                <td class="cell-center">{{ $docData['serah_terima']['jumlah_sampling'] ?? '-' }}</td>
-                                            </tr>
-                                            <tr>
-                                                <td>Sampling 2</td>
-                                                <td class="cell-center">-</td>
-                                                <td class="cell-center">-</td>
-                                                <td class="cell-center">-</td>
-                                            </tr>
-                                            <tr>
-                                                <td>Sampling 3</td>
-                                                <td class="cell-center">-</td>
-                                                <td class="cell-center">-</td>
-                                                <td class="cell-center">-</td>
-                                            </tr>
-                                            <tr>
-                                                <td>Re-Sampling</td>
-                                                <td class="cell-center">-</td>
-                                                <td class="cell-center">-</td>
-                                                <td class="cell-center">-</td>
-                                            </tr>
+                                        <tr>
+                                            <td>Sampling 1</td>
+                                            <td class="cell-center">{{ $docData['serah_terima']['jam_sampling'] ?? '-' }}</td>
+                                            <td class="cell-center">{{ $docData['serah_terima']['ttd_sampling'] ?? '-' }}</td>
+                                            <td class="cell-center">{{ $docData['serah_terima']['jumlah_sampling'] ?? '-' }}</td>
+                                        </tr>
+                                        <tr>
+                                            <td>Sampling 2</td>
+                                            <td class="cell-center">-</td>
+                                            <td class="cell-center">-</td>
+                                            <td class="cell-center">-</td>
+                                        </tr>
+                                        <tr>
+                                            <td>Sampling 3</td>
+                                            <td class="cell-center">-</td>
+                                            <td class="cell-center">-</td>
+                                            <td class="cell-center">-</td>
+                                        </tr>
+                                        <tr>
+                                            <td>Re-Sampling</td>
+                                            <td class="cell-center">-</td>
+                                            <td class="cell-center">-</td>
+                                            <td class="cell-center">-</td>
+                                        </tr>
                                         @else
-                                            <tr>
-                                                <td>Sampling</td>
-                                                <td class="cell-center">{{ $docData['serah_terima']['jam_sampling'] ?? '-' }}</td>
-                                                <td class="cell-center">{{ $docData['serah_terima']['ttd_sampling'] ?? '-' }}</td>
-                                                <td class="cell-center">{{ $docData['serah_terima']['jumlah_sampling'] ?? '-' }}</td>
-                                            </tr>
-                                            <tr>
-                                                <td>Re-Sampling</td>
-                                                <td class="cell-center">-</td>
-                                                <td class="cell-center">-</td>
-                                                <td class="cell-center">-</td>
-                                            </tr>
+                                        <tr>
+                                            <td>Sampling</td>
+                                            <td class="cell-center">{{ $docData['serah_terima']['jam_sampling'] ?? '-' }}</td>
+                                            <td class="cell-center">{{ $docData['serah_terima']['ttd_sampling'] ?? '-' }}</td>
+                                            <td class="cell-center">{{ $docData['serah_terima']['jumlah_sampling'] ?? '-' }}</td>
+                                        </tr>
+                                        <tr>
+                                            <td>Re-Sampling</td>
+                                            <td class="cell-center">-</td>
+                                            <td class="cell-center">-</td>
+                                            <td class="cell-center">-</td>
+                                        </tr>
                                         @endif
                                         <tr style="background-color: #f8fafc;">
                                             <th colspan="2">Disposisi</th>
@@ -1081,53 +1022,53 @@
                                             <tr>
                                                 <th style="width: 8%; text-align: center;">No</th>
                                                 @foreach($docData['template_meta']['param_labels'] as $label)
-                                                    <th class="cell-center">{{ $label }}</th>
+                                                <th class="cell-center">{{ $label }}</th>
                                                 @endforeach
                                             </tr>
                                         </thead>
                                         <tbody>
                                             @php
-                                                $rows = $docData['sample_rows'] ?? [];
-                                                $totalRows = count($rows);
-                                                $minDisplayRows = max(10, $totalRows);
+                                            $rows = $docData['sample_rows'] ?? [];
+                                            $totalRows = count($rows);
+                                            $minDisplayRows = max(10, $totalRows);
                                             @endphp
 
                                             @for ($i = 0; $i < $minDisplayRows; $i++)
                                                 @php
-                                                    $s = $rows[$i] ?? null;
+                                                $s=$rows[$i] ?? null;
                                                 @endphp
                                                 <tr>
-                                                    <td class="cell-center fw-semibold text-muted" style="height: 28px;">{{ $i + 1 }}</td>
-                                                    @foreach($docData['template_meta']['param_keys'] as $key)
-                                                        <td class="cell-center">
-                                                            @if($s && isset($s[$key]) && $s[$key] !== '')
-                                                                {{ $s[$key] }}
-                                                            @else
-                                                                -
-                                                            @endif
-                                                        </td>
-                                                    @endforeach
-                                                </tr>
-                                            @endfor
-
-                                            {{-- Baris Average --}}
-                                            <tr style="background-color: #d9e1f2; font-weight: 700;">
-                                                <td class="cell-center">Average</td>
+                                                <td class="cell-center fw-semibold text-muted" style="height: 28px;">{{ $i + 1 }}</td>
                                                 @foreach($docData['template_meta']['param_keys'] as $key)
+                                                <td class="cell-center">
+                                                    @if($s && isset($s[$key]) && $s[$key] !== '')
+                                                    {{ $s[$key] }}
+                                                    @else
+                                                    -
+                                                    @endif
+                                                </td>
+                                                @endforeach
+                                                </tr>
+                                                @endfor
+
+                                                {{-- Baris Average --}}
+                                                <tr style="background-color: #d9e1f2; font-weight: 700;">
+                                                    <td class="cell-center">Average</td>
+                                                    @foreach($docData['template_meta']['param_keys'] as $key)
                                                     <td class="cell-center">
                                                         {{ $docData['averages'][$key] ?? '-' }}
                                                     </td>
-                                                @endforeach
-                                            </tr>
+                                                    @endforeach
+                                                </tr>
                                         </tbody>
                                     </table>
                                 </div>
 
                                 {{-- Catatan / Note Khusus Template --}}
                                 @if(!empty($docData['note']))
-                                    <div class="mt-2 text-muted fst-italic small">
-                                        Catatan: {{ $docData['note'] }}
-                                    </div>
+                                <div class="mt-2 text-muted fst-italic small">
+                                    Catatan: {{ $docData['note'] }}
+                                </div>
                                 @endif
                             </div>
 
@@ -1204,6 +1145,7 @@
         });
 
         var bpsSaveTimeout = null;
+
         function autoSaveBps(val) {
             clearTimeout(bpsSaveTimeout);
             bpsSaveTimeout = setTimeout(function() {
@@ -1234,7 +1176,11 @@
             e.preventDefault();
             const id = $('#selectSpb').val();
             if (!id) {
-                Swal.fire({ icon: 'warning', title: 'Pilih SPB', text: 'Silakan pilih SPB terlebih dahulu.' });
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Pilih SPB',
+                    text: 'Silakan pilih SPB terlebih dahulu.'
+                });
                 return;
             }
             const standartBps = encodeURIComponent($('#inputStandartBps').val() || '');

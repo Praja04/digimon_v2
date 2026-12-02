@@ -8,6 +8,7 @@ use App\Http\Controllers\JenisIncomingController;
 use App\Http\Controllers\JenisMaterialController;
 use App\Http\Controllers\MasterAsalBahanController;
 use App\Http\Controllers\MasterAromaRmController;
+use App\Http\Controllers\MasterFisikRmController;
 use App\Http\Controllers\MasterGlasswareController;
 use App\Http\Controllers\MasterGroupRmController;
 use App\Http\Controllers\MasterJenisBahanController;
@@ -450,6 +451,21 @@ Route::middleware(['auth'])->group(function () {
             '/rmpm/qrcode/{id}',
             [App\Http\Controllers\RMPMController::class, 'getQRCode']
         )->name('rmpm.qrcode');
+
+        /*
+    |--------------------------------------------------------------------------
+    | INTEGRASI VMS WAREHOUSE (VEHICLE DATA BY SPB)
+    |--------------------------------------------------------------------------
+    */
+        Route::get(
+            '/rmpm/vms/vehicles',
+            [App\Http\Controllers\RMPMController::class, 'getVmsVehicleList']
+        )->name('rmpm.vms.vehicles');
+
+        Route::get(
+            '/rmpm/vms/vehicle/{no_spb}',
+            [App\Http\Controllers\RMPMController::class, 'getVmsVehicleBySpb']
+        )->name('rmpm.vms.vehicle');
 
         /*
     |--------------------------------------------------------------------------
@@ -1193,6 +1209,24 @@ Route::middleware(['auth'])->group(function () {
             'master-data-rm/organo',
             MasterOrganoRmController::class
         )->names('master-organo-rm')->only([
+            'index',
+            'store',
+            'edit',
+            'destroy',
+        ]);
+    });
+
+    /*------------------------------------------
+        Master Data Fisik RM (Dikelola oleh Foreman ke atas)
+        Roles: Head Of Dapartement, Supervisor, Foreman
+        --------------------------------------------*/
+    Route::middleware([
+        'user-access:Head Of Dapartement,Supervisor,Foreman',
+    ])->group(function (): void {
+        Route::resource(
+            'master-data-rm/fisik',
+            MasterFisikRmController::class
+        )->names('master-fisik-rm')->only([
             'index',
             'store',
             'edit',

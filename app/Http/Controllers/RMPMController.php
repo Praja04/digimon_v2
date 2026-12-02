@@ -6,6 +6,7 @@ use App\Exports\LaporanKalkulasiRmExport;
 use App\Http\Requests\RMPMStoreRequest;
 use App\Models\AnalisaLongTerm;
 use App\Models\AnalisaLongTermHistory;
+use App\Models\AnalisaRmLogger;
 use App\Models\IdentitasRM;
 use App\Models\KonfirmasiKedatangan;
 use App\Models\MasterGlassware;
@@ -20,6 +21,7 @@ use App\Models\PackagingKartonSamplingDraft;
 use App\Models\TransaksiAnalisaRM;
 use App\Models\AnalisaRMSampleDetail;
 use App\Models\AnalisaRMSampleGlassware;
+use App\Services\WarehouseApiService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -49,7 +51,7 @@ class RMPMController extends Controller
     public function rm(Request $request)
     {
         if ($request->ajax()) {
-            $query = IdentitasRM::with(['analisaSampel', 'analisaLongTerm'])
+            $query = IdentitasRM::with(['analisaSampel', 'transaksiAnalisa.creator', 'analisaLongTerm.user', 'analisaRmLoggers'])
                 ->orderBy('created_at', 'desc');
 
             if ($request->filled('start_date')) {
@@ -69,13 +71,18 @@ class RMPMController extends Controller
             }
 
             if ($request->filled('jenis')) {
-                $query->where(
-                    'jenis',
-                    $request->jenis
-                );
+                $jenisFilter = mb_strtolower(trim((string) $request->jenis));
+                $query->whereRaw('LOWER(TRIM(jenis)) = ?', [$jenisFilter]);
             }
 
             $identitasRm = $query->get();
+
+            if ($request->filled('status')) {
+                $statusFilter = strtolower(trim((string) $request->status));
+                $identitasRm = $identitasRm->filter(function ($item) use ($statusFilter) {
+                    return $this->resolveRmStatus($item)['key'] === $statusFilter;
+                })->values();
+            }
 
             return DataTables::of($identitasRm)
                 ->addIndexColumn()
@@ -151,35 +158,12 @@ class RMPMController extends Controller
                 })
 
                 ->addColumn('status', function ($item) {
-                    $status = '⌛ Proses';
-
-                    // 1. Cek sampel analisa dari transaksi_analisa_rm
-                    foreach ($item->transaksiAnalisa as $transaksi) {
-                        if (!empty($transaksi->disposisi) && $transaksi->status !== 'draft') {
-                            $status = '✅ Selesai';
-                            break;
-                        } elseif ($transaksi->status === 'draft') {
-                            $status = '⌛ Draft';
-                        }
-                    }
-
-                    // 2. Jika belum selesai, cek juga analisa Long Term
-                    if ($status !== '✅ Selesai') {
-                        foreach ($item->analisaLongTerm as $analisa) {
-                            if (!empty($analisa->disposisi) && $analisa->status !== 'draft') {
-                                $status = '✅ Selesai';
-                                break;
-                            } elseif ($analisa->status === 'draft' && $status !== '⌛ Draft') {
-                                $status = '⌛ Draft';
-                            }
-                        }
-                    }
-
-                    return $status;
+                    return $this->resolveRmStatus($item)['label'];
                 })
 
                 ->rawColumns([
                     'action',
+                    'status',
                     'qr_code',
                 ])
 
@@ -190,7 +174,85 @@ class RMPMController extends Controller
         $masterSuppliers = \App\Models\MasterSupplierRm::where('status', true)->orderBy('nama_supplier')->get();
         $masterAsalBahans = \App\Models\MasterAsalBahan::where('status', true)->select('asal_bahan')->distinct()->orderBy('asal_bahan')->get();
 
-        return view('app.rmpm.rm', compact('masterJenisBahans', 'masterSuppliers', 'masterAsalBahans'));
+        // Gabungkan opsi Jenis dari Master Jenis Bahan + histori inputan IdentitasRM secara case-insensitive
+        $filterJenisMap = [];
+        foreach ($masterJenisBahans as $jb) {
+            $val = trim((string) $jb->nama);
+            if ($val !== '') {
+                $filterJenisMap[mb_strtoupper($val)] = $val;
+            }
+        }
+        $usedJenis = IdentitasRM::whereNotNull('jenis')
+            ->where('jenis', '!=', '')
+            ->distinct()
+            ->pluck('jenis');
+        foreach ($usedJenis as $uj) {
+            $val = trim((string) $uj);
+            if ($val !== '' && !isset($filterJenisMap[mb_strtoupper($val)])) {
+                $filterJenisMap[mb_strtoupper($val)] = $val;
+            }
+        }
+        $filterJenisList = collect(array_values($filterJenisMap))
+            ->sort(fn($a, $b) => strnatcasecmp($a, $b))
+            ->values();
+
+        return view('app.rmpm.rm', compact('masterJenisBahans', 'masterSuppliers', 'masterAsalBahans', 'filterJenisList'));
+    }
+
+    /**
+     * Tentukan status analisa RM (final, draft, atau proses) secara konsisten untuk kolom & filter.
+     */
+    private function resolveRmStatus(IdentitasRM $item): array
+    {
+        $isDraft = false;
+        $draftName = null;
+        $draftRole = null;
+
+        foreach ($item->transaksiAnalisa as $transaksi) {
+            if (!empty($transaksi->disposisi) && $transaksi->status !== 'draft') {
+                return ['key' => 'final', 'label' => '✅ Selesai'];
+            }
+            if ($transaksi->status === 'draft') {
+                $isDraft = true;
+                if ($transaksi->creator) {
+                    $draftName = $transaksi->creator->name;
+                    $draftRole = $transaksi->creator->role;
+                }
+            }
+        }
+
+        foreach ($item->analisaLongTerm as $analisa) {
+            if (!empty($analisa->disposisi) && $analisa->status !== 'draft') {
+                return ['key' => 'final', 'label' => '✅ Selesai'];
+            }
+            if ($analisa->status === 'draft') {
+                $isDraft = true;
+                if (!$draftName && $analisa->user) {
+                    $draftName = $analisa->user->name;
+                    $draftRole = $analisa->user->role;
+                }
+            }
+        }
+
+        if ($isDraft) {
+            if (!$draftName && $item->relationLoaded('analisaRmLoggers') && $item->analisaRmLoggers->isNotEmpty()) {
+                $latestLog = $item->analisaRmLoggers->sortByDesc('id')->first();
+                if ($latestLog) {
+                    $draftName = $latestLog->user_name;
+                    $draftRole = $latestLog->user_role;
+                }
+            }
+
+            $label = '⌛ Draft';
+            if ($draftName) {
+                $roleStr = $draftRole ? ' (' . e($draftRole) . ')' : '';
+                $label .= '<div class="small text-muted mt-1" style="font-size:11px;">oleh <strong>' . e($draftName) . '</strong>' . $roleStr . '</div>';
+            }
+
+            return ['key' => 'draft', 'label' => $label];
+        }
+
+        return ['key' => 'proses', 'label' => '⌛ Proses'];
     }
 
     /**
@@ -468,6 +530,7 @@ class RMPMController extends Controller
             'analisaLongTerm.user',
             'analisaLongTerm.histories.user',
             'analisaLongTermHistories.user',
+            'analisaRmLoggers.user',
         ])->findOrFail($id);
 
         $data_dokumen = $identitas->samplingDokumen;
@@ -481,12 +544,14 @@ class RMPMController extends Controller
         $analisa_bahan_cair = $this->getFlattenedSamplesForIdentitas($id, 'incoming');
         $analisa_long_term = $identitas->analisaLongTerm;
         $analisa_long_term_histories = $identitas->analisaLongTermHistories;
+        $analisa_rm_loggers = $identitas->analisaRmLoggers;
 
         $konfirmasi = KonfirmasiKedatangan::with(['diterimaBy', 'dianalisaBy'])
             ->where('id_identitas', $id)
             ->first();
 
         $dynamicFields = $this->getDynamicFieldsForMaterial($identitas->jenis, (int) $identitas->id);
+        $hasGrossWeightParam = collect($dynamicFields)->contains(fn($f) => ($f['name'] ?? '') === 'gross_weight');
 
         return view(
             'app.rmpm.show',
@@ -503,23 +568,12 @@ class RMPMController extends Controller
                 'analisa_bahan_cair',
                 'analisa_long_term',
                 'analisa_long_term_histories',
+                'analisa_rm_loggers',
                 'konfirmasi',
-                'dynamicFields'
+                'dynamicFields',
+                'hasGrossWeightParam'
             )
         );
-    }
-
-    private function canUserEditFinal(): bool
-    {
-        $user = auth()->user();
-        if (!$user) {
-            return false;
-        }
-        $rawRole = (int) ($user->getRawOriginal('role') ?? 99);
-        $roleName = strtolower(trim((string) ($user->role ?? '')));
-
-        return in_array($rawRole, [0, 1, 2], true)
-            || in_array($roleName, ['head of dapartement', 'head of department', 'dept head', 'supervisor', 'foreman'], true);
     }
 
     public function showAnalisa($id)
@@ -528,6 +582,8 @@ class RMPMController extends Controller
             'analisaLongTerm.user',
             'analisaLongTerm.histories.user',
             'analisaLongTermHistories.user',
+            'analisaRmLoggers.user',
+            'transaksiAnalisa.creator',
             'analisaShortTerm',
             'analisaGaramGula',
             'analisaBahanKering',
@@ -541,6 +597,79 @@ class RMPMController extends Controller
         $existingBahanKering = $this->getFlattenedSamplesForIdentitas($id, 'incoming');
         $existingBahanCair = $this->getFlattenedSamplesForIdentitas($id, 'incoming');
         $histories = $identitas->analisaLongTermHistories;
+        $loggers = $identitas->analisaRmLoggers;
+
+        $konfirmasi = KonfirmasiKedatangan::with('dianalisaBy')
+            ->where('id_identitas', $id)
+            ->first();
+
+        // Cari identitas Foreman Lab RM yang melakukan Simpan Analisis (Simpan Final)
+        $finalizedBy = null;
+        $finalLog = $loggers->first(fn($l) => str_contains(strtolower($l->action ?? ''), 'final'));
+        if ($finalLog) {
+            $finalizedBy = [
+                'name' => $finalLog->user_name ?? $finalLog->user?->name ?? 'Foreman Lab RM',
+                'role' => $finalLog->user_role ?? $finalLog->user?->role ?? 'Foreman',
+                'time' => \Carbon\Carbon::parse($finalLog->created_at)->format('d M Y H:i') . ' WIB',
+            ];
+        } elseif ($konfirmasi && $konfirmasi->dianalisaBy) {
+            $finalizedBy = [
+                'name' => $konfirmasi->dianalisaBy->name,
+                'role' => $konfirmasi->dianalisaBy->role ?? 'Foreman',
+                'time' => $konfirmasi->waktu_analisa ? \Carbon\Carbon::parse($konfirmasi->waktu_analisa)->format('d M Y H:i') . ' WIB' : '-',
+            ];
+        }
+
+        // Cari identitas user/akun yang melakukan Simpan Sementara (Draft) per kategori
+        $draftSavedBy = null;
+        $draftSavedByMap = [];
+
+        foreach ($identitas->transaksiAnalisa as $tx) {
+            if ($tx->status === 'draft' && $tx->creator) {
+                $catKey = strtolower(trim((string) ($tx->kategori ?: 'incoming')));
+                $info = [
+                    'name' => $tx->creator->name,
+                    'role' => $tx->creator->role ?? '-',
+                    'time' => $tx->updated_at ? \Carbon\Carbon::parse($tx->updated_at)->format('d M Y H:i') . ' WIB' : '-',
+                ];
+                $draftSavedByMap[$catKey] = $info;
+                if (!$draftSavedBy) {
+                    $draftSavedBy = $info;
+                }
+            }
+        }
+
+        if ($existingLongTerm && $existingLongTerm->status === 'draft' && $existingLongTerm->user) {
+            $ltInfo = [
+                'name' => $existingLongTerm->user->name,
+                'role' => $existingLongTerm->user->role ?? '-',
+                'time' => $existingLongTerm->updated_at ? \Carbon\Carbon::parse($existingLongTerm->updated_at)->format('d M Y H:i') . ' WIB' : '-',
+            ];
+            $draftSavedByMap['long-term'] = $ltInfo;
+            if (!$draftSavedBy) {
+                $draftSavedBy = $ltInfo;
+            }
+        }
+
+        // Lengkapi dari Data Logger apabila ada aktivitas draft yang lebih baru
+        $draftLog = $loggers->first(fn($l) => str_contains(strtolower($l->action ?? ''), 'draft') || str_contains(strtolower($l->action ?? ''), 'gross weight'));
+        if ($draftLog) {
+            $logInfo = [
+                'name' => $draftLog->user_name ?? $draftLog->user?->name ?? '-',
+                'role' => $draftLog->user_role ?? $draftLog->user?->role ?? '-',
+                'time' => \Carbon\Carbon::parse($draftLog->created_at)->format('d M Y H:i') . ' WIB',
+            ];
+            $logCat = strtolower(trim((string) ($draftLog->kategori ?: 'incoming')));
+            if (!isset($draftSavedByMap[$logCat])) {
+                $draftSavedByMap[$logCat] = $logInfo;
+            }
+            if (!$draftSavedBy) {
+                $draftSavedBy = $logInfo;
+            }
+        }
+        if ($draftSavedBy) {
+            $draftSavedByMap['default'] = $draftSavedBy;
+        }
 
         // Preload Master Glassware Tare Weights & Quota
         $glasswares = MasterGlassware::where('status', true)->get();
@@ -640,7 +769,7 @@ class RMPMController extends Controller
             ],
         ];
 
-        // Preload Master Standards for this material (prioritaskan snapshot standar di transaksi jika sudah pernah disimpan)
+        // Preload Master Standards for this material (prioritaskan snapshot yang tersimpan di DB transaksi jika sudah ada)
         $jb = $this->resolveMasterJenisBahan($identitas->jenis);
         $standards = $jb
             ? MasterStandarRm::resolveForIdentitas((int) $identitas->id, $jb->id)
@@ -675,6 +804,7 @@ class RMPMController extends Controller
         $pWarna = [];
         $pAroma = [];
         $pOrgano = [];
+        $pFisik = [];
         foreach ($paramList as $p) {
             $kat = strtolower($p->kategori);
             $val = trim($p->nama_pilihan);
@@ -692,6 +822,10 @@ class RMPMController extends Controller
                     'value'    => $val,
                     'isCustom' => (bool) $p->is_custom,
                 ];
+            } elseif ($kat === 'fisik') {
+                if (!in_array($val, $pFisik)) {
+                    $pFisik[] = $val;
+                }
             }
         }
         $initialParameters = [
@@ -700,10 +834,12 @@ class RMPMController extends Controller
                 'warna'  => $pWarna,
                 'aroma'  => $pAroma,
                 'organo' => $pOrgano,
+                'fisik'  => $pFisik,
             ],
         ];
 
         $dynamicFields = $this->getDynamicFieldsForMaterial($identitas->jenis, (int) $identitas->id);
+        $hasGrossWeightParam = collect($dynamicFields)->contains(fn($f) => ($f['name'] ?? '') === 'gross_weight');
 
         // Preload Master Groups (Group A, B, C, D, K, P, etc.) - fokus hanya id dan grup
         $groupQuery = MasterGroupRm::where('status', true);
@@ -727,7 +863,12 @@ class RMPMController extends Controller
             ];
         })->all();
 
-        $canEditFinal = $this->canUserEditFinal();
+        // Otorisasi Disposisi RM & Edit Data Final
+        $authCheck = $this->checkDisposisiAuthorization($identitas->jenis);
+        $canGiveDisposisi = $authCheck['can_disposisi'];
+        $canEditFinal = $authCheck['is_foreman'];
+        $requiredRoleText = $authCheck['required_role'];
+        $isGulaMaterial = $authCheck['is_gula'];
 
         return view(
             'app.rmpm.analisa',
@@ -740,14 +881,51 @@ class RMPMController extends Controller
                 'existingBahanKering',
                 'existingBahanCair',
                 'histories',
+                'loggers',
+                'finalizedBy',
+                'draftSavedBy',
+                'draftSavedByMap',
                 'initialGlassware',
                 'initialStandards',
                 'initialParameters',
                 'dynamicFields',
+                'hasGrossWeightParam',
                 'availableGroups',
-                'canEditFinal'
+                'canGiveDisposisi',
+                'canEditFinal',
+                'requiredRoleText',
+                'isGulaMaterial'
             )
         );
+    }
+
+    /**
+     * API Proxy untuk menarik daftar kendaraan VMS yang tersedia (by SPB),
+     * opsional filter area (?area=WRM|WPM) dari server Warehouse (WRH_API).
+     * Endpoint: /rmpm/vms/vehicles
+     */
+    public function getVmsVehicleList(Request $request, WarehouseApiService $warehouseApiService)
+    {
+        $area = strtoupper(trim((string) $request->query('area', '')));
+        if (!in_array($area, ['WRM', 'WPM'], true)) {
+            $area = null;
+        }
+
+        $result = $warehouseApiService->getVehiclesBySpbList($area);
+
+        return response()->json($result, ($result['status'] === 'error' && empty($result['data'])) ? 500 : 200);
+    }
+
+    /**
+     * API Proxy untuk menarik data kendaraan VMS (Plat Nomor & Jam Kedatangan)
+     * berdasarkan Nomor SPB dari server Warehouse (WRH_API).
+     * Endpoint: /rmpm/vms/vehicle/{no_spb}
+     */
+    public function getVmsVehicleBySpb($no_spb, WarehouseApiService $warehouseApiService)
+    {
+        $result = $warehouseApiService->getVehicleBySpb((string) $no_spb);
+
+        return response()->json($result, ($result['status'] === 'error' && empty($result['data'])) ? 500 : 200);
     }
 
     /*
@@ -985,26 +1163,42 @@ class RMPMController extends Controller
 
     public function storeLongTerm(Request $request)
     {
+        $identitasObj = IdentitasRM::findOrFail($request->id_identitas);
+        $authCheck = $this->checkDisposisiAuthorization($identitasObj->jenis);
+
         $saveAction = $request->input('save_action', 'final');
         $userRole = strtolower(trim(auth()->user()->role ?? ''));
-        if ($userRole === 'analis field') {
-            $saveAction = 'draft';
-        }
-        $isDraft = ($saveAction === 'draft');
 
-        // Check if existing record is already final (locked for non-Foreman/Supervisor)
         $existingLongTerm = AnalisaLongTerm::where('id_identitas', $request->id_identitas)->latest()->first();
         $isEditingFinal = ($existingLongTerm && $existingLongTerm->status && $existingLongTerm->status !== 'draft');
+        $canEditFinal = $authCheck['is_foreman'];
+
         if ($isEditingFinal) {
-            if (!$this->canUserEditFinal()) {
+            if (!$canEditFinal) {
                 return response()->json([
                     'status'  => 'error',
                     'message' => 'Data analisa Long Term sudah berstatus FINAL dan tidak dapat diubah lagi.',
                 ], 422);
             }
+            // Pertahankan status final saat diedit oleh Foreman / Supervisor / Head Of Dapartement
             $saveAction = 'final';
-            $isDraft = false;
+        } else {
+            // Otorisasi Disposisi Long Term (Gula Tebu & Kelapa): Hanya oleh Supervisor
+            if (!$authCheck['can_disposisi']) {
+                if ($saveAction === 'final') {
+                    return response()->json([
+                        'status'  => 'error',
+                        'message' => 'Pemberian disposisi untuk material Gula Tebu dan Gula Kelapa hanya dapat dilakukan oleh Supervisor.',
+                    ], 403);
+                }
+                $saveAction = 'draft';
+            }
+
+            if ($userRole === 'analis field') {
+                $saveAction = 'draft';
+            }
         }
+        $isDraft = ($saveAction === 'draft');
 
         $rules = [
             'id_identitas' => [
@@ -1017,8 +1211,9 @@ class RMPMController extends Controller
             ],
         ];
 
-        if ($isDraft) {
-            $rules['uji_kristal'] = ['nullable', 'in:positif,negatif,'];
+        $requireDisposisiFields = !$isDraft && ($authCheck['can_disposisi'] || !$isEditingFinal);
+        if (!$requireDisposisiFields) {
+            $rules['uji_kristal'] = $isDraft ? ['nullable', 'in:positif,negatif,'] : ['required', 'in:positif,negatif'];
             $rules['disposisi'] = ['nullable', 'in:Release,Release Bersyarat,Diterima Bersyarat,Reject,'];
             $rules['group'] = ['nullable', 'string', 'max:50'];
         } else {
@@ -1039,13 +1234,20 @@ class RMPMController extends Controller
         $request->validate($rules);
 
         $ujiKristal = $request->filled('uji_kristal') ? $request->uji_kristal : null;
-        $disposisi = $request->filled('disposisi') ? $request->disposisi : null;
 
-        if (!$isDraft && $ujiKristal === 'negatif' && empty($disposisi)) {
-            $disposisi = 'Release';
+        $disposisi = null;
+        $group = null;
+        if ($authCheck['can_disposisi']) {
+            $disposisi = $request->filled('disposisi') ? $request->disposisi : null;
+            if (!$isDraft && $ujiKristal === 'negatif' && empty($disposisi)) {
+                $disposisi = 'Release';
+            }
+            $group = in_array($disposisi, ['Release', 'Release Bersyarat', 'Diterima Bersyarat']) ? ($request->filled('group') ? $request->group : null) : null;
+        } else {
+            // User tidak memiliki otorisasi disposisi, pertahankan yang sudah ada jika ada
+            $disposisi = $existingLongTerm?->disposisi;
+            $group = $existingLongTerm?->group;
         }
-
-        $group = in_array($disposisi, ['Release', 'Release Bersyarat', 'Diterima Bersyarat']) ? ($request->filled('group') ? $request->group : null) : null;
 
         // Collect existing saved photos
         $photoList = [];
@@ -1134,6 +1336,10 @@ class RMPMController extends Controller
         $analisa = AnalisaLongTerm::where('id_identitas', $request->id_identitas)->latest()->first();
 
         if ($analisa && ($analisa->status === 'draft' || $isEditingFinal)) {
+            $createdByLong = ($isEditingFinal && !$authCheck['can_disposisi'])
+                ? $analisa->created_by
+                : auth()->id();
+
             $analisa->update([
                 'uji_kristal' => $ujiKristal,
                 'disposisi' => $disposisi,
@@ -1141,7 +1347,7 @@ class RMPMController extends Controller
                 'attachment' => $photoList,
                 'keterangan' => $request->keterangan,
                 'status' => $isDraft ? 'draft' : 'final',
-                'created_by' => auth()->id(),
+                'created_by' => $createdByLong,
             ]);
         } else {
             $analisa = AnalisaLongTerm::create([
@@ -1156,6 +1362,16 @@ class RMPMController extends Controller
             ]);
         }
 
+        // Update konfirmasi kedatangan agar Foreman Lab RM tercatat resmi pada form/dokumen saat simpan final
+        if (!$isDraft) {
+            $konfirmasi = KonfirmasiKedatangan::firstOrNew(['id_identitas' => $request->id_identitas]);
+            $konfirmasi->dianalisa_by = auth()->id();
+            if (empty($konfirmasi->waktu_analisa)) {
+                $konfirmasi->waktu_analisa = now()->format('Y-m-d H:i:s');
+            }
+            $konfirmasi->save();
+        }
+
         // Record history log (only on manual save / final save, not on silent auto-saves)
         $isAutoSave = $request->boolean('is_auto_save') || $request->input('is_auto_save') == '1';
         if (!$isAutoSave) {
@@ -1163,13 +1379,41 @@ class RMPMController extends Controller
                 'analisa_long_term_id' => $analisa->id,
                 'id_identitas' => $request->id_identitas,
                 'user_id' => auth()->id(),
-                'action' => $isDraft ? 'Simpan Sementara' : ($isEditingFinal ? 'Update Final' : 'Simpan Final'),
+                'action' => $isDraft ? 'Simpan Sementara' : 'Simpan Final',
                 'uji_kristal' => $ujiKristal,
                 'disposisi' => $disposisi,
                 'group' => $group,
                 'attachment' => $photoList,
                 'keterangan' => $request->keterangan,
             ]);
+
+            $loggerAction = $isDraft
+                ? 'Simpan Sementara (Draft)'
+                : ($isEditingFinal ? 'Update Data Final Analisis' : 'Simpan Final Analisis');
+            if ($userRole === 'analis field') {
+                $loggerAction = 'Input Gross Weight (QC Field)';
+            }
+
+            $summaryItems = [
+                'Uji Kristal'   => $ujiKristal ?? '-',
+                'Lampiran Foto' => count($photoList) . ' foto',
+            ];
+            if (!empty($disposisi)) {
+                $summaryItems['Disposisi'] = $disposisi;
+            }
+            if (!empty($group)) {
+                $summaryItems['Group'] = $group;
+            }
+
+            $this->logAnalisaActivity(
+                idIdentitas: (int)$request->id_identitas,
+                kategori: 'long-term',
+                action: $loggerAction,
+                disposisi: $disposisi,
+                group: $group,
+                keterangan: $request->keterangan,
+                parameterSummary: $summaryItems
+            );
         }
 
         return response()->json([
@@ -1178,6 +1422,11 @@ class RMPMController extends Controller
                 ? 'Data analisa berhasil disimpan sementara (Draft).'
                 : 'Data analisa long term berhasil disimpan.',
             'data' => $analisa,
+            'saved_by' => [
+                'name' => auth()->user()?->name ?? 'User',
+                'role' => auth()->user()?->role ?? '-',
+                'time' => now()->format('d M Y H:i') . ' WIB',
+            ],
         ], 201);
     }
 
@@ -1193,21 +1442,21 @@ class RMPMController extends Controller
             $kategori = 'incoming';
         }
 
+        $identitasObj = IdentitasRM::findOrFail($request->id_identitas);
+        $authCheck = $this->checkDisposisiAuthorization($identitasObj->jenis);
+
         $saveAction = $request->input('save_action', 'final');
         $userRole = strtolower(trim(auth()->user()->role ?? ''));
-        if ($userRole === 'analis field') {
-            $saveAction = 'draft';
-        }
-        $isDraft = ($saveAction === 'draft');
 
         // Cek apakah data untuk kategori ini sudah FINAL
         $existing = TransaksiAnalisaRM::where('id_identitas', $request->id_identitas)
             ->where('kategori', $kategori)
             ->first();
         $isEditingFinal = ($existing && $existing->status && $existing->status !== 'draft');
+        $canEditFinal = $authCheck['is_foreman'];
 
         if ($isEditingFinal) {
-            if (!$this->canUserEditFinal() && $userRole !== 'analis field') {
+            if (!$canEditFinal && $userRole !== 'analis field') {
                 $kategoriLabels = [
                     'incoming'   => 'Incoming',
                     'sta'        => 'STA (Short Term Analisa)',
@@ -1219,15 +1468,31 @@ class RMPMController extends Controller
                     'message' => "Data analisa {$label} sudah berstatus FINAL dan tidak dapat diubah lagi.",
                 ], 422);
             }
-            if ($userRole !== 'analis field') {
-                $saveAction = 'final';
-                $isDraft = false;
+            $saveAction = ($userRole === 'analis field') ? 'draft' : 'final';
+        } else {
+            // Otorisasi Disposisi RM: Gula Tebu & Kelapa oleh Supervisor; Material lain oleh Foreman/Supervisor
+            if (!$authCheck['can_disposisi']) {
+                if ($saveAction === 'final') {
+                    return response()->json([
+                        'status'  => 'error',
+                        'message' => $authCheck['is_gula']
+                            ? 'Pemberian disposisi untuk material Gula Tebu dan Gula Kelapa hanya dapat dilakukan oleh Supervisor.'
+                            : 'Pemberian disposisi untuk material ini hanya dapat dilakukan oleh Foreman atau Supervisor.',
+                    ], 403);
+                }
+                $saveAction = 'draft';
+            }
+
+            if ($userRole === 'analis field') {
+                $saveAction = 'draft';
             }
         }
+        $isDraft = ($saveAction === 'draft');
 
+        $disposisiRequiredOnSave = !$isDraft && $authCheck['can_disposisi'];
         $request->validate([
             'id_identitas' => 'required|exists:identitas_rm,id',
-            'disposisi'    => $isDraft ? 'nullable|in:Release,Release Bersyarat,Diterima Bersyarat,Reject,' : 'required|in:Release,Release Bersyarat,Diterima Bersyarat,Reject',
+            'disposisi'    => $disposisiRequiredOnSave ? 'required|in:Release,Release Bersyarat,Diterima Bersyarat,Reject' : 'nullable|in:Release,Release Bersyarat,Diterima Bersyarat,Reject,',
             'group'        => 'nullable|string|max:50',
             'keterangan'   => 'nullable|string',
             'kategori'     => 'nullable|string|in:incoming,sta,monitoring',
@@ -1250,7 +1515,20 @@ class RMPMController extends Controller
                 $statusToSave = $existing->status;
             }
 
-            $groupVal = in_array($request->disposisi, ['Release', 'Release Bersyarat', 'Diterima Bersyarat']) ? ($request->filled('group') ? $request->group : null) : null;
+            $effectiveDisposisi = $authCheck['can_disposisi']
+                ? ($userRole === 'analis field' ? ($existing->disposisi ?? null) : $request->disposisi)
+                : ($existing->disposisi ?? null);
+            $groupVal = in_array($effectiveDisposisi, ['Release', 'Release Bersyarat', 'Diterima Bersyarat'])
+                ? ($authCheck['can_disposisi'] && $userRole !== 'analis field'
+                    ? ($request->filled('group') ? $request->group : null)
+                    : ($existing->group ?? null))
+                : null;
+
+            // Pastikan pada form & record utama, yang tercatat sebagai penyimpan analisis final adalah pihak berwenang
+            $createdByToSave = auth()->id();
+            if ($existing && $existing->status === 'final' && !$authCheck['can_disposisi']) {
+                $createdByToSave = $existing->created_by;
+            }
 
             // Simpan ke skema normalisasi dinamis (Table 2 Transaksi & Table 4 Sample Detail)
             $transaksi = TransaksiAnalisaRM::updateOrCreate(
@@ -1259,11 +1537,11 @@ class RMPMController extends Controller
                     'kategori'     => $kategori,
                 ],
                 [
-                    'disposisi'    => $userRole === 'analis field' ? ($existing->disposisi ?? null) : $request->disposisi,
-                    'group'        => $userRole === 'analis field' ? ($existing->group ?? null) : $groupVal,
+                    'disposisi'    => $effectiveDisposisi,
+                    'group'        => $groupVal,
                     'status'       => $statusToSave,
                     'keterangan'   => $userRole === 'analis field' ? ($existing->keterangan ?? null) : $request->keterangan,
-                    'created_by'   => auth()->id(),
+                    'created_by'   => $createdByToSave,
                 ]
             );
 
@@ -1271,7 +1549,6 @@ class RMPMController extends Controller
             $transaksi->details()->where('sampel_ke', '>', $jumlah)->delete();
             $transaksi->glasswares()->where('sampel_ke', '>', $jumlah)->delete();
 
-            $identitasObj = IdentitasRM::find($request->id_identitas);
             $jb = $this->resolveMasterJenisBahan($identitasObj?->jenis);
             $masterStandards = $jb
                 ? MasterStandarRm::resolveForIdentitas($identitasObj?->id ? (int) $identitasObj->id : null, $jb->id)
@@ -1316,7 +1593,7 @@ class RMPMController extends Controller
                         $val = $request->viskositas[$i] ?? null;
                     } elseif (str_contains($upper, 'TN') || str_contains($upper, 'NITROGEN')) {
                         $val = $request['%tn'][$i] ?? ($request->tn[$i] ?? null);
-                    } elseif (str_contains($upper, 'WEIGHT') || str_contains($upper, 'GROSS')) {
+                    } elseif (str_contains($upper, 'WEIGHT') || str_contains($upper, 'BERAT') || str_contains($upper, 'GROSS')) {
                         $val = $request->gross_weight[$i] ?? null;
                     } elseif (str_contains($upper, 'FISIK')) {
                         $val = $request->fisik[$i] ?? null;
@@ -1370,11 +1647,10 @@ class RMPMController extends Controller
                             $savedParams['TN'] = true;
                             $savedParams['%TN'] = true;
                         }
-                        if (str_contains($upper, 'WEIGHT') || str_contains($upper, 'GROSS')) {
-                            $savedParams['GROSS_WEIGHT'] = true;
-                        }
                         if (str_contains($upper, 'BERAT JENIS')) {
-                            $savedParams['BERAT_JENIS'] = true;
+                            $savedParams['BERATJENIS'] = true;
+                        } elseif (str_contains($upper, 'WEIGHT') || str_contains($upper, 'BERAT') || str_contains($upper, 'GROSS')) {
+                            $savedParams['GROSSWEIGHT'] = true;
                         }
                     }
                 }
@@ -1399,10 +1675,10 @@ class RMPMController extends Controller
                 ];
 
                 foreach ($extraParams as $pName => $pVal) {
-                    $uKey = strtoupper(trim(str_replace(['%', ' '], '', $pName)));
+                    $uKey = strtoupper(trim(str_replace(['%', ' ', '_'], '', $pName)));
                     $isAlreadySaved = false;
                     foreach (array_keys($savedParams) as $sp) {
-                        $spKey = strtoupper(trim(str_replace(['%', ' '], '', $sp)));
+                        $spKey = strtoupper(trim(str_replace(['%', ' ', '_'], '', $sp)));
                         if ($spKey === $uKey || str_contains($spKey, $uKey) || str_contains($uKey, $spKey)) {
                             $isAlreadySaved = true;
                             break;
@@ -1491,6 +1767,97 @@ class RMPMController extends Controller
                 }
             }
 
+            // Update konfirmasi kedatangan agar personil Foreman Lab RM tercatat resmi sebagai pihak yang menganalisa di form/dokumen
+            if ($statusToSave === 'final') {
+                $konfirmasi = KonfirmasiKedatangan::firstOrNew(['id_identitas' => $request->id_identitas]);
+                $konfirmasi->dianalisa_by = auth()->id();
+                if (empty($konfirmasi->waktu_analisa)) {
+                    $konfirmasi->waktu_analisa = now()->format('Y-m-d H:i:s');
+                }
+                $konfirmasi->save();
+            }
+
+            // Catat ke Data Logger Sistem (selama bukan silent auto-save)
+            $isAutoSave = $request->boolean('is_auto_save') || $request->input('is_auto_save') == '1';
+            if (!$isAutoSave) {
+                if ($userRole === 'analis field') {
+                    $loggerAction = 'Input Gross Weight (QC Field)';
+                } elseif ($isEditingFinal) {
+                    $loggerAction = 'Update Data Final Analisis';
+                } elseif ($isDraft) {
+                    $loggerAction = 'Simpan Sementara (Draft)';
+                } else {
+                    $loggerAction = 'Simpan Final Analisis';
+                }
+
+                $summaryItems = [
+                    'Jumlah Sampel' => $jumlah . ' Sampel',
+                ];
+
+                $checkKeys = [
+                    'Brix'         => $request->brix ?? [],
+                    'pH'           => $request->ph ?? [],
+                    '%KA'          => $request['%ka'] ?? ($request->ka ?? []),
+                    '%NaCl'        => $request['%nacl'] ?? ($request->nacl ?? []),
+                    'Kotoran'      => $request->kotoran ?? [],
+                    'Gross Weight' => $request->gross_weight ?? [],
+                    'Fisik'        => $request->fisik ?? [],
+                    'Warna'        => $request->warna ?? [],
+                    'Aroma'        => $request->aroma ?? [],
+                    'Organo'       => $request->organo ?? ($request->rasa ?? []),
+                    'Berat Jenis'  => $request->berat_jenis ?? [],
+                    'Suhu'         => $request->suhu ?? [],
+                    'Aw'           => $request->aw ?? [],
+                    'Viskositas'   => $request->viskositas ?? [],
+                    '%TN'          => $request['%tn'] ?? ($request->tn ?? []),
+                ];
+
+                // Sertakan parameter custom dinamis dari Master Standar (mis. Relative Index, dll)
+                $existingLogKeys = array_map(fn($k) => strtoupper(str_replace(['%', ' ', '_'], '', $k)), array_keys($checkKeys));
+                foreach ($masterStandards as $stdItem) {
+                    $pLabel = trim((string) $stdItem->parameter);
+                    $normLabel = strtoupper(str_replace(['%', ' ', '_'], '', $pLabel));
+                    if (!in_array($normLabel, $existingLogKeys, true)) {
+                        $slugKey = Str::slug($pLabel, '_');
+                        $dynInput = $request->input($slugKey);
+                        if (is_array($dynInput)) {
+                            $checkKeys[$pLabel] = $dynInput;
+                            $existingLogKeys[] = $normLabel;
+                        }
+                    }
+                }
+
+                foreach ($checkKeys as $label => $arr) {
+                    if (is_array($arr)) {
+                        $filtered = array_values(array_filter($arr, fn($v) => $v !== null && trim((string)$v) !== ''));
+                        if (!empty($filtered)) {
+                            $summaryItems[$label] = count($filtered) === 1
+                                ? (string)$filtered[0]
+                                : implode(', ', array_slice($filtered, 0, 5)) . (count($filtered) > 5 ? '... (+' . (count($filtered) - 5) . ')' : '');
+                        }
+                    }
+                }
+
+                if ($statusToSave === 'final') {
+                    if (!empty($effectiveDisposisi)) {
+                        $summaryItems['Disposisi'] = $effectiveDisposisi;
+                    }
+                    if (!empty($groupVal)) {
+                        $summaryItems['Group'] = $groupVal;
+                    }
+                }
+
+                $this->logAnalisaActivity(
+                    idIdentitas: (int)$request->id_identitas,
+                    kategori: $kategori,
+                    action: $loggerAction,
+                    disposisi: $effectiveDisposisi,
+                    group: $groupVal,
+                    keterangan: $request->keterangan ?? null,
+                    parameterSummary: $summaryItems
+                );
+            }
+
             DB::commit();
 
             return response()->json([
@@ -1498,6 +1865,11 @@ class RMPMController extends Controller
                 'message' => $isDraft
                     ? 'Data analisa berhasil disimpan sementara (Draft).'
                     : 'Data analisa berhasil disimpan.',
+                'saved_by' => [
+                    'name' => auth()->user()?->name ?? 'User',
+                    'role' => auth()->user()?->role ?? '-',
+                    'time' => now()->format('d M Y H:i') . ' WIB',
+                ],
             ], 201);
         } catch (\Exception $e) {
             DB::rollBack();
@@ -1577,6 +1949,16 @@ class RMPMController extends Controller
             $request->id
         );
 
+        $identitasObj = IdentitasRM::find($data->id_identitas);
+        $authCheck = $this->checkDisposisiAuthorization($identitasObj?->jenis);
+
+        if (!$authCheck['can_disposisi']) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Otorisasi pengambilan/perubahan disposisi untuk material Gula Tebu dan Gula Kelapa hanya dapat dilakukan oleh Supervisor.',
+            ], 403);
+        }
+
         $oldDisposisi = $data->disposisi;
         $oldGroup = $data->group;
 
@@ -1609,6 +1991,20 @@ class RMPMController extends Controller
             'attachment' => $data->attachment,
             'keterangan' => $request->keterangan_update ?? "Update disposisi dari '{$oldDisposisi}' ke '{$newDisposisi}'" . ($newGroup ? " ({$newGroup})" : ''),
         ]);
+
+        $this->logAnalisaActivity(
+            idIdentitas: (int)$data->id_identitas,
+            kategori: 'long-term',
+            action: 'Update Disposisi',
+            disposisi: $newDisposisi,
+            group: $newGroup,
+            keterangan: $request->keterangan_update ?? "Update disposisi dari '{$oldDisposisi}' ke '{$newDisposisi}'",
+            parameterSummary: [
+                'Disposisi Baru' => $newDisposisi,
+                'Group Baru'     => $newGroup ?? '-',
+                'Disposisi Lama' => $oldDisposisi ?? '-',
+            ]
+        );
 
         return response()->json([
             'status' => 'success',
@@ -1736,6 +2132,98 @@ class RMPMController extends Controller
         }
 
         return null;
+    }
+
+    /**
+     * Memeriksa apakah suatu jenis bahan baku adalah Gula Tebu atau Gula Kelapa.
+     */
+    public function isMaterialGulaTebuKelapa(?string $jenis): bool
+    {
+        if (!$jenis) {
+            return false;
+        }
+        $upper = strtoupper(trim($jenis));
+        if (str_contains($upper, 'RAFINASI')) {
+            return false;
+        }
+        return str_contains($upper, 'KELAPA')
+            || str_contains($upper, 'TEBU')
+            || in_array($upper, ['GT', 'GK', 'GULA TEBU', 'GULA KELAPA', 'GULA KELAPA B']);
+    }
+
+    /**
+     * Memeriksa otorisasi user saat mengambil / finalisasi keputusan disposisi.
+     * Aturan:
+     * 1. Gula Tebu & Gula Kelapa: Disposisi hanya dapat dilakukan oleh Supervisor (dan Head of Department).
+     * 2. Material lain: Disposisi dapat dilakukan oleh Foreman (serta Supervisor dan Head of Department).
+     */
+    public function checkDisposisiAuthorization(?string $jenisBahan): array
+    {
+        $user = auth()->user();
+        if (!$user) {
+            return [
+                'can_disposisi' => false,
+                'is_gula'       => false,
+                'is_supervisor' => false,
+                'is_foreman'    => false,
+                'required_role' => 'Foreman / Supervisor',
+                'role_name'     => '',
+            ];
+        }
+
+        $rawRole = (int)($user->getRawOriginal('role') ?? 99);
+        $roleName = strtolower(trim((string)$user->role));
+
+        $isDeptHead = in_array($rawRole, [0]) || in_array($roleName, ['head of dapartement', 'head of department', 'dept head']);
+        $isSupervisor = $isDeptHead || in_array($rawRole, [1]) || in_array($roleName, ['supervisor']);
+        $isForeman = $isSupervisor || in_array($rawRole, [2]) || in_array($roleName, ['foreman']);
+
+        $isGula = $this->isMaterialGulaTebuKelapa($jenisBahan);
+        $canDisposisi = $isGula ? $isSupervisor : $isForeman;
+        $requiredRole = $isGula ? 'Supervisor' : 'Foreman / Supervisor';
+
+        return [
+            'can_disposisi' => $canDisposisi,
+            'is_gula'       => $isGula,
+            'is_supervisor' => $isSupervisor,
+            'is_foreman'    => $isForeman,
+            'required_role' => $requiredRole,
+            'role_name'     => (string)$user->role,
+        ];
+    }
+
+    /**
+     * Catat aktivitas penginputan data analisa ke data logger sistem.
+     * Mencatat user_id, user_name, user_role, kategori, action, parameter_summary, dan detail nilai.
+     */
+    protected function logAnalisaActivity(
+        int $idIdentitas,
+        string $kategori,
+        string $action,
+        ?string $disposisi = null,
+        ?string $group = null,
+        ?string $keterangan = null,
+        array $parameterSummary = [],
+        array $rawDetails = []
+    ): ?AnalisaRmLogger {
+        $user = auth()->user();
+        if (!$user) {
+            return null;
+        }
+
+        return AnalisaRmLogger::create([
+            'id_identitas'      => $idIdentitas,
+            'user_id'           => $user->id,
+            'user_name'         => $user->name,
+            'user_role'         => (string)$user->role,
+            'kategori'          => $kategori,
+            'action'            => $action,
+            'disposisi'         => $disposisi,
+            'group'             => $group,
+            'keterangan'        => $keterangan,
+            'parameter_summary' => $parameterSummary,
+            'raw_details'       => $rawDetails,
+        ]);
     }
 
     public function getDynamicFieldsForMaterial($jenis, ?int $identitasId = null): array
@@ -1888,13 +2376,14 @@ class RMPMController extends Controller
                 ];
             } elseif (str_contains($upper, 'WEIGHT') || str_contains($upper, 'BERAT') || str_contains($upper, 'GROSS')) {
                 $fields[] = [
-                    'name' => 'gross_weight',
-                    'key' => 'gross_weight[]',
-                    'label' => 'Gross Weight',
-                    'type' => 'number',
-                    'unit' => 'kg',
-                    'min' => $std->min_standar,
-                    'max' => $std->max_standar,
+                    'name'   => 'gross_weight',
+                    'key'    => 'gross_weight[]',
+                    'label'  => 'Gross Weight',
+                    'type'   => 'number',
+                    'unit'   => $uom ?: 'kg',
+                    'min'    => $std->min_standar,
+                    'max'    => $std->max_standar,
+                    'target' => $std->target_text,
                 ];
             } elseif (str_contains($upper, 'SUHU') || str_contains($upper, 'TEMPERATURE')) {
                 $fields[] = [
@@ -1941,7 +2430,8 @@ class RMPMController extends Controller
                     'name' => 'fisik',
                     'key' => 'fisik[]',
                     'label' => 'Fisik',
-                    'type' => 'text',
+                    'type' => 'dropdown',
+                    'masterKey' => 'fisik',
                     'unit' => '',
                     'target' => $std->target_text,
                 ];
@@ -1981,7 +2471,7 @@ class RMPMController extends Controller
 
     public function getFlattenedSamplesForIdentitas($idIdentitas, $kategori = null)
     {
-        $query = TransaksiAnalisaRM::with(['details', 'glasswares'])
+        $query = TransaksiAnalisaRM::with(['details', 'glasswares', 'creator'])
             ->where('id_identitas', $idIdentitas);
 
         if ($kategori) {
@@ -2028,8 +2518,10 @@ class RMPMController extends Controller
                     'group'        => $tx->group,
                     'status'       => $tx->status,
                     'keterangan'   => $tx->keterangan,
-                    'created_by'   => $tx->created_by,
-                    'created_at'   => $tx->created_at,
+                    'created_by'      => $tx->created_by,
+                    'created_by_name' => $tx->creator?->name,
+                    'created_by_role' => $tx->creator?->role,
+                    'created_at'      => $tx->created_at,
                     'updated_at'   => $tx->updated_at,
                     // Parameters
                     'brix'         => null,

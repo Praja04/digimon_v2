@@ -41,6 +41,7 @@ class RMPMStoreRequest extends FormRequest
             ],
             'jumlah_kedatangan' => 'required|numeric',
             'lot_batch' => 'required|string',
+            'exp_date' => 'nullable|date',
             'standart_bps' => 'nullable|string|max:50',
         ];
     }
@@ -63,6 +64,7 @@ class RMPMStoreRequest extends FormRequest
             'no_spb' => 'No spb',
             'jumlah_kedatangan' => 'Jumlah kedatangan',
             'lot_batch' => 'Lot batch',
+            'exp_date' => 'Expired Date',
             'standart_bps' => 'Standart BPS',
         ];
     }

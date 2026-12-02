@@ -375,6 +375,7 @@
                             <option value="today">Hari Ini</option>
                             <option value="7days">7 Hari Terakhir</option>
                             <option value="30days">30 Hari Terakhir</option>
+                            <option value="range">Rentang Tanggal (Custom Range)</option>
                             <option value="custom">Pilih Tanggal Tertentu</option>
                         </select>
                     </div>
@@ -382,6 +383,15 @@
                     <div class="col-xl-3 col-md-6" id="datePickerCol" style="display: none;">
                         <label class="form-label"><i class="ri-calendar-event-line me-1"></i> Tanggal Kedatangan</label>
                         <input type="date" class="form-control" id="dateFilter" value="{{ $defaultDate ?? date('Y-m-d') }}">
+                    </div>
+
+                    <div class="col-xl-3 col-md-6" id="dateRangePickerCol" style="display: none;">
+                        <label class="form-label"><i class="ri-calendar-event-line me-1"></i> Rentang Tanggal Kedatangan</label>
+                        <div class="d-flex align-items-center gap-1">
+                            <input type="date" class="form-control form-control-sm" id="startDateFilter" value="{{ date('Y-m-01') }}" title="Mulai Tanggal">
+                            <span class="text-muted small px-1">s/d</span>
+                            <input type="date" class="form-control form-control-sm" id="endDateFilter" value="{{ date('Y-m-d') }}" title="Sampai Tanggal">
+                        </div>
                     </div>
 
                     <div class="col-xl-3 col-md-6">
@@ -777,9 +787,14 @@
             $('#periodFilter').on('change', function() {
                 const val = $(this).val();
                 if (val === 'custom') {
+                    $('#dateRangePickerCol').hide();
                     $('#datePickerCol').fadeIn(200);
+                } else if (val === 'range') {
+                    $('#datePickerCol').hide();
+                    $('#dateRangePickerCol').fadeIn(200);
                 } else {
                     $('#datePickerCol').fadeOut(150);
+                    $('#dateRangePickerCol').fadeOut(150);
                 }
             });
 
@@ -795,6 +810,7 @@
                 $('#dateFilter').val(defaultFilterDate);
                 $('#pmCategoryFilter').val('all');
                 $('#datePickerCol').hide();
+                $('#dateRangePickerCol').hide();
                 $('#categoryChartFilterGroup button').removeClass('active');
                 $('#categoryChartFilterGroup button[data-cat="all"]').addClass('active');
                 currentCategoryFilter = 'all';
@@ -834,6 +850,8 @@
         function getFilterParams() {
             const period = $('#periodFilter').val();
             const date = $('#dateFilter').val();
+            const startDate = $('#startDateFilter').val();
+            const endDate = $('#endDateFilter').val();
             const pmCategory = $('#pmCategoryFilter').val();
 
             const params = {
@@ -844,6 +862,9 @@
 
             if (period === 'custom' && date) {
                 params.date = date;
+            } else if (period === 'range') {
+                if (startDate) params.start_date = startDate;
+                if (endDate) params.end_date = endDate;
             }
 
             return params;
