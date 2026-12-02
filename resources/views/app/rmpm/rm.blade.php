@@ -1254,6 +1254,9 @@
 
             $('#form').trigger('reset');
             if (typeof closeVmsSuggestionsRm === 'function') closeVmsSuggestionsRm();
+            pendingVmsVendor = null;
+            lastVmsAutoJenis = '';
+            lastVmsAutoSupplier = '';
             $('#jenis').val('').trigger('change');
             $('#supplier').val('').trigger('change');
             $('#asal_bahan').val('').trigger('change');
@@ -1491,6 +1494,10 @@
         let vmsActiveIndexRm = -1;
         let vmsListLoadingRm = false;
         let vmsJustSelectedRm = false;
+        let pendingVmsVendor = null;
+        let lastVmsAutoJenis = '';
+        let lastVmsAutoSupplier = '';
+        let asalBahanRequestSeq = 0;
 
         function escapeHtmlVms(str) {
             return String(str ?? '')
@@ -1580,7 +1587,107 @@
             }
         }
 
-        function applyVmsDataToFormRm(d, fallbackSpb = '') {
+        const VMS_JENIS_ALIASES = {
+            'GULA PASIR': 'GULA RAFINASI',
+            'GARAM': 'GARAM HALUS'
+        };
+
+        function normalizeVmsJenis(val) {
+            return String(val ?? '')
+                .trim()
+                .replace(/\s+/g, ' ')
+                .toUpperCase();
+        }
+
+        function normalizeVmsVendor(val) {
+            return String(val ?? '')
+                .trim()
+                .replace(/^\d+\s*-\s*/, '')
+                .replace(/[,\.\s]+$/g, '')
+                .replace(/^(PT|CV|UD|PD)\.?\s+/i, '')
+                .replace(/[,\.\s]+(PT|CV|UD|PD|TBK)\.?$/i, '')
+                .replace(/[^a-zA-Z0-9\s]/g, ' ')
+                .replace(/\s+/g, ' ')
+                .trim()
+                .toUpperCase();
+        }
+
+        function matchAndSelectVmsJenis(rawJenis, allowOverwrite = false) {
+            if (!rawJenis) return false;
+            const currentVal = ($('#jenis').val() || '').trim();
+            if (!allowOverwrite && currentVal && currentVal !== lastVmsAutoJenis) {
+                return false;
+            }
+
+            const rawNorm = normalizeVmsJenis(rawJenis);
+            const aliasNorm = VMS_JENIS_ALIASES[rawNorm] || null;
+            const options = $('#jenis option').toArray().filter(o => o.value);
+
+            let matchedOpt = options.find(o => normalizeVmsJenis(o.value) === rawNorm);
+            if (!matchedOpt && aliasNorm) {
+                matchedOpt = options.find(o => normalizeVmsJenis(o.value) === aliasNorm);
+            }
+            if (!matchedOpt) {
+                const fuzzyMatches = options.filter(o => {
+                    const oNorm = normalizeVmsJenis(o.value);
+                    return oNorm.includes(rawNorm) || rawNorm.includes(oNorm);
+                });
+                if (fuzzyMatches.length === 1) {
+                    matchedOpt = fuzzyMatches[0];
+                }
+            }
+
+            if (!matchedOpt) return false;
+
+            const nextVal = matchedOpt.value;
+            lastVmsAutoJenis = nextVal;
+            if (currentVal !== nextVal) {
+                $('#jenis').val(nextVal).trigger('change');
+                $('#jenis').next('.select2-container').find('.select2-selection--single').addClass('vms-highlight');
+                setTimeout(() => $('#jenis').next('.select2-container').find('.select2-selection--single').removeClass('vms-highlight'), 2000);
+                return true;
+            }
+            return false;
+        }
+
+        function matchAndSelectVmsSupplier(rawVendor, allowOverwrite = false) {
+            if (!rawVendor) return false;
+            const currentVal = ($('#supplier').val() || '').trim();
+            if (!allowOverwrite && currentVal && currentVal !== lastVmsAutoSupplier) {
+                return false;
+            }
+
+            const rawUpper = String(rawVendor).trim().replace(/[,\.\s]+$/g, '').toUpperCase();
+            const rawNorm = normalizeVmsVendor(rawVendor);
+            const options = $('#supplier option').toArray().filter(o => o.value);
+
+            let matchedOpt = options.find(o => String(o.value).trim().replace(/[,\.\s]+$/g, '').toUpperCase() === rawUpper);
+            if (!matchedOpt && rawNorm) {
+                matchedOpt = options.find(o => normalizeVmsVendor(o.value) === rawNorm);
+            }
+            if (!matchedOpt && rawNorm) {
+                const fuzzyMatches = options.filter(o => {
+                    const oNorm = normalizeVmsVendor(o.value);
+                    return oNorm && (oNorm.includes(rawNorm) || rawNorm.includes(oNorm));
+                });
+                if (fuzzyMatches.length === 1) {
+                    matchedOpt = fuzzyMatches[0];
+                }
+            }
+
+            if (!matchedOpt) return false;
+
+            const nextVal = matchedOpt.value;
+            lastVmsAutoSupplier = nextVal;
+            if (currentVal !== nextVal) {
+                $('#supplier').val(nextVal).trigger('change');
+                $('#supplier').next('.select2-container').find('.select2-selection--single').addClass('vms-highlight');
+                setTimeout(() => $('#supplier').next('.select2-container').find('.select2-selection--single').removeClass('vms-highlight'), 2000);
+            }
+            return true;
+        }
+
+        function applyVmsDataToFormRm(d, fallbackSpb = '', isExplicitSelect = false) {
             const spb = d.no_spb || fallbackSpb;
             if (spb && $('#no_spb').val().trim() !== spb) {
                 $('#no_spb').val(spb).addClass('vms-highlight');
@@ -1599,15 +1706,13 @@
                     $('#jumlah_kedatangan').val(numQty).addClass('vms-highlight');
                 }
             }
-            if (d.vendor && !$('#supplier').val()) {
-                const normVendor = String(d.vendor).trim().replace(/[,\.\s]+$/, '').toUpperCase();
-                $('#supplier option').each(function() {
-                    const optNorm = String($(this).val() || '').trim().replace(/[,\.\s]+$/, '').toUpperCase();
-                    if (optNorm && optNorm === normVendor) {
-                        $('#supplier').val($(this).val()).trigger('change');
-                        return false;
-                    }
-                });
+
+            pendingVmsVendor = d.vendor || null;
+            const jenisChanged = d.jenis_bahan ? matchAndSelectVmsJenis(d.jenis_bahan, isExplicitSelect) : false;
+            if (!jenisChanged && pendingVmsVendor) {
+                const vendorToApply = pendingVmsVendor;
+                pendingVmsVendor = null;
+                matchAndSelectVmsSupplier(vendorToApply, isExplicitSelect);
             }
 
             $('#vmsInfoFeedback').html(
@@ -1636,7 +1741,7 @@
         function selectVmsItemRm(item) {
             if (!item) return;
             vmsJustSelectedRm = true;
-            applyVmsDataToFormRm(item, item.no_spb || '');
+            applyVmsDataToFormRm(item, item.no_spb || '', true);
             closeVmsSuggestionsRm();
             setTimeout(function() {
                 vmsJustSelectedRm = false;
@@ -1818,7 +1923,8 @@
             }
         });
 
-        function populateAsalBahan(url) {
+        function populateAsalBahan(url, autoSelectSingle = false) {
+            const reqSeq = ++asalBahanRequestSeq;
             let asalBahanSelect = $('#asal_bahan');
             asalBahanSelect.empty().append('<option value="">Memuat asal bahan...</option>').trigger('change');
 
@@ -1827,15 +1933,25 @@
                 type: 'GET',
                 dataType: 'json',
                 success: function(res) {
+                    if (reqSeq !== asalBahanRequestSeq) return;
                     let opts = '<option value="">-- Cari / Pilih Asal Bahan --</option>';
+                    let selectedAsal = '';
                     if (res.status && res.data && res.data.length > 0) {
                         res.data.forEach(function(a) {
                             opts += `<option value="${a.asal_bahan}">${a.asal_bahan}</option>`;
                         });
+                        if (autoSelectSingle && res.data.length === 1) {
+                            selectedAsal = res.data[0].asal_bahan;
+                        }
                     }
-                    asalBahanSelect.html(opts).val('').trigger('change');
+                    asalBahanSelect.html(opts).val(selectedAsal).trigger('change');
+                    if (selectedAsal) {
+                        asalBahanSelect.next('.select2-container').find('.select2-selection--single').addClass('vms-highlight');
+                        setTimeout(() => asalBahanSelect.next('.select2-container').find('.select2-selection--single').removeClass('vms-highlight'), 2000);
+                    }
                 },
                 error: function() {
+                    if (reqSeq !== asalBahanRequestSeq) return;
                     asalBahanSelect.html('<option value="">-- Cari / Pilih Asal Bahan --</option>').trigger('change');
                 }
             });
@@ -1848,21 +1964,30 @@
 
             supplierSelect.empty().append('<option value="">Memuat supplier...</option>').trigger('change');
 
+            const applyLoadedSuppliers = function(res) {
+                let opts = '<option value="">-- Cari / Pilih Supplier (Ketik Nama) --</option>';
+                if (res.status && res.data && res.data.length > 0) {
+                    res.data.forEach(function(s) {
+                        opts += `<option value="${s.nama_supplier}" data-id="${s.id}">${s.nama_supplier}</option>`;
+                    });
+                }
+                supplierSelect.html(opts);
+                const vendorToApply = pendingVmsVendor;
+                pendingVmsVendor = null;
+                if (vendorToApply && matchAndSelectVmsSupplier(vendorToApply, true)) {
+                    return;
+                }
+                supplierSelect.val('').trigger('change');
+            };
+
             if (jenisId) {
                 $.ajax({
                     url: "{{ url('/master-data-rm/supplier/get-by-jenis-bahan') }}/" + jenisId,
                     type: 'GET',
                     dataType: 'json',
-                    success: function(res) {
-                        let opts = '<option value="">-- Cari / Pilih Supplier (Ketik Nama) --</option>';
-                        if (res.status && res.data && res.data.length > 0) {
-                            res.data.forEach(function(s) {
-                                opts += `<option value="${s.nama_supplier}" data-id="${s.id}">${s.nama_supplier}</option>`;
-                            });
-                        }
-                        supplierSelect.html(opts).val('').trigger('change');
-                    },
+                    success: applyLoadedSuppliers,
                     error: function() {
+                        pendingVmsVendor = null;
                         supplierSelect.html('<option value="">-- Cari / Pilih Supplier (Ketik Nama) --</option>').trigger('change');
                     }
                 });
@@ -1873,16 +1998,9 @@
                     url: "{{ url('/master-data-rm/supplier/get-all-active') }}",
                     type: 'GET',
                     dataType: 'json',
-                    success: function(res) {
-                        let opts = '<option value="">-- Cari / Pilih Supplier (Ketik Nama) --</option>';
-                        if (res.status && res.data && res.data.length > 0) {
-                            res.data.forEach(function(s) {
-                                opts += `<option value="${s.nama_supplier}" data-id="${s.id}">${s.nama_supplier}</option>`;
-                            });
-                        }
-                        supplierSelect.html(opts).val('').trigger('change');
-                    },
+                    success: applyLoadedSuppliers,
                     error: function() {
+                        pendingVmsVendor = null;
                         supplierSelect.html('<option value="">-- Cari / Pilih Supplier (Ketik Nama) --</option>').trigger('change');
                     }
                 });
@@ -1896,7 +2014,7 @@
             let supplierId = selectedOption.data('id');
 
             if (supplierId) {
-                populateAsalBahan("{{ url('/master-data-rm/asal-bahan/get-by-supplier') }}/" + supplierId);
+                populateAsalBahan("{{ url('/master-data-rm/asal-bahan/get-by-supplier') }}/" + supplierId, true);
             }
         });
 
@@ -1931,6 +2049,9 @@
                     }
                     closeIncomingCard();
                     $('#form').trigger("reset");
+                    pendingVmsVendor = null;
+                    lastVmsAutoJenis = '';
+                    lastVmsAutoSupplier = '';
                     $('#jenis').val('').trigger('change');
                     $('#supplier').val('').trigger('change');
                     $('#asal_bahan').val('').trigger('change');
