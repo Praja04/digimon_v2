@@ -203,13 +203,13 @@
                                 </div>
                             </div>
 
-                            {{-- Alert Banner for FINAL (LOCKED) --}}
+                            {{-- Alert Banner for FINAL (LOCKED / EDITABLE BY FOREMAN & SUPERVISOR) --}}
                             <div id="finalLockedAlert" class="alert alert-success border-success align-items-center mb-3" style="display:none;" role="alert">
                                 <div class="d-flex align-items-start gap-2">
-                                    <i class="ri-lock-2-fill fs-4 text-success flex-shrink-0 mt-0.5"></i>
+                                    <i id="finalLockedAlertIcon" class="ri-lock-2-fill fs-4 text-success flex-shrink-0 mt-0.5"></i>
                                     <div>
-                                        <strong class="fs-6">Data Analisa Sudah Final (Terkunci)</strong>
-                                        <div class="small mt-0.5 text-muted">
+                                        <strong class="fs-6" id="finalLockedAlertTitle">Data Analisa Sudah Final (Terkunci)</strong>
+                                        <div class="small mt-0.5 text-muted" id="finalLockedAlertDesc">
                                             Data analisa ini sudah disimpan secara final dan tidak dapat diubah lagi. Anda tetap dapat melihat seluruh riwayat dan lembar hasil perhitungan.
                                         </div>
                                     </div>
@@ -1097,6 +1097,7 @@
     const SERVER_DYNAMIC_FIELDS = @json($dynamicFields ?? []);
     const USER_ROLE = @json(auth()->user()->role ?? '');
     const IS_ANALIS_FIELD = (USER_ROLE === 'Analis Field');
+    const CAN_EDIT_FINAL = @json($canEditFinal ?? false);
     const AVAILABLE_GROUPS = @json($availableGroups ?? []);
 
     function getGroupOptionsHtml() {
@@ -1773,7 +1774,7 @@
 
     // Helper to update visibility of main submit buttons based on active tab
     function updateMainFormActionsVisibility(explicitTarget = null) {
-        if (isCurrentFinal()) {
+        if (isCurrentLocked()) {
             $('#btnSimpan, #btnSimpanDraft').hide();
             $('.btn-draft-worksheet, .btn-apply-worksheet').hide();
             return;
@@ -1787,6 +1788,9 @@
             }
         } else {
             $('#mainFormActions').show();
+        }
+        if (isCurrentFinal() && CAN_EDIT_FINAL) {
+            $('#btnSimpanDraft, .btn-draft-worksheet').hide();
         }
     }
 
@@ -2760,19 +2764,50 @@
         return getAnalysisStatus() === 'final';
     }
 
+    function isCurrentLocked() {
+        return isCurrentFinal() && !CAN_EDIT_FINAL;
+    }
+
     function isCurrentDraft() {
         return getAnalysisStatus() === 'draft';
     }
 
     function applyFormLockState() {
         const status = getAnalysisStatus();
-        const isLocked = (status === 'final');
+        const isFinal = (status === 'final');
+        const isLocked = isFinal && !CAN_EDIT_FINAL;
+        const isEditableFinal = isFinal && CAN_EDIT_FINAL;
         const isDraft = (status === 'draft');
 
         // 1. Alerts & Status Badges
         if (isLocked) {
-            $('#finalLockedAlert').show();
-            $('#finalStatusBadge').show();
+            $('#finalLockedAlert')
+                .removeClass('alert-info border-info')
+                .addClass('alert-success border-success')
+                .show();
+            $('#finalLockedAlertIcon').attr('class', 'ri-lock-2-fill fs-4 text-success flex-shrink-0 mt-0.5');
+            $('#finalLockedAlertTitle').text('Data Analisa Sudah Final (Terkunci)');
+            $('#finalLockedAlertDesc').text('Data analisa ini sudah disimpan secara final dan tidak dapat diubah lagi. Anda tetap dapat melihat seluruh riwayat dan lembar hasil perhitungan.');
+            $('#finalStatusBadge')
+                .removeClass('bg-info text-white')
+                .addClass('bg-success text-white')
+                .html('<i class="ri-lock-2-line me-1"></i> Status: Final (Terkunci)')
+                .show();
+            $('#draftStatusAlert').hide();
+            $('#draftStatusBadge').hide();
+        } else if (isEditableFinal) {
+            $('#finalLockedAlert')
+                .removeClass('alert-success border-success')
+                .addClass('alert-info border-info')
+                .show();
+            $('#finalLockedAlertIcon').attr('class', 'ri-edit-2-fill fs-4 text-info flex-shrink-0 mt-0.5');
+            $('#finalLockedAlertTitle').text(`Data Analisa Sudah Final — Mode Edit Aktif (${USER_ROLE || 'Foreman / Supervisor'})`);
+            $('#finalLockedAlertDesc').text('Anda dapat memperbarui parameter analisa maupun disposisi, lalu klik Update Analisa (Final) untuk menyimpan perubahan.');
+            $('#finalStatusBadge')
+                .removeClass('bg-success')
+                .addClass('bg-info text-white')
+                .html(`<i class="ri-edit-2-line me-1"></i> Status: Final (Mode Edit ${USER_ROLE || 'Foreman'})`)
+                .show();
             $('#draftStatusAlert').hide();
             $('#draftStatusBadge').hide();
         } else if (isDraft) {
@@ -2833,9 +2868,17 @@
             $('.organo-cell-container').removeClass('organo-locked').css('pointer-events', '');
 
             // Show action buttons
-            $('#btnSimpan, #btnSimpanDraft, #btnReset, #btnEditJumlah').show();
-            $('.btn-draft-worksheet, .btn-apply-worksheet').show();
+            $('#btnEditJumlah').show();
+            $('.btn-apply-worksheet').show();
             $('.btn-fill-down, .btn-fill-col-down, .btn-autofill-beaker, .btn-autofill-cawan, .btn-quota-glassware').show();
+
+            if (isEditableFinal && !IS_ANALIS_FIELD) {
+                $('#btnSimpan').html('<i class="mdi mdi-content-save-edit-outline me-1"></i> Update Analisa (Final)').show();
+                $('#btnSimpanDraft, .btn-draft-worksheet, #btnReset').hide();
+            } else if (!IS_ANALIS_FIELD) {
+                $('#btnSimpan').html('<i class="ri-save-line me-1"></i> Simpan Analisa').show();
+                $('#btnSimpanDraft, .btn-draft-worksheet, #btnReset').show();
+            }
 
             // Attachment upload controls in Long Term
             $('#attachmentWrapper .input-group, #attachmentWrapper .form-text, #btnClearPhotos').show();
@@ -3507,7 +3550,7 @@
     }
 
     function handleApplyJumlah() {
-        if (isCurrentFinal()) {
+        if (isCurrentLocked()) {
             return Swal.fire({
                 icon: 'warning',
                 title: 'Data Terkunci',
@@ -5782,7 +5825,7 @@
         const col = coords ? coords.col : 0;
 
         // Block data modifying keys when form is FINAL (LOCKED)
-        if (isCurrentFinal()) {
+        if (isCurrentLocked()) {
             if ((e.ctrlKey || e.metaKey) && (e.key === 'd' || e.key === 'D')) {
                 e.preventDefault();
                 return false;
@@ -6195,7 +6238,7 @@
     // DIRECT TABLE CELL PASTE LISTENER (Ctrl+V)
     // ─────────────────────────────────────────────
     function handleDirectTablePaste(e) {
-        if (isCurrentFinal()) {
+        if (isCurrentLocked()) {
             e.preventDefault();
             return;
         }
@@ -6603,7 +6646,7 @@
             currentIdx++;
         });
 
-        if (isCurrentFinal()) {
+        if (isCurrentLocked()) {
             $('.btn-remove-photo').hide();
             $('#attachmentWrapper .input-group, #attachmentWrapper .form-text, #btnClearPhotos').hide();
         }
@@ -6613,7 +6656,7 @@
     // SUBMIT (FINAL vs DRAFT vs AUTO-SAVE)
     // ─────────────────────────────────────────────
     function submitForm(actionType, isAutoSave = false) {
-        if (isCurrentFinal()) {
+        if (isCurrentLocked()) {
             if (!isAutoSave) {
                 Swal.fire({
                     icon: 'warning',
@@ -6624,7 +6667,11 @@
             return;
         }
         let isDraft = (actionType === 'draft');
-        if (IS_ANALIS_FIELD) {
+        if (isCurrentFinal() && CAN_EDIT_FINAL) {
+            isDraft = false;
+            actionType = 'final';
+            $('#saveAction').val('final');
+        } else if (IS_ANALIS_FIELD) {
             isDraft = true;
             actionType = 'draft';
             $('#saveAction').val('draft');

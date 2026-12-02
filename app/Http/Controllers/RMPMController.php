@@ -509,6 +509,19 @@ class RMPMController extends Controller
         );
     }
 
+    private function canUserEditFinal(): bool
+    {
+        $user = auth()->user();
+        if (!$user) {
+            return false;
+        }
+        $rawRole = (int) ($user->getRawOriginal('role') ?? 99);
+        $roleName = strtolower(trim((string) ($user->role ?? '')));
+
+        return in_array($rawRole, [0, 1, 2], true)
+            || in_array($roleName, ['head of dapartement', 'head of department', 'dept head', 'supervisor', 'foreman'], true);
+    }
+
     public function showAnalisa($id)
     {
         $identitas = IdentitasRM::with([
@@ -712,6 +725,8 @@ class RMPMController extends Controller
             ];
         })->all();
 
+        $canEditFinal = $this->canUserEditFinal();
+
         return view(
             'app.rmpm.analisa',
             compact(
@@ -727,7 +742,8 @@ class RMPMController extends Controller
                 'initialStandards',
                 'initialParameters',
                 'dynamicFields',
-                'availableGroups'
+                'availableGroups',
+                'canEditFinal'
             )
         );
     }
@@ -974,13 +990,18 @@ class RMPMController extends Controller
         }
         $isDraft = ($saveAction === 'draft');
 
-        // Check if existing record is already final (locked)
+        // Check if existing record is already final (locked for non-Foreman/Supervisor)
         $existingLongTerm = AnalisaLongTerm::where('id_identitas', $request->id_identitas)->latest()->first();
-        if ($existingLongTerm && $existingLongTerm->status && $existingLongTerm->status !== 'draft') {
-            return response()->json([
-                'status'  => 'error',
-                'message' => 'Data analisa Long Term sudah berstatus FINAL dan tidak dapat diubah lagi.',
-            ], 422);
+        $isEditingFinal = ($existingLongTerm && $existingLongTerm->status && $existingLongTerm->status !== 'draft');
+        if ($isEditingFinal) {
+            if (!$this->canUserEditFinal()) {
+                return response()->json([
+                    'status'  => 'error',
+                    'message' => 'Data analisa Long Term sudah berstatus FINAL dan tidak dapat diubah lagi.',
+                ], 422);
+            }
+            $saveAction = 'final';
+            $isDraft = false;
         }
 
         $rules = [
@@ -1110,7 +1131,7 @@ class RMPMController extends Controller
         // Find existing record or create new
         $analisa = AnalisaLongTerm::where('id_identitas', $request->id_identitas)->latest()->first();
 
-        if ($analisa && $analisa->status === 'draft') {
+        if ($analisa && ($analisa->status === 'draft' || $isEditingFinal)) {
             $analisa->update([
                 'uji_kristal' => $ujiKristal,
                 'disposisi' => $disposisi,
@@ -1140,7 +1161,7 @@ class RMPMController extends Controller
                 'analisa_long_term_id' => $analisa->id,
                 'id_identitas' => $request->id_identitas,
                 'user_id' => auth()->id(),
-                'action' => $isDraft ? 'Simpan Sementara' : 'Simpan Final',
+                'action' => $isDraft ? 'Simpan Sementara' : ($isEditingFinal ? 'Update Final' : 'Simpan Final'),
                 'uji_kristal' => $ujiKristal,
                 'disposisi' => $disposisi,
                 'group' => $group,
@@ -1181,18 +1202,25 @@ class RMPMController extends Controller
         $existing = TransaksiAnalisaRM::where('id_identitas', $request->id_identitas)
             ->where('kategori', $kategori)
             ->first();
+        $isEditingFinal = ($existing && $existing->status && $existing->status !== 'draft');
 
-        if ($existing && $existing->status && $existing->status !== 'draft' && $userRole !== 'analis field') {
-            $kategoriLabels = [
-                'incoming'   => 'Incoming',
-                'sta'        => 'STA (Short Term Analisa)',
-                'monitoring' => 'Monitoring',
-            ];
-            $label = $kategoriLabels[$kategori] ?? 'Analisa';
-            return response()->json([
-                'status'  => 'error',
-                'message' => "Data analisa {$label} sudah berstatus FINAL dan tidak dapat diubah lagi.",
-            ], 422);
+        if ($isEditingFinal) {
+            if (!$this->canUserEditFinal() && $userRole !== 'analis field') {
+                $kategoriLabels = [
+                    'incoming'   => 'Incoming',
+                    'sta'        => 'STA (Short Term Analisa)',
+                    'monitoring' => 'Monitoring',
+                ];
+                $label = $kategoriLabels[$kategori] ?? 'Analisa';
+                return response()->json([
+                    'status'  => 'error',
+                    'message' => "Data analisa {$label} sudah berstatus FINAL dan tidak dapat diubah lagi.",
+                ], 422);
+            }
+            if ($userRole !== 'analis field') {
+                $saveAction = 'final';
+                $isDraft = false;
+            }
         }
 
         $request->validate([
