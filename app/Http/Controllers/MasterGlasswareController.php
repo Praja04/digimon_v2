@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\MasterGlassware;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Yajra\DataTables\Facades\DataTables;
 
 class MasterGlasswareController extends Controller
@@ -168,56 +169,78 @@ class MasterGlasswareController extends Controller
         }
     }
 
+    private function applyTodayGlasswareFilter($query): void
+    {
+        $query->where(function ($q) {
+            $q->whereDate('analisa_rm_sample_glasswares.updated_at', today())
+              ->orWhereDate('analisa_rm_sample_glasswares.created_at', today());
+        });
+    }
+
+    private function buildUsageMap($query, string $column): array
+    {
+        $rawUsage = (clone $query)
+            ->select($column, DB::raw('count(*) as count'))
+            ->groupBy($column)
+            ->pluck('count', $column)
+            ->toArray();
+
+        $usage = [];
+        foreach ($rawUsage as $code => $cnt) {
+            $phys = trim(explode('.', (string) $code)[0]);
+            if ($phys !== '') {
+                $usage[$phys] = ($usage[$phys] ?? 0) + (int) $cnt;
+            }
+        }
+
+        return $usage;
+    }
+
+    private function formatDecimalTrimmed($value): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        return rtrim(rtrim(number_format((float) $value, 4, '.', ''), '0'), '.');
+    }
+
     public function getActiveData(Request $request): JsonResponse
     {
         $excludeIdentitasId = $request->input('exclude_identitas_id');
 
         $glasswares = MasterGlassware::where('status', true)->get();
 
-        $beakerQuery = \Illuminate\Support\Facades\DB::table('analisa_short_term')
-            ->whereDate('created_at', today())
-            ->whereNotNull('no_beaker')
-            ->where('no_beaker', '!=', '');
+        $beakerAllQuery = DB::table('analisa_rm_sample_glasswares')
+            ->join('analisa_rm_transaksi', 'analisa_rm_sample_glasswares.transaksi_id', '=', 'analisa_rm_transaksi.id')
+            ->whereNotNull('analisa_rm_sample_glasswares.no_beaker')
+            ->where('analisa_rm_sample_glasswares.no_beaker', '!=', '');
+        $this->applyTodayGlasswareFilter($beakerAllQuery);
 
-        $cawanQuery = \Illuminate\Support\Facades\DB::table('analisa_short_term')
-            ->whereDate('created_at', today())
-            ->whereNotNull('no_cawan')
-            ->where('no_cawan', '!=', '');
+        $cawanAllQuery = DB::table('analisa_rm_sample_glasswares')
+            ->join('analisa_rm_transaksi', 'analisa_rm_sample_glasswares.transaksi_id', '=', 'analisa_rm_transaksi.id')
+            ->whereNotNull('analisa_rm_sample_glasswares.no_cawan')
+            ->where('analisa_rm_sample_glasswares.no_cawan', '!=', '');
+        $this->applyTodayGlasswareFilter($cawanAllQuery);
+
+        $totalAllBeakerToday = (clone $beakerAllQuery)->count();
+        $totalAllCawanToday = (clone $cawanAllQuery)->count();
+        $beakerUsageAll = $this->buildUsageMap($beakerAllQuery, 'analisa_rm_sample_glasswares.no_beaker');
+        $cawanUsageAll = $this->buildUsageMap($cawanAllQuery, 'analisa_rm_sample_glasswares.no_cawan');
 
         if ($excludeIdentitasId) {
-            $beakerQuery->where('id_identitas', '!=', $excludeIdentitasId);
-            $cawanQuery->where('id_identitas', '!=', $excludeIdentitasId);
-        }
+            $beakerQuotaQuery = (clone $beakerAllQuery)->where('analisa_rm_transaksi.id_identitas', '!=', $excludeIdentitasId);
+            $cawanQuotaQuery = (clone $cawanAllQuery)->where('analisa_rm_transaksi.id_identitas', '!=', $excludeIdentitasId);
 
-        $totalBeakerToday = (clone $beakerQuery)->count();
-        $totalCawanToday = (clone $cawanQuery)->count();
-
-        $beakerUsage = [];
-        $rawBeakerUsage = (clone $beakerQuery)
-            ->select('no_beaker', \Illuminate\Support\Facades\DB::raw('count(*) as count'))
-            ->groupBy('no_beaker')
-            ->pluck('count', 'no_beaker')
-            ->toArray();
-
-        foreach ($rawBeakerUsage as $code => $cnt) {
-            $phys = trim(explode('.', (string)$code)[0]);
-            if ($phys !== '') {
-                $beakerUsage[$phys] = ($beakerUsage[$phys] ?? 0) + $cnt;
-            }
-        }
-
-        $cawanUsage = [];
-        $rawCawanUsage = (clone $cawanQuery)
-            ->select('no_cawan', \Illuminate\Support\Facades\DB::raw('count(*) as count'))
-            ->groupBy('no_cawan')
-            ->pluck('count', 'no_cawan')
-            ->toArray();
-
-        foreach ($rawCawanUsage as $code => $cnt) {
-            $phys = trim(explode('.', (string)$code)[0]);
-            if ($phys !== '') {
-                $cawanUsage[$phys] = ($cawanUsage[$phys] ?? 0) + $cnt;
-            }
+            $totalBeakerToday = (clone $beakerQuotaQuery)->count();
+            $totalCawanToday = (clone $cawanQuotaQuery)->count();
+            $beakerUsage = $this->buildUsageMap($beakerQuotaQuery, 'analisa_rm_sample_glasswares.no_beaker');
+            $cawanUsage = $this->buildUsageMap($cawanQuotaQuery, 'analisa_rm_sample_glasswares.no_cawan');
+        } else {
+            $totalBeakerToday = $totalAllBeakerToday;
+            $totalCawanToday = $totalAllCawanToday;
+            $beakerUsage = $beakerUsageAll;
+            $cawanUsage = $cawanUsageAll;
         }
 
         $beaker500 = [];
@@ -227,65 +250,108 @@ class MasterGlasswareController extends Controller
         foreach ($glasswares as $gw) {
             $jenis = strtoupper(trim($gw->jenis_glassware));
             $nomor = (string) $gw->nomor_glassware;
-            $phys = trim(explode('.', (string)$gw->nomor_glassware)[0]);
+            $phys = trim(explode('.', (string) $gw->nomor_glassware)[0]);
             $berat = $gw->berat_glassware !== null ? (float) $gw->berat_glassware : 0;
 
             if (str_contains($jenis, '500')) {
                 $beaker500[$nomor] = $berat;
-                if ($phys !== '') $beaker500[$phys] = $berat;
+                if ($phys !== '') {
+                    $beaker500[$phys] = $berat;
+                }
             } elseif (str_contains($jenis, '250')) {
                 $beaker250[$nomor] = $berat;
-                if ($phys !== '') $beaker250[$phys] = $berat;
+                if ($phys !== '') {
+                    $beaker250[$phys] = $berat;
+                }
             } elseif (str_contains($jenis, 'CAWAN')) {
                 $cawan[$nomor] = $berat;
-                if ($phys !== '') $cawan[$phys] = $berat;
+                if ($phys !== '') {
+                    $cawan[$phys] = $berat;
+                }
             }
         }
 
-        $beakerTransactions = \Illuminate\Support\Facades\DB::table('analisa_short_term')
-            ->join('identitas_rm', 'analisa_short_term.id_identitas', '=', 'identitas_rm.id')
-            ->leftJoin('users', 'analisa_short_term.created_by', '=', 'users.id')
-            ->whereDate('analisa_short_term.created_at', today())
-            ->whereNotNull('analisa_short_term.no_beaker')
-            ->where('analisa_short_term.no_beaker', '!=', '')
+        $beakerTransactions = (clone $beakerAllQuery)
+            ->join('identitas_rm', 'analisa_rm_transaksi.id_identitas', '=', 'identitas_rm.id')
+            ->leftJoin('users', 'analisa_rm_transaksi.created_by', '=', 'users.id')
             ->select(
-                'analisa_short_term.id',
-                'analisa_short_term.id_identitas',
-                'analisa_short_term.no_beaker',
-                'analisa_short_term.kategori',
-                'analisa_short_term.timbang_a',
-                'analisa_short_term.timbang_b',
-                'analisa_short_term.kotoran',
-                'analisa_short_term.created_at',
+                'analisa_rm_sample_glasswares.id',
+                'analisa_rm_sample_glasswares.transaksi_id',
+                'analisa_rm_transaksi.id_identitas',
+                'analisa_rm_sample_glasswares.sampel_ke',
+                'analisa_rm_sample_glasswares.no_beaker',
+                'analisa_rm_transaksi.kategori',
+                'analisa_rm_sample_glasswares.timbang_a',
+                'analisa_rm_sample_glasswares.timbang_b',
+                DB::raw('COALESCE(analisa_rm_sample_glasswares.updated_at, analisa_rm_sample_glasswares.created_at) as created_at'),
                 'identitas_rm.no_spb',
                 'identitas_rm.jenis',
                 'identitas_rm.supplier',
                 'users.name as analyst_name'
             )
-            ->orderByDesc('analisa_short_term.created_at')
+            ->orderByDesc(DB::raw('COALESCE(analisa_rm_sample_glasswares.updated_at, analisa_rm_sample_glasswares.created_at)'))
             ->get();
 
-        $cawanTransactions = \Illuminate\Support\Facades\DB::table('analisa_short_term')
-            ->join('identitas_rm', 'analisa_short_term.id_identitas', '=', 'identitas_rm.id')
-            ->leftJoin('users', 'analisa_short_term.created_by', '=', 'users.id')
-            ->whereDate('analisa_short_term.created_at', today())
-            ->whereNotNull('analisa_short_term.no_cawan')
-            ->where('analisa_short_term.no_cawan', '!=', '')
+        $cawanTransactions = (clone $cawanAllQuery)
+            ->join('identitas_rm', 'analisa_rm_transaksi.id_identitas', '=', 'identitas_rm.id')
+            ->leftJoin('users', 'analisa_rm_transaksi.created_by', '=', 'users.id')
             ->select(
-                'analisa_short_term.id',
-                'analisa_short_term.id_identitas',
-                'analisa_short_term.no_cawan',
-                'analisa_short_term.kategori',
-                'analisa_short_term.timbang_aa',
-                'analisa_short_term.ka',
-                'analisa_short_term.created_at',
+                'analisa_rm_sample_glasswares.id',
+                'analisa_rm_sample_glasswares.transaksi_id',
+                'analisa_rm_transaksi.id_identitas',
+                'analisa_rm_sample_glasswares.sampel_ke',
+                'analisa_rm_sample_glasswares.no_cawan',
+                'analisa_rm_transaksi.kategori',
+                'analisa_rm_sample_glasswares.timbang_aa',
+                DB::raw('COALESCE(analisa_rm_sample_glasswares.updated_at, analisa_rm_sample_glasswares.created_at) as created_at'),
                 'identitas_rm.no_spb',
                 'identitas_rm.jenis',
                 'identitas_rm.supplier',
                 'users.name as analyst_name'
             )
-            ->orderByDesc('analisa_short_term.created_at')
+            ->orderByDesc(DB::raw('COALESCE(analisa_rm_sample_glasswares.updated_at, analisa_rm_sample_glasswares.created_at)'))
             ->get();
+
+        $transaksiIds = $beakerTransactions->pluck('transaksi_id')
+            ->merge($cawanTransactions->pluck('transaksi_id'))
+            ->unique()
+            ->values();
+
+        $kotoranMap = [];
+        $kaMap = [];
+        if ($transaksiIds->isNotEmpty()) {
+            $details = DB::table('analisa_rm_sample_details')
+                ->whereIn('transaksi_id', $transaksiIds)
+                ->select('transaksi_id', 'sampel_ke', 'parameter', 'nilai')
+                ->get();
+
+            foreach ($details as $detail) {
+                $key = $detail->transaksi_id . '_' . $detail->sampel_ke;
+                $cleanParam = strtoupper(trim(str_replace(['%', ' ', '_'], '', (string) $detail->parameter)));
+                if (str_contains($cleanParam, 'KOTORAN')) {
+                    $kotoranMap[$key] = $detail->nilai;
+                } elseif (str_contains($cleanParam, 'KADARAIR') || $cleanParam === 'KA') {
+                    $kaMap[$key] = $detail->nilai;
+                }
+            }
+        }
+
+        $beakerTransactions = $beakerTransactions->map(function ($row) use ($kotoranMap) {
+            $key = $row->transaksi_id . '_' . $row->sampel_ke;
+            $row->timbang_a = $this->formatDecimalTrimmed($row->timbang_a);
+            $row->timbang_b = $this->formatDecimalTrimmed($row->timbang_b);
+            $row->kotoran = $kotoranMap[$key] ?? null;
+
+            return $row;
+        });
+
+        $cawanTransactions = $cawanTransactions->map(function ($row) use ($kaMap) {
+            $key = $row->transaksi_id . '_' . $row->sampel_ke;
+            $row->timbang_aa = $this->formatDecimalTrimmed($row->timbang_aa);
+            $row->ka = $kaMap[$key] ?? null;
+
+            return $row;
+        });
 
         return response()->json([
             'status'              => true,
@@ -296,9 +362,17 @@ class MasterGlasswareController extends Controller
                 'beaker' => $totalBeakerToday,
                 'cawan'  => $totalCawanToday,
             ],
+            'total_all_today'     => [
+                'beaker' => $totalAllBeakerToday,
+                'cawan'  => $totalAllCawanToday,
+            ],
             'usage'               => [
                 'beaker' => $beakerUsage,
                 'cawan'  => $cawanUsage,
+            ],
+            'usage_all'           => [
+                'beaker' => $beakerUsageAll,
+                'cawan'  => $cawanUsageAll,
             ],
             'max_limits'          => [
                 'beaker' => 8,

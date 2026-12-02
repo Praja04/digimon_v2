@@ -1251,7 +1251,9 @@
                         beaker_250: resp.beaker_250 || {},
                         cawan: resp.cawan || {},
                         total_today: resp.total_today || { beaker: 0, cawan: 0 },
+                        total_all_today: resp.total_all_today || resp.total_today || { beaker: 0, cawan: 0 },
                         usage: resp.usage || { beaker: {}, cawan: {} },
+                        usage_all: resp.usage_all || resp.usage || { beaker: {}, cawan: {} },
                         max_limits: resp.max_limits || { beaker: 8, cawan: 2 },
                         beaker_transactions: resp.beaker_transactions || [],
                         cawan_transactions: resp.cawan_transactions || []
@@ -5001,8 +5003,8 @@
     function renderGlasswareTransactionsModal() {
         const beakers = glasswareData.beaker_transactions || [];
         const cawans = glasswareData.cawan_transactions || [];
-        const totalBeakerUsed = glasswareData.total_today?.beaker || 0;
-        const totalCawanUsed = glasswareData.total_today?.cawan || 0;
+        const totalBeakerUsed = glasswareData.total_all_today?.beaker ?? glasswareData.total_today?.beaker ?? 0;
+        const totalCawanUsed = glasswareData.total_all_today?.cawan ?? glasswareData.total_today?.cawan ?? 0;
         const beakerRemain = Math.max(0, 90 - totalBeakerUsed);
         const cawanRemain = Math.max(0, 240 - totalCawanUsed);
 
@@ -5106,8 +5108,11 @@
             }
             
             let toolBadge = '';
+            const toolPhysNo = getPhysicalNoFromCode(item.tool_no);
+            const usageBeakerMap = glasswareData.usage_all?.beaker || glasswareData.usage?.beaker || {};
+            const usageCawanMap = glasswareData.usage_all?.cawan || glasswareData.usage?.cawan || {};
             if (item.type === 'beaker') {
-                const used = (glasswareData.usage?.beaker && glasswareData.usage.beaker[item.tool_no]) ? glasswareData.usage.beaker[item.tool_no] : 1;
+                const used = usageBeakerMap[toolPhysNo] || usageBeakerMap[item.tool_no] || 1;
                 toolBadge = `
                     <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1 fs-7">
                         <i class="ri-flask-line me-1"></i> Beaker No. <strong>${item.tool_no}</strong>
@@ -5115,7 +5120,7 @@
                     <span class="badge bg-light text-muted border ms-1 font-monospace" style="font-size:10px;" title="Total pemakaian hari ini">[${used}/8x]</span>
                 `;
             } else {
-                const used = (glasswareData.usage?.cawan && glasswareData.usage.cawan[item.tool_no]) ? glasswareData.usage.cawan[item.tool_no] : 1;
+                const used = usageCawanMap[toolPhysNo] || usageCawanMap[item.tool_no] || 1;
                 toolBadge = `
                     <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 fs-7">
                         <i class="ri-contrast-drop-2-line me-1"></i> Cawan No. <strong>${item.tool_no}</strong>
@@ -5124,9 +5129,10 @@
                 `;
             }
 
-            const katBadge = item.kategori.toLowerCase() === 'incoming' 
-                ? '<span class="badge bg-info-subtle text-info border border-info-subtle">Incoming</span>' 
-                : `<span class="badge bg-secondary-subtle text-secondary border">${item.kategori}</span>`;
+            const katStr = (item.kategori || '-').toString();
+            const katBadge = katStr.toLowerCase() === 'incoming'
+                ? '<span class="badge bg-info-subtle text-info border border-info-subtle">Incoming</span>'
+                : `<span class="badge bg-secondary-subtle text-secondary border">${katStr}</span>`;
 
             const tr = `
                 <tr>
@@ -6909,6 +6915,7 @@
                     if (isAutoSave) {
                         isAutoSaving = false;
                         syncServerStateAfterDraftSave(currentType, currentKategori, currentJumlah);
+                        fetchGlasswareData();
                         if (pendingAutoSave) {
                             pendingAutoSave = false;
                             scheduleAutoSave();
