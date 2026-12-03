@@ -70,11 +70,7 @@
 
                 $timbanganRetailActive = request()->routeIs('dashboard.timbangan-retail.*');
 
-                $dashboardRmpmActive = request()->routeIs([
-                    'dashboard.rm.*',
-                    'dashboard.pm.*',
-                    'dashboard.rmpm.*',
-                ]);
+                $dashboardRmpmActive = request()->routeIs(['dashboard.rm.*', 'dashboard.pm.*', 'dashboard.rmpm.*']);
 
                 $masterDataPmActive = request()->routeIs([
                     'jenis-incoming.*',
@@ -542,6 +538,13 @@
                             </a>
                             <div id="ScanKempu" class="collapse menu-dropdown {{ $scanKempuActive ? 'show' : '' }}">
                                 <ul class="nav nav-sm flex-column">
+                                    <li class="nav-item">
+                                        <a href="{{ url('http://10.11.10.130:8087/api/kempu/dashboard') }}"
+                                            class="nav-link {{ request()->routeIs('http://10.11.10.130:8087/api/kempu/dashboard') ? 'active' : '' }}">
+                                            <i class="mdi mdi-chart-line"></i>
+                                            Dashboard Monitoring Kempu
+                                        </a>
+                                    </li>
                                     <li class="nav-item">
                                         <a href="{{ route('scan-kempu.report') }}"
                                             class="nav-link {{ request()->routeIs('scan-kempu.report') || request()->routeIs('scan-kempu.dashboard') || request()->routeIs('scan-kempu.index') ? 'active' : '' }}">
