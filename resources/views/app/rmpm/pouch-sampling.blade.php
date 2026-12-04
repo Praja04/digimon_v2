@@ -2759,4 +2759,6 @@ document.addEventListener('DOMContentLoaded', function () {
     setupKeyboardNavigation(form);
 });
 </script>
+
+@include('app.rmpm.partials.pm-table-block-fill', ['isLocked' => $isLocked])
 @endsection

@@ -1378,13 +1378,15 @@
                         cawan_transactions: resp.cawan_transactions || []
                     };
                     updateGlasswareUsageDisplay();
+                    refreshGlasswareDropdownOptions();
 
-                    // Live re-sync tare labels and recalculate active rows
-                    if (currentType === 'short-term' && currentJumlah > 0) {
+                    // Live re-sync tare labels and recalculate active rows for all worksheet-enabled types
+                    if (currentType && currentType !== 'long-term' && currentJumlah > 0) {
                         for (let i = 0; i < currentJumlah; i++) {
-                            calculateRowKotoran(i);
-                            calculateRowKa(i);
+                            calculateRowKotoran(i, { skipStats: true });
+                            calculateRowKa(i, { skipStats: true });
                         }
+                        calculateStatistics();
                     }
                 }
                 if (typeof callback === 'function') callback();
@@ -1602,6 +1604,117 @@
             html += `<option value="${noStr}" ${isSelected ? 'selected' : ''} ${isFull ? 'disabled' : ''} data-used="${used}">${label}</option>`;
         }
         return html;
+    }
+
+    function getNextAvailableGlasswareSequence(type, startNum, count) {
+        const isBeaker = (type === 'beaker');
+        const maxNo = isBeaker ? 90 : 240;
+        const maxLimit = isBeaker
+            ? (glasswareData.max_limits?.beaker || 8)
+            : (glasswareData.max_limits?.cawan || 2);
+        const usageMap = isBeaker
+            ? (glasswareData.usage?.beaker || {})
+            : (glasswareData.usage?.cawan || {});
+
+        const sequence = [];
+        const skippedFull = [];
+        const assignedSet = new Set([startNum.toString()]);
+        let cursor = startNum;
+
+        for (let k = 0; k < count; k++) {
+            let chosen = null;
+            for (let step = 1; step <= maxNo; step++) {
+                const cand = ((cursor - 1 + step) % maxNo) + 1;
+                const candStr = cand.toString();
+                if (assignedSet.has(candStr)) continue;
+                const used = usageMap[candStr] || 0;
+                if (used >= maxLimit) {
+                    if (!skippedFull.includes(candStr)) {
+                        skippedFull.push(candStr);
+                    }
+                    continue;
+                }
+                chosen = cand;
+                break;
+            }
+            if (chosen === null) {
+                // Fallback if every glassware is at maxLimit: advance sequentially without duplicating
+                for (let step = 1; step <= maxNo; step++) {
+                    const cand = ((cursor - 1 + step) % maxNo) + 1;
+                    const candStr = cand.toString();
+                    if (!assignedSet.has(candStr) || step === maxNo) {
+                        chosen = cand;
+                        break;
+                    }
+                }
+            }
+            const chosenStr = chosen.toString();
+            assignedSet.add(chosenStr);
+            sequence.push(chosenStr);
+            cursor = chosen;
+        }
+
+        return { sequence, skippedFull };
+    }
+
+    function applyGlasswareSequenceFromRow(type, startRowIdx, startPhys) {
+        const isBeaker = (type === 'beaker');
+        const startNum = parseInt(startPhys, 10);
+        if (isNaN(startNum)) return { skippedFull: [] };
+
+        const $rows = isBeaker ? $('#tableLembarKotoran tbody tr') : $('#tableLembarKa tbody tr');
+        const remainCount = $rows.length - 1 - startRowIdx;
+        if (remainCount <= 0) return { skippedFull: [] };
+
+        const { sequence, skippedFull } = getNextAvailableGlasswareSequence(type, startNum, remainCount);
+
+        isBroadcastingSelection = true;
+        try {
+            for (let idx = 0; idx < sequence.length; idx++) {
+                const rowIdx = startRowIdx + 1 + idx;
+                const nextPhys = sequence[idx];
+                const $nextTr = $rows.eq(rowIdx);
+                if (!$nextTr.length) continue;
+
+                if (isBeaker) {
+                    const $select = $nextTr.find('.select-no-beaker');
+                    $select.html(getBeakerOptions(nextPhys)).val(nextPhys);
+                    const t500 = (glasswareData.beaker_500 && glasswareData.beaker_500[nextPhys] !== undefined) ? glasswareData.beaker_500[nextPhys] : '';
+                    const t250 = (glasswareData.beaker_250 && glasswareData.beaker_250[nextPhys] !== undefined) ? glasswareData.beaker_250[nextPhys] : '';
+                    $nextTr.find('input[name="berat_beaker_500[]"]').val(t500);
+                    $nextTr.find('input[name="berat_beaker_250[]"]').val(t250);
+                    $nextTr.find('.val-tare-500').text(t500 ? t500 + 'g' : '-');
+                    $nextTr.find('.val-tare-250').text(t250 ? t250 + 'g' : '-');
+                    calculateRowKotoran(rowIdx, { skipStats: true });
+                } else {
+                    const $select = $nextTr.find('.select-no-cawan');
+                    $select.html(getCawanOptions(nextPhys)).val(nextPhys);
+                    const tCawan = (glasswareData.cawan && glasswareData.cawan[nextPhys] !== undefined) ? glasswareData.cawan[nextPhys] : '';
+                    $nextTr.find('input[name="berat_cawan[]"]').val(tCawan);
+                    $nextTr.find('.val-tare-cawan').text(tCawan ? tCawan + 'g' : '-');
+                    $nextTr.find('input[name="timbang_aa[]"]').attr('placeholder', tCawan ? (parseFloat(tCawan) + 4.95).toFixed(2) : '0.00');
+                    calculateRowKa(rowIdx, { skipStats: true });
+                }
+            }
+        } finally {
+            isBroadcastingSelection = false;
+        }
+
+        return { skippedFull };
+    }
+
+    function refreshGlasswareDropdownOptions() {
+        const activeEl = document.activeElement;
+        $('#tableLembarKotoran .select-no-beaker').each(function() {
+            if (this === activeEl) return;
+            const currentPhys = getPhysicalNoFromCode($(this).val());
+            $(this).html(getBeakerOptions(currentPhys)).val(currentPhys);
+        });
+        $('#tableLembarKa .select-no-cawan').each(function() {
+            if (this === activeEl) return;
+            const currentPhys = getPhysicalNoFromCode($(this).val());
+            $(this).html(getCawanOptions(currentPhys)).val(currentPhys);
+        });
     }
 
     function getAromaPengotorOptions(selectedVal) {
@@ -2097,9 +2210,10 @@
 
         // Glassware Selection & Calculation Handlers
         $(document).on('change', '.select-no-beaker', function() {
-            const $tr = $(this).closest('tr');
+            const $select = $(this);
+            const $tr = $select.closest('tr');
             const rowIdx = $tr.index();
-            const no = $(this).val();
+            const no = $select.val();
 
             if (no) {
                 const phys = getPhysicalNoFromCode(no);
@@ -2120,24 +2234,19 @@
                 $tr.find('.val-tare-500').text(tare500 ? tare500 + 'g' : '-');
                 $tr.find('.val-tare-250').text(tare250 ? tare250 + 'g' : '-');
 
-                // Auto-sequence subsequent rows if row 0 was changed
+                // Auto-sequence subsequent rows if row 0 was changed (skipping full/disabled beakers)
                 if (rowIdx === 0 && !isBroadcastingSelection) {
-                    const startNum = parseInt(phys, 10);
-                    if (!isNaN(startNum)) {
-                        const $allBeakerRows = $('#tableLembarKotoran tbody tr');
-                        for (let k = 1; k < $allBeakerRows.length; k++) {
-                            const nextPhys = (((startNum - 1 + k) % 90) + 1).toString();
-                            const $nextTr = $allBeakerRows.eq(k);
-                            const $select = $nextTr.find('.select-no-beaker');
-                            $select.val(nextPhys);
-                            const t500 = (glasswareData.beaker_500 && glasswareData.beaker_500[nextPhys] !== undefined) ? glasswareData.beaker_500[nextPhys] : '';
-                            const t250 = (glasswareData.beaker_250 && glasswareData.beaker_250[nextPhys] !== undefined) ? glasswareData.beaker_250[nextPhys] : '';
-                            $nextTr.find('input[name="berat_beaker_500[]"]').val(t500);
-                            $nextTr.find('input[name="berat_beaker_250[]"]').val(t250);
-                            $nextTr.find('.val-tare-500').text(t500 ? t500 + 'g' : '-');
-                            $nextTr.find('.val-tare-250').text(t250 ? t250 + 'g' : '-');
-                            calculateRowKotoran(k);
-                        }
+                    const { skippedFull } = applyGlasswareSequenceFromRow('beaker', 0, phys);
+                    if (skippedFull.length > 0) {
+                        const preview = skippedFull.slice(0, 4).join(', ') + (skippedFull.length > 4 ? ', ...' : '');
+                        Swal.fire({
+                            toast: true,
+                            position: 'top-end',
+                            icon: 'info',
+                            title: `Urutan beaker diperbarui (melewati penuh/cuci: No. ${preview})`,
+                            showConfirmButton: false,
+                            timer: 2600
+                        });
                     }
                 }
             } else {
@@ -2146,13 +2255,14 @@
                 $tr.find('.val-tare-500').text('-');
                 $tr.find('.val-tare-250').text('-');
             }
-            calculateRowKotoran(rowIdx);
+            calculateRowKotoran(rowIdx, { skipStats: true });
+            calculateStatistics();
             saveDraft();
         });
 
         $(document).on('input change', '.calc-trigger-kotoran', function() {
             const rowIdx = $(this).closest('tr').index();
-            calculateRowKotoran(rowIdx);
+            calculateRowKotoran(rowIdx, { clearIfEmpty: true });
             saveDraft();
         });
 
@@ -2165,14 +2275,15 @@
                 }
             }
             const rowIdx = $(this).closest('tr').index();
-            calculateRowKotoran(rowIdx);
+            calculateRowKotoran(rowIdx, { clearIfEmpty: true });
             saveDraft();
         });
 
         $(document).on('change', '.select-no-cawan', function() {
-            const $tr = $(this).closest('tr');
+            const $select = $(this);
+            const $tr = $select.closest('tr');
             const rowIdx = $tr.index();
-            const no = $(this).val();
+            const no = $select.val();
 
             if (no) {
                 const phys = getPhysicalNoFromCode(no);
@@ -2189,35 +2300,36 @@
                 const tareCawan = (glasswareData.cawan && glasswareData.cawan[phys] !== undefined) ? glasswareData.cawan[phys] : '';
                 $tr.find('input[name="berat_cawan[]"]').val(tareCawan);
                 $tr.find('.val-tare-cawan').text(tareCawan ? tareCawan + 'g' : '-');
+                $tr.find('input[name="timbang_aa[]"]').attr('placeholder', tareCawan ? (parseFloat(tareCawan) + 4.95).toFixed(2) : '0.00');
 
-                // Auto-sequence subsequent rows if row 0 was changed
+                // Auto-sequence subsequent rows if row 0 was changed (skipping full/disabled cawans)
                 if (rowIdx === 0 && !isBroadcastingSelection) {
-                    const startNum = parseInt(phys, 10);
-                    if (!isNaN(startNum)) {
-                        const $allCawanRows = $('#tableLembarKa tbody tr');
-                        for (let k = 1; k < $allCawanRows.length; k++) {
-                            const nextPhys = (((startNum - 1 + k) % 240) + 1).toString();
-                            const $nextTr = $allCawanRows.eq(k);
-                            const $select = $nextTr.find('.select-no-cawan');
-                            $select.val(nextPhys);
-                            const tCawan = (glasswareData.cawan && glasswareData.cawan[nextPhys] !== undefined) ? glasswareData.cawan[nextPhys] : '';
-                            $nextTr.find('input[name="berat_cawan[]"]').val(tCawan);
-                            $nextTr.find('.val-tare-cawan').text(tCawan ? tCawan + 'g' : '-');
-                            calculateRowKa(k);
-                        }
+                    const { skippedFull } = applyGlasswareSequenceFromRow('cawan', 0, phys);
+                    if (skippedFull.length > 0) {
+                        const preview = skippedFull.slice(0, 4).join(', ') + (skippedFull.length > 4 ? ', ...' : '');
+                        Swal.fire({
+                            toast: true,
+                            position: 'top-end',
+                            icon: 'info',
+                            title: `Urutan cawan diperbarui (melewati penuh/cuci: No. ${preview})`,
+                            showConfirmButton: false,
+                            timer: 2600
+                        });
                     }
                 }
             } else {
                 $tr.find('input[name="berat_cawan[]"]').val('');
                 $tr.find('.val-tare-cawan').text('-');
+                $tr.find('input[name="timbang_aa[]"]').attr('placeholder', '0.00');
             }
-            calculateRowKa(rowIdx);
+            calculateRowKa(rowIdx, { skipStats: true });
+            calculateStatistics();
             saveDraft();
         });
 
         $(document).on('input change', '.calc-trigger-ka', function() {
             const rowIdx = $(this).closest('tr').index();
-            calculateRowKa(rowIdx);
+            calculateRowKa(rowIdx, { clearIfEmpty: true });
             saveDraft();
         });
 
@@ -2230,7 +2342,7 @@
                 }
             }
             const rowIdx = $(this).closest('tr').index();
-            calculateRowKa(rowIdx);
+            calculateRowKa(rowIdx, { clearIfEmpty: true });
             saveDraft();
         });
 
@@ -2742,6 +2854,28 @@
                 Swal.fire({
                     icon: 'info',
                     text: `Isi nilai sampel ke-1 pada kolom "${field.label}" terlebih dahulu, lalu klik tombol ini untuk menyalin ke semua baris.`
+                });
+                return;
+            }
+
+            if (field.key === 'no_beaker[]' || field.key === 'no_cawan[]') {
+                const gwType = (field.key === 'no_beaker[]') ? 'beaker' : 'cawan';
+                const startPhys = getPhysicalNoFromCode(firstVal);
+                const { skippedFull } = applyGlasswareSequenceFromRow(gwType, 0, startPhys);
+                calculateStatistics();
+                saveDraft();
+                setSelection(0, colIdx, currentJumlah - 1, colIdx, $table);
+
+                const skipNote = skippedFull.length > 0
+                    ? ` (melewati penuh/cuci: No. ${skippedFull.slice(0, 4).join(', ')}${skippedFull.length > 4 ? ', ...' : ''})`
+                    : '';
+                Swal.fire({
+                    toast: true,
+                    position: 'top-end',
+                    icon: 'success',
+                    title: `Urutan ${field.label} diisi otomatis dari No. ${startPhys}${skipNote}`,
+                    showConfirmButton: false,
+                    timer: 2000
                 });
                 return;
             }
@@ -3304,8 +3438,8 @@
                     if ($('input[name="fisik[]"]').length) $('input[name="fisik[]"]').eq(idx).val(rec.fisik);
                 }
                 if (rec.no_beaker) {
-                    $('select[name="no_beaker[]"]').eq(idx).html(getBeakerOptions(rec.no_beaker)).val(rec.no_beaker);
                     const phys = getPhysicalNoFromCode(rec.no_beaker);
+                    $('select[name="no_beaker[]"]').eq(idx).html(getBeakerOptions(phys)).val(phys);
                     const t500 = (glasswareData.beaker_500 && glasswareData.beaker_500[phys] !== undefined) ? glasswareData.beaker_500[phys] : rec.berat_beaker_500;
                     const t250 = (glasswareData.beaker_250 && glasswareData.beaker_250[phys] !== undefined) ? glasswareData.beaker_250[phys] : rec.berat_beaker_250;
                     $('input[name="berat_beaker_500[]"]').eq(idx).val(t500);
@@ -3329,11 +3463,12 @@
                     $('select[name="aroma_pengotor[]"]').eq(idx).val(rec.aroma_pengotor);
                 }
                 if (rec.no_cawan) {
-                    $('select[name="no_cawan[]"]').eq(idx).html(getCawanOptions(rec.no_cawan)).val(rec.no_cawan);
                     const phys = getPhysicalNoFromCode(rec.no_cawan);
+                    $('select[name="no_cawan[]"]').eq(idx).html(getCawanOptions(phys)).val(phys);
                     const tCawan = (glasswareData.cawan && glasswareData.cawan[phys] !== undefined) ? glasswareData.cawan[phys] : rec.berat_cawan;
                     $('input[name="berat_cawan[]"]').eq(idx).val(tCawan);
                     $('#tableLembarKa tbody tr').eq(idx).find('.val-tare-cawan').text(tCawan ? tCawan + 'g' : '-');
+                    $('#tableLembarKa tbody tr').eq(idx).find('input[name="timbang_aa[]"]').attr('placeholder', tCawan ? (parseFloat(tCawan) + 4.95).toFixed(2) : '0.00');
                 }
                 if (rec.timbang_aa !== null && rec.timbang_aa !== undefined) {
                     $('input[name="timbang_aa[]"]').eq(idx).val(formatCommaVal(rec.timbang_aa));
@@ -3428,8 +3563,8 @@
 
                 // 3. Tab 2: Lembar % Kotoran (Hitungan Beaker)
                 if (rec.no_beaker) {
-                    $('select[name="no_beaker[]"]').eq(idx).html(getBeakerOptions(rec.no_beaker)).val(rec.no_beaker);
                     const phys = getPhysicalNoFromCode(rec.no_beaker);
+                    $('select[name="no_beaker[]"]').eq(idx).html(getBeakerOptions(phys)).val(phys);
                     const t500 = (glasswareData.beaker_500 && glasswareData.beaker_500[phys] !== undefined) ? glasswareData.beaker_500[phys] : rec.berat_beaker_500;
                     const t250 = (glasswareData.beaker_250 && glasswareData.beaker_250[phys] !== undefined) ? glasswareData.beaker_250[phys] : rec.berat_beaker_250;
                     $('input[name="berat_beaker_500[]"]').eq(idx).val(t500);
@@ -3447,11 +3582,12 @@
 
                 // 4. Tab 3: Lembar % Kadar Air (Hitungan Cawan)
                 if (rec.no_cawan) {
-                    $('select[name="no_cawan[]"]').eq(idx).html(getCawanOptions(rec.no_cawan)).val(rec.no_cawan);
                     const phys = getPhysicalNoFromCode(rec.no_cawan);
+                    $('select[name="no_cawan[]"]').eq(idx).html(getCawanOptions(phys)).val(phys);
                     const tCawan = (glasswareData.cawan && glasswareData.cawan[phys] !== undefined) ? glasswareData.cawan[phys] : rec.berat_cawan;
                     $('input[name="berat_cawan[]"]').eq(idx).val(tCawan);
                     $('#tableLembarKa tbody tr').eq(idx).find('.val-tare-cawan').text(tCawan ? tCawan + 'g' : '-');
+                    $('#tableLembarKa tbody tr').eq(idx).find('input[name="timbang_aa[]"]').attr('placeholder', tCawan ? (parseFloat(tCawan) + 4.95).toFixed(2) : '0.00');
                 }
                 if (rec.timbang_aa !== null && rec.timbang_aa !== undefined) $('input[name="timbang_aa[]"]').eq(idx).val(formatCommaVal(rec.timbang_aa));
                 if (rec.ka !== null && rec.ka !== undefined) {
@@ -3896,13 +4032,15 @@
             } else if (name === 'no_beaker[]') {
                 $('select[name="no_beaker[]"]').each(function(i) {
                     if (i < maxCount && values[i]) {
-                        $(this).html(getBeakerOptions(values[i])).val(values[i]);
+                        const phys = getPhysicalNoFromCode(values[i]);
+                        $(this).html(getBeakerOptions(phys)).val(phys);
                     }
                 });
             } else if (name === 'no_cawan[]') {
                 $('select[name="no_cawan[]"]').each(function(i) {
                     if (i < maxCount && values[i]) {
-                        $(this).html(getCawanOptions(values[i])).val(values[i]);
+                        const phys = getPhysicalNoFromCode(values[i]);
+                        $(this).html(getCawanOptions(phys)).val(phys);
                     }
                 });
             } else {
@@ -5437,7 +5575,9 @@
         });
     }
 
-    function calculateRowKotoran(rowIdx) {
+    function calculateRowKotoran(rowIdx, opts = {}) {
+        const skipStats = !!opts.skipStats;
+        const clearIfEmpty = !!opts.clearIfEmpty;
         const $tabKotoranRow = $('#tableLembarKotoran tbody tr').eq(rowIdx);
         if (!$tabKotoranRow.length) return;
 
@@ -5479,39 +5619,38 @@
         const maxKotoran = (dynamicStandards && dynamicStandards.kotoran && dynamicStandards.kotoran.max !== null) ? dynamicStandards.kotoran.max : 10.0;
         const maxKotoranLabel = (dynamicStandards && dynamicStandards.kotoran && dynamicStandards.kotoran.label) ? dynamicStandards.kotoran.label : `${maxKotoran}%`;
 
+        const setRingkasanVal = (val) => {
+            if ($tabRingkasanInput.length) {
+                $tabRingkasanInput.val(val);
+                $tabRingkasanInput[0].value = val;
+            }
+        };
+
         if (!isNaN(a) && !isNaN(b) && a > 0 && b > 0) {
             if (isNaN(t500) || t500 <= 0 || isNaN(t250) || t250 <= 0) {
-                $tabRingkasanInput.val('').trigger('input').trigger('change');
-                if ($tabRingkasanInput.length) $tabRingkasanInput[0].value = '';
+                setRingkasanVal('');
                 $badge.removeClass().addClass('badge bg-warning text-dark fs-7').html('<i class="ri-alert-line me-1"></i>Pilih No. Beaker');
             } else if (a <= t500) {
-                $tabRingkasanInput.val('').trigger('input').trigger('change');
-                if ($tabRingkasanInput.length) $tabRingkasanInput[0].value = '';
+                setRingkasanVal('');
                 $badge.removeClass().addClass('badge bg-warning text-dark fs-7').html(`<i class="ri-alert-line me-1"></i>Beaker 500g (${a}g) &le; Tare (${t500.toFixed(2)}g)`);
             } else if (b <= t250) {
-                $tabRingkasanInput.val('').trigger('input').trigger('change');
-                if ($tabRingkasanInput.length) $tabRingkasanInput[0].value = '';
+                setRingkasanVal('');
                 $badge.removeClass().addClass('badge bg-warning text-dark fs-7').html(`<i class="ri-alert-line me-1"></i>Beaker 250g (${b}g) &le; Tare (${t250.toFixed(2)}g)`);
             } else {
                 const netA = a - t500;
                 const netB = b - t250;
 
                 if (netA <= 0) {
-                    $tabRingkasanInput.val('').trigger('input').trigger('change');
-                    if ($tabRingkasanInput.length) $tabRingkasanInput[0].value = '';
+                    setRingkasanVal('');
                     $badge.removeClass().addClass('badge bg-warning text-dark fs-7').text('Net Beaker 500g <= 0');
                 } else if (netB > netA) {
-                    $tabRingkasanInput.val('').trigger('input').trigger('change');
-                    if ($tabRingkasanInput.length) $tabRingkasanInput[0].value = '';
+                    setRingkasanVal('');
                     $badge.removeClass().addClass('badge bg-warning text-dark fs-7').html(`<i class="ri-alert-line me-1"></i>Anomali (Net B250 ${netB.toFixed(2)}g > Net B500 ${netA.toFixed(2)}g)`);
                 } else {
                     const kotoranVal = ((netA - netB) / netA) * 100;
                     const formatted = kotoranVal.toFixed(2).replace('.', ',');
 
-                    $tabRingkasanInput.val(formatted).trigger('input').trigger('change');
-                    if ($tabRingkasanInput.length) {
-                        $tabRingkasanInput[0].value = formatted;
-                    }
+                    setRingkasanVal(formatted);
 
                     if (kotoranVal > maxKotoran) {
                         $badge.removeClass().addClass('badge bg-danger fs-7').html(`<i class="ri-error-warning-line me-1"></i>${formatted}% (Over Limit > ${maxKotoranLabel})`);
@@ -5523,16 +5662,19 @@
                 }
             }
         } else {
-            if (timbangAStr || timbangBStr) {
-                $tabRingkasanInput.val('').trigger('input').trigger('change');
-                if ($tabRingkasanInput.length) $tabRingkasanInput[0].value = '';
+            if (clearIfEmpty || timbangAStr || timbangBStr) {
+                setRingkasanVal('');
             }
             $badge.removeClass().addClass('badge bg-light text-muted fs-7').text('-%');
         }
-        calculateStatistics();
+        if (!skipStats) {
+            calculateStatistics();
+        }
     }
 
-    function calculateRowKa(rowIdx) {
+    function calculateRowKa(rowIdx, opts = {}) {
+        const skipStats = !!opts.skipStats;
+        const clearIfEmpty = !!opts.clearIfEmpty;
         const $tabKaRow = $('#tableLembarKa tbody tr').eq(rowIdx);
         if (!$tabKaRow.length) return;
 
@@ -5545,6 +5687,7 @@
                 tCawan = parseFloat(glasswareData.cawan[phys]);
                 $tabKaRow.find('input[name="berat_cawan[]"]').val(tCawan);
                 $tabKaRow.find('.val-tare-cawan').text(tCawan ? tCawan + 'g' : '-');
+                $tabKaRow.find('input[name="timbang_aa[]"]').attr('placeholder', tCawan ? (tCawan + 4.95).toFixed(2) : '0.00');
             }
         }
 
@@ -5562,29 +5705,30 @@
         const maxKa = (dynamicStandards && dynamicStandards.ka && dynamicStandards.ka.max !== null) ? dynamicStandards.ka.max : defaultKaMax;
         const maxKaLabel = (dynamicStandards && dynamicStandards.ka && dynamicStandards.ka.label) ? dynamicStandards.ka.label : `${maxKa}%`;
 
+        const setRingkasanVal = (val) => {
+            if ($tabRingkasanInput.length) {
+                $tabRingkasanInput.val(val);
+                $tabRingkasanInput[0].value = val;
+            }
+        };
+
         if (!isNaN(aa) && aa > 0) {
             if (isNaN(tCawan) || tCawan <= 0) {
-                $tabRingkasanInput.val('').trigger('input').trigger('change');
-                if ($tabRingkasanInput.length) $tabRingkasanInput[0].value = '';
+                setRingkasanVal('');
                 $badge.removeClass().addClass('badge bg-warning text-dark fs-7').html('<i class="ri-alert-line me-1"></i>Pilih No. Cawan');
             } else if (aa <= tCawan) {
-                $tabRingkasanInput.val('').trigger('input').trigger('change');
-                if ($tabRingkasanInput.length) $tabRingkasanInput[0].value = '';
+                setRingkasanVal('');
                 $badge.removeClass().addClass('badge bg-warning text-dark fs-7').html(`<i class="ri-alert-line me-1"></i>AA (${aa}g) &le; Tare (${tCawan.toFixed(2)}g)`);
             } else {
                 const netBobot = aa - tCawan;
                 if (netBobot > 5.00) {
-                    $tabRingkasanInput.val('').trigger('input').trigger('change');
-                    if ($tabRingkasanInput.length) $tabRingkasanInput[0].value = '';
+                    setRingkasanVal('');
                     $badge.removeClass().addClass('badge bg-warning text-dark fs-7').html(`<i class="ri-alert-line me-1"></i>Anomali (Net ${netBobot.toFixed(2)}g > 5.00g)`);
                 } else {
                     const kaVal = ((5.00 - netBobot) / 5.00) * 100;
                     const formatted = kaVal.toFixed(2).replace('.', ',');
 
-                    $tabRingkasanInput.val(formatted).trigger('input').trigger('change');
-                    if ($tabRingkasanInput.length) {
-                        $tabRingkasanInput[0].value = formatted;
-                    }
+                    setRingkasanVal(formatted);
 
                     if (kaVal > maxKa) {
                         $badge.removeClass().addClass('badge bg-danger fs-7').html(`<i class="ri-error-warning-line me-1"></i>${formatted}% (Over Limit > ${maxKaLabel})`);
@@ -5596,13 +5740,14 @@
                 }
             }
         } else {
-            if (timbangAaStr) {
-                $tabRingkasanInput.val('').trigger('input').trigger('change');
-                if ($tabRingkasanInput.length) $tabRingkasanInput[0].value = '';
+            if (clearIfEmpty || timbangAaStr) {
+                setRingkasanVal('');
             }
             $badge.removeClass().addClass('badge bg-light text-muted fs-7').text('-%');
         }
-        calculateStatistics();
+        if (!skipStats) {
+            calculateStatistics();
+        }
     }
 
     // ─────────────────────────────────────────────
@@ -5735,6 +5880,10 @@
             $targets = $('#paneRingkasan').find('.input-ka, input[name="%ka[]"], input[name="ka[]"]');
         } else if (colName === 'kotoran[]') {
             $targets = $('#paneRingkasan').find('.input-kotoran, input[name="kotoran[]"]');
+        } else if (colName === '%nacl[]' || colName === 'nacl[]') {
+            $targets = $('#paneRingkasan').find('input[name="%nacl[]"], input[name="nacl[]"]');
+        } else if (colName === '%tn[]' || colName === 'tn[]') {
+            $targets = $('#paneRingkasan').find('input[name="%tn[]"], input[name="tn[]"]');
         } else {
             $targets = $(`[name="${colName}"]`);
         }
@@ -6022,9 +6171,9 @@
                     }
                 }
                 if (field.key === 'timbang_a[]' || field.key === 'timbang_b[]') {
-                    calculateRowKotoran(r);
+                    calculateRowKotoran(r, { skipStats: true, clearIfEmpty: true });
                 } else if (field.key === 'timbang_aa[]') {
-                    calculateRowKa(r);
+                    calculateRowKa(r, { skipStats: true, clearIfEmpty: true });
                 }
             }
         }
@@ -7358,7 +7507,15 @@
                     fisik: $('select[name="fisik[]"]').eq(i).val() || $('input[name="fisik[]"]').eq(i).val() || null,
                     warna: $('select[name="warna[]"]').eq(i).val() || $('input[name="warna[]"]').eq(i).val() || null,
                     aroma: $('select[name="aroma[]"]').eq(i).val() || $('input[name="aroma[]"]').eq(i).val() || null,
-                    organo: $('.organo-cell-container').eq(i).find('input.organo-hidden-val').val() || null,
+                    organo: $('.organo-cell-container').eq(i).find('input.input-organo-final').val() || null,
+                    no_cawan: $('select[name="no_cawan[]"]').eq(i).val() || null,
+                    berat_cawan: $('input[name="berat_cawan[]"]').eq(i).val() || null,
+                    timbang_aa: $('input[name="timbang_aa[]"]').eq(i).val() || null,
+                    no_beaker: $('select[name="no_beaker[]"]').eq(i).val() || null,
+                    berat_beaker_500: $('input[name="berat_beaker_500[]"]').eq(i).val() || null,
+                    berat_beaker_250: $('input[name="berat_beaker_250[]"]').eq(i).val() || null,
+                    timbang_a: $('input[name="timbang_a[]"]').eq(i).val() || null,
+                    timbang_b: $('input[name="timbang_b[]"]').eq(i).val() || null,
                 };
                 collectDynamicFieldValues(SHORT_TERM_FIELDS, i, rowObj);
                 SERVER_SHORT_TERM.push(rowObj);
@@ -7389,8 +7546,8 @@
                     fisik: $('select[name="fisik[]"]').eq(i).val() || $('input[name="fisik[]"]').eq(i).val() || null,
                     warna: $('select[name="warna[]"]').eq(i).val() || $('input[name="warna[]"]').eq(i).val() || null,
                     aroma: $('select[name="aroma[]"]').eq(i).val() || $('input[name="aroma[]"]').eq(i).val() || null,
-                    organo: $('.organo-cell-container').eq(i).find('input.organo-hidden-val').val() || null,
-                    rasa: $('.organo-cell-container').eq(i).find('input.organo-hidden-val').val() || null,
+                    organo: $('.organo-cell-container').eq(i).find('input.input-organo-final').val() || null,
+                    rasa: $('.organo-cell-container').eq(i).find('input.input-organo-final').val() || null,
                     no_cawan: $('select[name="no_cawan[]"]').eq(i).val() || null,
                     berat_cawan: $('input[name="berat_cawan[]"]').eq(i).val() || null,
                     timbang_aa: $('input[name="timbang_aa[]"]').eq(i).val() || null,
@@ -7468,13 +7625,15 @@
                 } else if (name === 'no_beaker[]' && Array.isArray(value)) {
                     $('select[name="no_beaker[]"]').each(function(i) {
                         if (value[i]) {
-                            $(this).html(getBeakerOptions(value[i])).val(value[i]);
+                            const phys = getPhysicalNoFromCode(value[i]);
+                            $(this).html(getBeakerOptions(phys)).val(phys);
                         }
                     });
                 } else if (name === 'no_cawan[]' && Array.isArray(value)) {
                     $('select[name="no_cawan[]"]').each(function(i) {
                         if (value[i]) {
-                            $(this).html(getCawanOptions(value[i])).val(value[i]);
+                            const phys = getPhysicalNoFromCode(value[i]);
+                            $(this).html(getCawanOptions(phys)).val(phys);
                         }
                     });
                 } else {

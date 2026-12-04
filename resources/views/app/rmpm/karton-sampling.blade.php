@@ -1427,7 +1427,7 @@ $isFinal
 
             const savedSamples =
                 @json(
-                    $sampling ? - > hasil_sampel ?? []
+                    $sampling?->hasil_sampel ?? []
                 );
 
             function escapeHtml(value) {
@@ -2756,6 +2756,14 @@ $isFinal
                 const coords = getKartonCellCoords(td);
                 if (!coords || coords.col < 0) return;
 
+                if (e.target.closest('.option-radio, input')) {
+                    if (tableSelection && (tableSelection.minRow !== tableSelection.maxRow || tableSelection.minCol !== tableSelection.maxCol) &&
+                        coords.row >= tableSelection.minRow && coords.row <= tableSelection.maxRow &&
+                        coords.col >= tableSelection.minCol && coords.col <= tableSelection.maxCol) {
+                        return;
+                    }
+                }
+
                 if (e.shiftKey && selectionAnchor && selectionAnchor.type === 'cell') {
                     e.preventDefault();
                     setKartonSelection(selectionAnchor.row, selectionAnchor.col, coords.row, coords.col);
@@ -2871,5 +2879,7 @@ $isFinal
         }
     );
 </script>
+
+@include('app.rmpm.partials.pm-table-block-fill', ['isLocked' => $isLocked])
 
 @endsection
