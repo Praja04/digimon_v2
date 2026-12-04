@@ -1171,7 +1171,13 @@
                 },
                 {
                     data: 'tanggal_kedatangan',
-                    name: 'tanggal_kedatangan'
+                    name: 'tanggal_kedatangan',
+                    render: function(data, type, row) {
+                        if (type === 'sort' || type === 'type') {
+                            return row.tanggal_kedatangan_sort || '';
+                        }
+                        return data;
+                    }
                 },
                 {
                     data: 'asal_bahan',

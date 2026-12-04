@@ -98,6 +98,15 @@ class RMPMController extends Controller
                     }
                 )
 
+                ->addColumn(
+                    'tanggal_kedatangan_sort',
+                    function ($data) {
+                        return $data->tanggal_kedatangan
+                            ? \Carbon\Carbon::parse($data->tanggal_kedatangan)->format('Y-m-d H:i:s')
+                            : '';
+                    }
+                )
+
                 ->addColumn('qr_code', function ($data) {
                     return '
                         <button
