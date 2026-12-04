@@ -113,8 +113,7 @@ class RMPMController extends Controller
                 })
 
                 ->addColumn('action', function ($data) {
-                    $userRole = strtolower(trim(auth()->user()->role ?? ''));
-                    $isSupervisor = in_array($userRole, ['supervisor', 'head of dapartement', 'head of department', 'dept head'], true);
+                    $isSupervisor = $this->isSupervisorUp();
 
                     $docRmUrl = route('doc-rm.index', ['id' => $data->id, 'from' => 'rm']);
                     $exportBtn = '
@@ -136,8 +135,23 @@ class RMPMController extends Controller
                             <span class="mdi mdi-eye"></span>
                             Lihat
                         </a>
-                        ' . $exportBtn . '
                     ';
+
+                    if ($isSupervisor) {
+                        $btn .= '
+                            <button
+                                type="button"
+                                class="btn btn-sm btn-warning me-1 btnEditIdentitas"
+                                data-id="' . $data->id . '"
+                                title="Edit Identitas RM"
+                            >
+                                <span class="mdi mdi-pencil"></span>
+                                Edit
+                            </button>
+                        ';
+                    }
+
+                    $btn .= $exportBtn;
 
                     if ($isSupervisor) {
                         $btn .= '
@@ -170,9 +184,11 @@ class RMPMController extends Controller
                 ->make(true);
         }
 
-        $masterJenisBahans = \App\Models\MasterJenisBahan::where('status', true)->orderBy('nama')->get();
-        $masterSuppliers = \App\Models\MasterSupplierRm::where('status', true)->orderBy('nama_supplier')->get();
-        $masterAsalBahans = \App\Models\MasterAsalBahan::where('status', true)->select('asal_bahan')->distinct()->orderBy('asal_bahan')->get();
+        [
+            'masterJenisBahans' => $masterJenisBahans,
+            'masterSuppliers'   => $masterSuppliers,
+            'masterAsalBahans'  => $masterAsalBahans,
+        ] = $this->getMasterDropdownOptions();
 
         // Gabungkan opsi Jenis dari Master Jenis Bahan + histori inputan IdentitasRM secara case-insensitive
         $filterJenisMap = [];
@@ -552,6 +568,11 @@ class RMPMController extends Controller
 
         $dynamicFields = $this->getDynamicFieldsForMaterial($identitas->jenis, (int) $identitas->id);
         $hasGrossWeightParam = collect($dynamicFields)->contains(fn($f) => ($f['name'] ?? '') === 'gross_weight');
+        [
+            'masterJenisBahans' => $masterJenisBahans,
+            'masterSuppliers'   => $masterSuppliers,
+            'masterAsalBahans'  => $masterAsalBahans,
+        ] = $this->getMasterDropdownOptions();
 
         return view(
             'app.rmpm.show',
@@ -571,7 +592,10 @@ class RMPMController extends Controller
                 'analisa_rm_loggers',
                 'konfirmasi',
                 'dynamicFields',
-                'hasGrossWeightParam'
+                'hasGrossWeightParam',
+                'masterJenisBahans',
+                'masterSuppliers',
+                'masterAsalBahans'
             )
         );
     }
@@ -934,24 +958,45 @@ class RMPMController extends Controller
     |--------------------------------------------------------------------------
     */
 
+    private function getMasterDropdownOptions(): array
+    {
+        return [
+            'masterJenisBahans' => MasterJenisBahan::where('status', true)->orderBy('nama')->get(),
+            'masterSuppliers'   => \App\Models\MasterSupplierRm::where('status', true)->orderBy('nama_supplier')->get(),
+            'masterAsalBahans'  => \App\Models\MasterAsalBahan::where('status', true)->select('asal_bahan')->distinct()->orderBy('asal_bahan')->get(),
+        ];
+    }
+
+    private function findDuplicateSpbJenisResponse(string $noSpb, string $jenis, ?int $ignoreId = null)
+    {
+        $cleanSpb = trim($noSpb);
+        $cleanJenis = strtolower(trim($jenis));
+
+        $query = IdentitasRM::where('no_spb', $cleanSpb)
+            ->whereRaw('LOWER(TRIM(jenis)) = ?', [$cleanJenis]);
+
+        if ($ignoreId !== null) {
+            $query->where('id', '!=', $ignoreId);
+        }
+
+        if (!$query->exists()) {
+            return null;
+        }
+
+        return response()->json([
+            'status' => 'error',
+            'message' => 'No SPB "' . $cleanSpb . '" dengan jenis material "' . $jenis . '" sudah pernah diinput sebelumnya (tidak boleh duplikat).',
+            'errors' => [
+                'no_spb' => ['Kombinasi No SPB dan jenis bahan ini sudah terdaftar. Tidak dapat diinput 2x.']
+            ]
+        ], 422);
+    }
+
     public function store(RMPMStoreRequest $request)
     {
         try {
-            $cleanSpb = trim((string)$request->no_spb);
-            $cleanJenis = strtolower(trim((string)$request->jenis));
-
-            $exists = IdentitasRM::where('no_spb', $cleanSpb)
-                ->whereRaw('LOWER(TRIM(jenis)) = ?', [$cleanJenis])
-                ->exists();
-
-            if ($exists) {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => 'No SPB "' . $cleanSpb . '" dengan jenis material "' . $request->jenis . '" sudah pernah diinput sebelumnya (tidak boleh duplikat).',
-                    'errors' => [
-                        'no_spb' => ['Kombinasi No SPB dan jenis bahan ini sudah terdaftar. Tidak dapat diinput 2x.']
-                    ]
-                ], 422);
+            if ($dup = $this->findDuplicateSpbJenisResponse((string)$request->no_spb, (string)$request->jenis)) {
+                return $dup;
             }
 
             IdentitasRM::create(
@@ -969,6 +1014,86 @@ class RMPMController extends Controller
                 'message' =>
                 'Terjadi kesalahan, silakan coba lagi.',
                 'error' => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    private function isSupervisorUp(): bool
+    {
+        $userRole = strtolower(trim(auth()->user()->role ?? ''));
+
+        return in_array($userRole, ['supervisor', 'head of dapartement', 'head of department', 'dept head'], true);
+    }
+
+    public function edit($id)
+    {
+        if (!$this->isSupervisorUp()) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Hanya Supervisor ke atas yang dapat mengedit data identitas RM.',
+            ], 403);
+        }
+
+        try {
+            $identitas = IdentitasRM::findOrFail($id);
+
+            return response()->json([
+                'status' => 'success',
+                'data'   => [
+                    'id'                          => $identitas->id,
+                    'no_spb'                      => $identitas->no_spb,
+                    'no_plat'                     => $identitas->no_plat,
+                    'tanggal_kedatangan'          => $identitas->tanggal_kedatangan,
+                    'tanggal_kedatangan_formatted'=> $identitas->tanggal_kedatangan
+                        ? \Carbon\Carbon::parse($identitas->tanggal_kedatangan)->format('Y-m-d\TH:i')
+                        : '',
+                    'jenis'                       => $identitas->jenis,
+                    'supplier'                    => $identitas->supplier,
+                    'asal_bahan'                  => $identitas->asal_bahan,
+                    'jumlah_kedatangan'           => $identitas->jumlah_kedatangan,
+                    'lot_batch'                   => $identitas->lot_batch,
+                    'exp_date'                    => $identitas->exp_date,
+                    'exp_date_formatted'          => $identitas->exp_date
+                        ? \Carbon\Carbon::parse($identitas->exp_date)->format('Y-m-d')
+                        : '',
+                ],
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Data identitas RM tidak ditemukan.',
+            ], 404);
+        }
+    }
+
+    public function update(RMPMStoreRequest $request, $id)
+    {
+        if (!$this->isSupervisorUp()) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Hanya Supervisor ke atas yang dapat memperbarui data identitas RM.',
+            ], 403);
+        }
+
+        try {
+            $identitas = IdentitasRM::findOrFail($id);
+
+            if ($dup = $this->findDuplicateSpbJenisResponse((string)$request->no_spb, (string)$request->jenis, (int)$identitas->id)) {
+                return $dup;
+            }
+
+            $identitas->update($request->validated());
+
+            return response()->json([
+                'status'  => 'success',
+                'message' => 'Data identitas RM berhasil diperbarui.',
+                'data'    => $identitas->fresh(),
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Terjadi kesalahan saat memperbarui data identitas RM.',
+                'error'   => $e->getMessage(),
             ], 500);
         }
     }

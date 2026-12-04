@@ -279,6 +279,18 @@ Route::middleware(['auth'])->group(function () {
             [App\Http\Controllers\RMPMController::class, 'rm']
         )->name('rmpm.rm');
 
+        Route::middleware(['user-access:Head Of Dapartement,Supervisor'])->group(function () {
+            Route::get(
+                '/rmpm/rm/{id}/edit',
+                [App\Http\Controllers\RMPMController::class, 'edit']
+            )->name('rmpm.edit');
+
+            Route::put(
+                '/rmpm/rm/{id}',
+                [App\Http\Controllers\RMPMController::class, 'update']
+            )->name('rmpm.update');
+        });
+
         Route::delete(
             '/rmpm/rm/{id}',
             [App\Http\Controllers\RMPMController::class, 'destroy']

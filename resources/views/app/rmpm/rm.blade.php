@@ -592,15 +592,15 @@
                     <div class="card-body p-4 d-flex flex-column">
                         <div class="d-flex align-items-start justify-content-between gap-3">
                             <div>
-                                <span class="rm-step-badge">Raw Material</span>
+                                <span class="rm-step-badge" id="incomingCardBadge">Raw Material</span>
 
                                 <div class="rm-process-icon">
                                     <i class="mdi mdi-truck-delivery-outline"></i>
                                 </div>
 
-                                <h4 class="text-dark mt-4 mb-2">Input Incoming</h4>
+                                <h4 class="text-dark mt-4 mb-2" id="incomingCardTitle">Input Incoming</h4>
 
-                                <p class="text-muted mb-0">
+                                <p class="text-muted mb-0" id="incomingCardSubtitle">
                                     Input identitas dan data kedatangan Raw Material.
                                 </p>
                             </div>
@@ -625,8 +625,8 @@
                         <div class="collapse rm-card-detail" id="incomingCardDetail">
                             <div class="rm-card-detail-header">
                                 <div>
-                                    <h5 class="fw-bold mb-1">Tambah Incoming Raw Material</h5>
-                                    <p class="text-muted small mb-0">
+                                    <h5 class="fw-bold mb-1" id="incomingFormTitle">Tambah Incoming Raw Material</h5>
+                                    <p class="text-muted small mb-0" id="incomingFormSubtitle">
                                         Lengkapi identitas kedatangan Raw Material.
                                     </p>
                                 </div>
@@ -1245,32 +1245,78 @@
         }
         initSelect2Fields();
 
+        let editingIdentitasId = null;
+        let pendingEditSupplier = null;
+        let pendingEditAsalBahan = null;
+        let returnToDataCardOnClose = false;
+
+        function setIncomingFormMode(isEditMode, noSpb = '') {
+            if (isEditMode) {
+                $('#incomingCardBadge').text('Edit Data RM');
+                $('#incomingCardTitle').text('Edit Identitas Raw Material');
+                $('#incomingCardSubtitle').text(noSpb ? `Perbarui data kedatangan untuk No SPB: ${noSpb}` : 'Perbarui identitas dan data kedatangan Raw Material.');
+                $('#incomingFormTitle').text('Edit Identitas Raw Material');
+                $('#incomingFormSubtitle').text(noSpb ? `Mengubah identitas SPB ${noSpb} (termasuk tanggal & jam kedatangan).` : 'Perbarui data identitas Raw Material.');
+                $('#save').html('<i class="mdi mdi-content-save-edit-outline me-1"></i> Simpan Perubahan');
+            } else {
+                $('#incomingCardBadge').text('Raw Material');
+                $('#incomingCardTitle').text('Input Incoming');
+                $('#incomingCardSubtitle').text('Input identitas dan data kedatangan Raw Material.');
+                $('#incomingFormTitle').text('Tambah Incoming Raw Material');
+                $('#incomingFormSubtitle').text('Lengkapi identitas kedatangan Raw Material.');
+                $('#save').html('<i class="mdi mdi-content-save-outline me-1"></i> Simpan');
+            }
+        }
+
         // INPUT INCOMING: card melebar dan form tampil di dalam card.
-        function openIncomingCard() {
+        function openIncomingCard(isEditMode = false) {
             const detailElement = document.getElementById('incomingCardDetail');
             const detailCollapse = bootstrap.Collapse.getOrCreateInstance(detailElement, {
                 toggle: false
             });
+
+            if (!isEditMode) {
+                editingIdentitasId = null;
+                pendingEditSupplier = null;
+                pendingEditAsalBahan = null;
+                returnToDataCardOnClose = false;
+            }
+            setIncomingFormMode(isEditMode);
 
             $('#form').trigger('reset');
             if (typeof closeVmsSuggestionsRm === 'function') closeVmsSuggestionsRm();
             pendingVmsVendor = null;
             lastVmsAutoJenis = '';
             lastVmsAutoSupplier = '';
-            $('#jenis').val('').trigger('change');
-            $('#supplier').val('').trigger('change');
-            $('#asal_bahan').val('').trigger('change');
-            $('#exp_date').val('');
-            $('#tanggal_kedatangan').val("{{ now()->format('Y-m-d\TH:i') }}");
+            if (!isEditMode) {
+                $('#jenis').val('').trigger('change');
+                $('#supplier').val('').trigger('change');
+                $('#asal_bahan').val('').trigger('change');
+                $('#exp_date').val('');
+                $('#tanggal_kedatangan').val("{{ now()->format('Y-m-d\TH:i') }}");
+            }
             $('#vmsInfoFeedback').hide().empty();
             $('#vmsExtraCol').hide();
             $('#vmsExtraInfo').empty();
-            loadVmsVehicleListRm();
+            if (!isEditMode) {
+                loadVmsVehicleListRm();
+            }
             $('.form-control, .form-select').removeClass('is-invalid');
             $('.text-danger').html('');
 
+            const dataDetailEl = document.getElementById('dataCardDetail');
+            if (dataDetailEl) {
+                bootstrap.Collapse.getOrCreateInstance(dataDetailEl, { toggle: false }).hide();
+            }
+            $('#dataProcessCard').removeClass('is-expanded');
+            $('#btnCloseDataCard').addClass('d-none');
+            $('#dataOpenAction').removeClass('d-none');
+            $('#dataCardColumn')
+                .removeClass('col-12')
+                .addClass('col-xl-6 col-lg-6 col-md-6');
+
             $('#incomingCardColumn')
-                .removeClass('col-xl-6 col-lg-6 col-md-6')
+                .removeClass('col-xl-6 col-lg-6 col-md-6 is-hidden')
                 .addClass('col-12');
 
             $('#incomingProcessCard').addClass('is-expanded');
@@ -1290,6 +1336,13 @@
         }
 
         function closeIncomingCard() {
+            const shouldReturnToDataCard = returnToDataCardOnClose;
+            editingIdentitasId = null;
+            pendingEditSupplier = null;
+            pendingEditAsalBahan = null;
+            returnToDataCardOnClose = false;
+            setIncomingFormMode(false);
+
             const detailElement = document.getElementById('incomingCardDetail');
             const detailCollapse = bootstrap.Collapse.getOrCreateInstance(detailElement, {
                 toggle: false
@@ -1308,9 +1361,15 @@
             $('#vmsInfoFeedback').hide().empty();
             $('#vmsExtraCol').hide();
             $('#vmsExtraInfo').empty();
+
+            if (shouldReturnToDataCard) {
+                openDataCard();
+            }
         }
 
-        $('#btnOpenIncomingCard').on('click', openIncomingCard);
+        $('#btnOpenIncomingCard').on('click', function() {
+            openIncomingCard(false);
+        });
         $('#btnCloseIncomingCard, #btnCancelIncomingCard').on('click', closeIncomingCard);
 
         // DATA RAW MATERIAL: card melebar dan tabel tampil di dalam card.
@@ -1940,19 +1999,43 @@
                         res.data.forEach(function(a) {
                             opts += `<option value="${a.asal_bahan}">${a.asal_bahan}</option>`;
                         });
-                        if (autoSelectSingle && res.data.length === 1) {
+                        if (autoSelectSingle && !pendingEditAsalBahan && res.data.length === 1) {
                             selectedAsal = res.data[0].asal_bahan;
                         }
                     }
-                    asalBahanSelect.html(opts).val(selectedAsal).trigger('change');
-                    if (selectedAsal) {
+                    asalBahanSelect.html(opts);
+                    if (pendingEditAsalBahan !== null) {
+                        const editAsal = pendingEditAsalBahan;
+                        pendingEditAsalBahan = null;
+                        if (editAsal) {
+                            const matchedOpt = asalBahanSelect.find('option').toArray().find(o =>
+                                String(o.value || '').trim().toUpperCase() === String(editAsal).trim().toUpperCase()
+                            );
+                            if (matchedOpt) {
+                                selectedAsal = matchedOpt.value;
+                            } else {
+                                asalBahanSelect.append(new Option(editAsal, editAsal, true, true));
+                                selectedAsal = editAsal;
+                            }
+                        }
+                    }
+                    asalBahanSelect.val(selectedAsal).trigger('change');
+                    if (selectedAsal && autoSelectSingle && !editingIdentitasId) {
                         asalBahanSelect.next('.select2-container').find('.select2-selection--single').addClass('vms-highlight');
                         setTimeout(() => asalBahanSelect.next('.select2-container').find('.select2-selection--single').removeClass('vms-highlight'), 2000);
                     }
                 },
                 error: function() {
                     if (reqSeq !== asalBahanRequestSeq) return;
-                    asalBahanSelect.html('<option value="">-- Cari / Pilih Asal Bahan --</option>').trigger('change');
+                    let opts = '<option value="">-- Cari / Pilih Asal Bahan --</option>';
+                    asalBahanSelect.html(opts);
+                    if (pendingEditAsalBahan) {
+                        const editAsal = pendingEditAsalBahan;
+                        pendingEditAsalBahan = null;
+                        asalBahanSelect.append(new Option(editAsal, editAsal, true, true)).trigger('change');
+                    } else {
+                        asalBahanSelect.trigger('change');
+                    }
                 }
             });
         }
@@ -1972,6 +2055,26 @@
                     });
                 }
                 supplierSelect.html(opts);
+
+                if (pendingEditSupplier !== null) {
+                    const editSup = pendingEditSupplier;
+                    pendingEditSupplier = null;
+                    if (editSup) {
+                        const matchedSup = supplierSelect.find('option').toArray().find(o =>
+                            String(o.value || '').trim().toUpperCase() === String(editSup).trim().toUpperCase()
+                        );
+                        if (matchedSup) {
+                            supplierSelect.val(matchedSup.value).trigger('change');
+                        } else {
+                            supplierSelect.append(new Option(editSup, editSup, true, true)).trigger('change');
+                        }
+                        if (!supplierSelect.find('option:selected').data('id') && pendingEditAsalBahan !== null) {
+                            populateAsalBahan("{{ url('/master-data-rm/asal-bahan/get-all-active') }}");
+                        }
+                        return;
+                    }
+                }
+
                 const vendorToApply = pendingVmsVendor;
                 pendingVmsVendor = null;
                 if (vendorToApply && matchAndSelectVmsSupplier(vendorToApply, true)) {
@@ -1988,11 +2091,14 @@
                     success: applyLoadedSuppliers,
                     error: function() {
                         pendingVmsVendor = null;
+                        pendingEditSupplier = null;
                         supplierSelect.html('<option value="">-- Cari / Pilih Supplier (Ketik Nama) --</option>').trigger('change');
                     }
                 });
 
-                populateAsalBahan("{{ url('/master-data-rm/asal-bahan/get-by-jenis-bahan') }}/" + jenisId);
+                if (pendingEditSupplier === null) {
+                    populateAsalBahan("{{ url('/master-data-rm/asal-bahan/get-by-jenis-bahan') }}/" + jenisId);
+                }
             } else {
                 $.ajax({
                     url: "{{ url('/master-data-rm/supplier/get-all-active') }}",
@@ -2001,11 +2107,14 @@
                     success: applyLoadedSuppliers,
                     error: function() {
                         pendingVmsVendor = null;
+                        pendingEditSupplier = null;
                         supplierSelect.html('<option value="">-- Cari / Pilih Supplier (Ketik Nama) --</option>').trigger('change');
                     }
                 });
 
-                populateAsalBahan("{{ url('/master-data-rm/asal-bahan/get-all-active') }}");
+                if (pendingEditSupplier === null) {
+                    populateAsalBahan("{{ url('/master-data-rm/asal-bahan/get-all-active') }}");
+                }
             }
         });
 
@@ -2018,14 +2127,82 @@
             }
         });
 
+        $(document).on('click', '.btnEditIdentitas', function() {
+            const $btn = $(this);
+            const id = $btn.data('id');
+            if (!id) return;
+
+            const origHtml = $btn.html();
+            $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm"></span>');
+
+            $.ajax({
+                url: "{{ url('/rmpm/rm') }}/" + id + "/edit",
+                type: 'GET',
+                dataType: 'json',
+                success: function(res) {
+                    if (!res || res.status !== 'success' || !res.data) {
+                        Swal.fire({ icon: 'error', title: 'Gagal', text: 'Data identitas tidak ditemukan.' });
+                        return;
+                    }
+                    const d = res.data;
+                    editingIdentitasId = d.id;
+                    returnToDataCardOnClose = true;
+                    openIncomingCard(true);
+                    setIncomingFormMode(true, d.no_spb || '');
+
+                    $('#no_spb').val(d.no_spb || '');
+                    $('#no_plat').val(d.no_plat || '');
+                    $('#tanggal_kedatangan').val(d.tanggal_kedatangan_formatted || '');
+                    $('#jumlah_kedatangan').val(d.jumlah_kedatangan || '');
+                    $('#lot_batch').val(d.lot_batch || '');
+                    $('#exp_date').val(d.exp_date_formatted || '');
+
+                    pendingEditSupplier = d.supplier || '';
+                    pendingEditAsalBahan = d.asal_bahan || '';
+
+                    const jenisVal = (d.jenis || '').trim();
+                    if (jenisVal) {
+                        const matchedJenisOpt = $('#jenis option').toArray().find(o =>
+                            String(o.value || '').trim().toUpperCase() === jenisVal.toUpperCase()
+                        );
+                        if (matchedJenisOpt) {
+                            $('#jenis').val(matchedJenisOpt.value).trigger('change');
+                        } else {
+                            $('#jenis').append(new Option(jenisVal, jenisVal, true, true)).trigger('change');
+                        }
+                    } else {
+                        $('#jenis').val('').trigger('change');
+                    }
+                },
+                error: function(xhr) {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Gagal Memuat Data',
+                        text: xhr.responseJSON?.message || 'Terjadi kesalahan saat mengambil data identitas.'
+                    });
+                },
+                complete: function() {
+                    $btn.prop('disabled', false).html(origHtml);
+                }
+            });
+        });
+
         $('#form').submit(function(e) {
             e.preventDefault();
             if ($(this).data('submitting')) return false;
             $(this).data('submitting', true);
 
+            const isEdit = !!editingIdentitasId;
+            const targetUrl = isEdit
+                ? ("{{ url('/rmpm/rm') }}/" + editingIdentitasId)
+                : "{{ route('rmpm.store') }}";
+            const payload = isEdit
+                ? ($(this).serialize() + '&_method=PUT')
+                : $(this).serialize();
+
             $.ajax({
-                data: $(this).serialize(),
-                url: "{{ route('rmpm.store') }}",
+                data: payload,
+                url: targetUrl,
                 type: "POST",
                 dataType: 'json',
                 beforeSend: function() {
@@ -2035,7 +2212,8 @@
                 },
                 complete: function() {
                     $('#form').data('submitting', false);
-                    $('#save').prop('disabled', false).text('Simpan');
+                    setIncomingFormMode(!!editingIdentitasId);
+                    $('#save').prop('disabled', false);
                 },
                 success: function(response) {
                     const submittedJenis = ($('#jenis').val() || '').trim();
@@ -2061,7 +2239,7 @@
                         title: 'Sukses',
                         text: response.message
                     });
-                    $('#datatable').DataTable().ajax.reload();
+                    $('#datatable').DataTable().ajax.reload(null, false);
                 },
                 error: function(xhr) {
                     if (xhr.status === 422) {
