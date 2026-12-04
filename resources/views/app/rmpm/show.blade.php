@@ -36,7 +36,7 @@ $userRoleNorm = strtolower(trim($userRole));
 $isQcField = in_array($userRoleNorm, ['analis field', 'qc field'], true);
 $isAnalisField = $isQcField;
 $isAnalisLab = in_array($userRoleNorm, ['analis rm', 'analis kimia', 'analis mikro', 'foreman'], true);
-$isSupervisor = in_array($userRoleNorm, ['supervisor', 'head of dapartement', 'dept head'], true);
+$isSupervisor = in_array($userRoleNorm, ['supervisor', 'head of dapartement', 'head of department', 'dept head'], true);
 @endphp
 <div class="page-content">
     <div class="container-fluid">
@@ -100,6 +100,11 @@ $isSupervisor = in_array($userRoleNorm, ['supervisor', 'head of dapartement', 'd
                                 <a href="{{ route('rmpm.analisa', $identitas->id) }}" class="btn btn-info">
                                     <i class="ri-edit-line align-bottom me-1"></i> Update Analisa
                                 </a>
+                                @endif
+                                @if ($isSupervisor)
+                                <button type="button" class="btn btn-warning" id="btnOpenEditIdentitas" data-bs-toggle="modal" data-bs-target="#editIdentitasModal" title="Edit Data Identitas RM (No SPB, Tanggal & Jam Kedatangan, Plat, Jenis, Supplier, dll)">
+                                    <i class="ri-edit-2-line align-bottom me-1"></i> Edit Identitas
+                                </button>
                                 @endif
                                 <a href="{{ route('doc-rm.index', ['id' => $identitas->id, 'from' => 'show']) }}" class="btn btn-success" title="Buka Dokumen Laporan Kalkulasi RM">
                                     <i class="ri-file-excel-2-line align-bottom me-1"></i> Export Laporan
@@ -2477,6 +2482,160 @@ $isSupervisor = in_array($userRoleNorm, ['supervisor', 'head of dapartement', 'd
         </div>
     </div>
 
+    {{-- Modal Edit Identitas RM (Khusus Supervisor ke atas) --}}
+    @if ($isSupervisor)
+    <div class="modal fade" id="editIdentitasModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header bg-warning-subtle py-3">
+                    <h5 class="modal-title fw-bold text-dark">
+                        <i class="ri-edit-2-line text-warning me-1"></i> Edit Identitas Raw Material
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <form id="editIdentitasForm">
+                        @csrf
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label for="edit_identitas_no_spb" class="form-label fw-semibold">
+                                    No SPB <span class="text-danger">*</span>
+                                </label>
+                                <input type="text" class="form-control" id="edit_identitas_no_spb" name="no_spb"
+                                    value="{{ $identitas->no_spb }}" required>
+                                <div class="invalid-feedback" id="err_edit_no_spb"></div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label for="edit_identitas_no_plat" class="form-label fw-semibold">
+                                    No Plat <span class="text-danger">*</span>
+                                </label>
+                                <input type="text" class="form-control" id="edit_identitas_no_plat" name="no_plat"
+                                    value="{{ $identitas->no_plat }}" required>
+                                <div class="invalid-feedback" id="err_edit_no_plat"></div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label for="edit_identitas_tanggal_kedatangan" class="form-label fw-semibold">
+                                    Tanggal & Jam Kedatangan <span class="text-danger">*</span>
+                                </label>
+                                <input type="datetime-local" class="form-control" id="edit_identitas_tanggal_kedatangan"
+                                    name="tanggal_kedatangan"
+                                    value="{{ $identitas->tanggal_kedatangan ? \Carbon\Carbon::parse($identitas->tanggal_kedatangan)->format('Y-m-d\TH:i') : '' }}"
+                                    required>
+                                <div class="invalid-feedback" id="err_edit_tanggal_kedatangan"></div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label for="edit_identitas_jenis" class="form-label fw-semibold">
+                                    Jenis Bahan <span class="text-danger">*</span>
+                                </label>
+                                <select class="form-select" id="edit_identitas_jenis" name="jenis" required>
+                                    <option value="">-- Pilih Jenis Bahan --</option>
+                                    @php $hasCurJenis = false; @endphp
+                                    @foreach($masterJenisBahans ?? [] as $jb)
+                                        @php
+                                            $isSelectedJenis = strcasecmp(trim((string)$jb->nama), trim((string)$identitas->jenis)) === 0;
+                                            if ($isSelectedJenis) $hasCurJenis = true;
+                                        @endphp
+                                        <option value="{{ $jb->nama }}" data-id="{{ $jb->id }}" {{ $isSelectedJenis ? 'selected' : '' }}>
+                                            {{ $jb->nama }}
+                                        </option>
+                                    @endforeach
+                                    @if(!$hasCurJenis && !empty($identitas->jenis))
+                                        <option value="{{ $identitas->jenis }}" selected>{{ $identitas->jenis }}</option>
+                                    @endif
+                                </select>
+                                <div class="invalid-feedback" id="err_edit_jenis"></div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label for="edit_identitas_supplier" class="form-label fw-semibold">
+                                    Supplier / Manufactur <span class="text-danger">*</span>
+                                </label>
+                                <select class="form-select" id="edit_identitas_supplier" name="supplier" required>
+                                    <option value="">-- Pilih Supplier --</option>
+                                    @php $hasCurSup = false; @endphp
+                                    @foreach($masterSuppliers ?? [] as $sup)
+                                        @php
+                                            $isSelectedSup = strcasecmp(trim((string)$sup->nama_supplier), trim((string)$identitas->supplier)) === 0;
+                                            if ($isSelectedSup) $hasCurSup = true;
+                                        @endphp
+                                        <option value="{{ $sup->nama_supplier }}" data-id="{{ $sup->id }}" {{ $isSelectedSup ? 'selected' : '' }}>
+                                            {{ $sup->nama_supplier }}
+                                        </option>
+                                    @endforeach
+                                    @if(!$hasCurSup && !empty($identitas->supplier))
+                                        <option value="{{ $identitas->supplier }}" selected>{{ $identitas->supplier }}</option>
+                                    @endif
+                                </select>
+                                <div class="invalid-feedback" id="err_edit_supplier"></div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label for="edit_identitas_asal_bahan" class="form-label fw-semibold">
+                                    Asal Bahan <span class="text-danger">*</span>
+                                </label>
+                                <select class="form-select" id="edit_identitas_asal_bahan" name="asal_bahan" required>
+                                    <option value="">-- Pilih Asal Bahan --</option>
+                                    @php $hasCurAsal = false; @endphp
+                                    @foreach($masterAsalBahans ?? [] as $ab)
+                                        @php
+                                            $isSelectedAsal = strcasecmp(trim((string)$ab->asal_bahan), trim((string)$identitas->asal_bahan)) === 0;
+                                            if ($isSelectedAsal) $hasCurAsal = true;
+                                        @endphp
+                                        <option value="{{ $ab->asal_bahan }}" {{ $isSelectedAsal ? 'selected' : '' }}>
+                                            {{ $ab->asal_bahan }}
+                                        </option>
+                                    @endforeach
+                                    @if(!$hasCurAsal && !empty($identitas->asal_bahan))
+                                        <option value="{{ $identitas->asal_bahan }}" selected>{{ $identitas->asal_bahan }}</option>
+                                    @endif
+                                </select>
+                                <div class="invalid-feedback" id="err_edit_asal_bahan"></div>
+                            </div>
+
+                            <div class="col-md-4">
+                                <label for="edit_identitas_jumlah_kedatangan" class="form-label fw-semibold">
+                                    Jumlah Kedatangan (kg) <span class="text-danger">*</span>
+                                </label>
+                                <input type="number" step="any" class="form-control" id="edit_identitas_jumlah_kedatangan"
+                                    name="jumlah_kedatangan" value="{{ $identitas->jumlah_kedatangan }}" required>
+                                <div class="invalid-feedback" id="err_edit_jumlah_kedatangan"></div>
+                            </div>
+
+                            <div class="col-md-4">
+                                <label for="edit_identitas_lot_batch" class="form-label fw-semibold">
+                                    Lot / Batch <span class="text-danger">*</span>
+                                </label>
+                                <input type="text" class="form-control" id="edit_identitas_lot_batch"
+                                    name="lot_batch" value="{{ $identitas->lot_batch }}" required>
+                                <div class="invalid-feedback" id="err_edit_lot_batch"></div>
+                            </div>
+
+                            <div class="col-md-4">
+                                <label for="edit_identitas_exp_date" class="form-label fw-semibold">
+                                    Exp. Date
+                                </label>
+                                <input type="date" class="form-control" id="edit_identitas_exp_date" name="exp_date"
+                                    value="{{ $identitas->exp_date ? \Carbon\Carbon::parse($identitas->exp_date)->format('Y-m-d') : '' }}">
+                                <div class="invalid-feedback" id="err_edit_exp_date"></div>
+                            </div>
+                        </div>
+
+                        <div class="d-flex justify-content-end gap-2 mt-4">
+                            <button type="button" class="btn btn-light px-3" data-bs-dismiss="modal">Batal</button>
+                            <button type="submit" class="btn btn-warning px-4 fw-semibold" id="btnSaveEditIdentitas">
+                                <i class="ri-save-3-line me-1"></i> Simpan Perubahan
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+    @endif
+
     {{-- ============================================================== --}}
     {{-- MODAL KONFIRMASI PER ROLE --}}
     {{-- ============================================================== --}}
@@ -3258,6 +3417,121 @@ $isSupervisor = in_array($userRoleNorm, ['supervisor', 'head of dapartement', 'd
                         showGalleryImage(activeGalleryIndex + 1);
                     }
                 }
+            });
+
+            // Edit Identitas RM (Detail Page Modal)
+            $('#edit_identitas_jenis').on('change', function() {
+                const jenisId = $(this).find('option:selected').data('id');
+                const currentSup = ($('#edit_identitas_supplier').val() || '').trim();
+                const currentAsal = ($('#edit_identitas_asal_bahan').val() || '').trim();
+                const $supSelect = $('#edit_identitas_supplier');
+                const $asalSelect = $('#edit_identitas_asal_bahan');
+
+                if (!jenisId) return;
+
+                $.get("{{ url('/master-data-rm/supplier/get-by-jenis-bahan') }}/" + jenisId, function(res) {
+                    let opts = '<option value="">-- Pilih Supplier --</option>';
+                    let matched = false;
+                    if (res.status && Array.isArray(res.data)) {
+                        res.data.forEach(function(s) {
+                            const isSel = currentSup && String(s.nama_supplier).trim().toUpperCase() === currentSup.toUpperCase();
+                            if (isSel) matched = true;
+                            opts += `<option value="${s.nama_supplier}" data-id="${s.id}" ${isSel ? 'selected' : ''}>${s.nama_supplier}</option>`;
+                        });
+                    }
+                    $supSelect.html(opts);
+                    if (!matched && currentSup) {
+                        $supSelect.append(new Option(currentSup, currentSup, true, true));
+                    }
+                });
+
+                $.get("{{ url('/master-data-rm/asal-bahan/get-by-jenis-bahan') }}/" + jenisId, function(res) {
+                    let opts = '<option value="">-- Pilih Asal Bahan --</option>';
+                    let matched = false;
+                    if (res.status && Array.isArray(res.data)) {
+                        res.data.forEach(function(a) {
+                            const isSel = currentAsal && String(a.asal_bahan).trim().toUpperCase() === currentAsal.toUpperCase();
+                            if (isSel) matched = true;
+                            opts += `<option value="${a.asal_bahan}" ${isSel ? 'selected' : ''}>${a.asal_bahan}</option>`;
+                        });
+                    }
+                    $asalSelect.html(opts);
+                    if (!matched && currentAsal) {
+                        $asalSelect.append(new Option(currentAsal, currentAsal, true, true));
+                    }
+                });
+            });
+
+            $('#edit_identitas_supplier').on('change', function() {
+                const supplierId = $(this).find('option:selected').data('id');
+                if (!supplierId) return;
+                const currentAsal = ($('#edit_identitas_asal_bahan').val() || '').trim();
+                const $asalSelect = $('#edit_identitas_asal_bahan');
+
+                $.get("{{ url('/master-data-rm/asal-bahan/get-by-supplier') }}/" + supplierId, function(res) {
+                    let opts = '<option value="">-- Pilih Asal Bahan --</option>';
+                    let matched = false;
+                    if (res.status && Array.isArray(res.data)) {
+                        res.data.forEach(function(a) {
+                            const isSel = currentAsal && String(a.asal_bahan).trim().toUpperCase() === currentAsal.toUpperCase();
+                            if (isSel) matched = true;
+                            opts += `<option value="${a.asal_bahan}" ${isSel ? 'selected' : ''}>${a.asal_bahan}</option>`;
+                        });
+                    }
+                    $asalSelect.html(opts);
+                    if (res.data && res.data.length === 1 && !matched) {
+                        $asalSelect.val(res.data[0].asal_bahan);
+                    } else if (!matched && currentAsal) {
+                        $asalSelect.append(new Option(currentAsal, currentAsal, true, true));
+                    }
+                });
+            });
+
+            $('#editIdentitasForm').on('submit', function(e) {
+                e.preventDefault();
+                const $form = $(this);
+                if ($form.data('submitting')) return false;
+                $form.data('submitting', true);
+
+                const $btn = $('#btnSaveEditIdentitas');
+                const origHtml = $btn.html();
+                $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span> Menyimpan...');
+                $form.find('.form-control, .form-select').removeClass('is-invalid');
+                $form.find('.invalid-feedback').text('');
+
+                $.ajax({
+                    type: 'POST',
+                    url: "{{ route('rmpm.update', $identitas->id) }}",
+                    data: $form.serialize() + '&_method=PUT',
+                    dataType: 'json',
+                    success: function(res) {
+                        $('#editIdentitasModal').modal('hide');
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Berhasil',
+                            text: res.message || 'Data identitas RM berhasil diperbarui.'
+                        }).then(() => location.reload());
+                    },
+                    error: function(xhr) {
+                        $form.data('submitting', false);
+                        $btn.prop('disabled', false).html(origHtml);
+                        if (xhr.status === 422 && xhr.responseJSON) {
+                            const errors = xhr.responseJSON.errors || {};
+                            Object.entries(errors).forEach(function([field, msgs]) {
+                                $form.find(`[name="${field}"]`).addClass('is-invalid');
+                                $(`#err_edit_${field}`).text(Array.isArray(msgs) ? msgs[0] : msgs);
+                            });
+                            const firstErr = Object.values(errors).flat()[0] || xhr.responseJSON.message || 'Validasi gagal.';
+                            Swal.fire({ icon: 'warning', title: 'Validasi Gagal', text: firstErr });
+                        } else {
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Gagal',
+                                text: xhr.responseJSON?.message || 'Terjadi kesalahan saat menyimpan perubahan.'
+                            });
+                        }
+                    }
+                });
             });
         });
     </script>

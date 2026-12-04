@@ -25,6 +25,8 @@ class RMPMStoreRequest extends FormRequest
      */
     public function rules(): array
     {
+        $identitasId = $this->route('id');
+
         return [
             'jenis' => 'required|string|max:100',
             'tanggal_kedatangan' => 'required|date',
@@ -34,10 +36,12 @@ class RMPMStoreRequest extends FormRequest
             'no_spb' => [
                 'required',
                 'string',
-                Rule::unique('identitas_rm', 'no_spb')->where(function ($query) {
-                    $cleanJenis = strtolower(trim($this->jenis ?? ''));
-                    return $query->whereRaw('LOWER(TRIM(jenis)) = ?', [$cleanJenis]);
-                }),
+                Rule::unique('identitas_rm', 'no_spb')
+                    ->ignore($identitasId)
+                    ->where(function ($query) {
+                        $cleanJenis = strtolower(trim($this->jenis ?? ''));
+                        return $query->whereRaw('LOWER(TRIM(jenis)) = ?', [$cleanJenis]);
+                    }),
             ],
             'jumlah_kedatangan' => 'required|numeric',
             'lot_batch' => 'required|string',
