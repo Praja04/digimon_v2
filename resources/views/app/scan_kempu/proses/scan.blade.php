@@ -1057,7 +1057,7 @@
                 $('#modalKempuRfid').text(k.rfid || '-');
                 $('#modalKempuNoPo').text(k.no_po || '-');
                 $('#modalKempuLoc').text(k.current_location || '-');
-                $('#modalKempuStatus').text(k.current_status || '-');
+                $('#modalKempuStatus').text(normalizeKempuStatus(k.current_status));
                 $('#modalKempuReused').text((k.reused_count || 0) + 'x');
                 $('#modalInputNotes').val('');
 
