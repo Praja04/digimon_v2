@@ -9,10 +9,12 @@ use Illuminate\Support\Facades\Http;
 class ScanKempuController extends Controller
 {
     protected string $warehouseApi;
+    protected string $productionUrl;
 
     public function __construct()
     {
         $this->warehouseApi = env('WAREHOUSE_API_URL', 'http://127.0.0.1:8000/api');
+        $this->productionUrl = rtrim((string) (config('services.production.url') ?: env('PRODUCTION_URL', 'http://10.11.10.130:8095')), '/');
     }
 
     /**
@@ -298,23 +300,49 @@ class ScanKempuController extends Controller
     }
 
     /**
-     * Proxy untuk Memuat Foto Filling Kempu dari Server Warehouse
+     * Proxy untuk Memuat Foto Filling Kempu dari Server Production maupun Server Warehouse (arsip lama)
      */
     public function photoProxy(Request $request)
     {
-        $path = $request->input('path') ?: $request->input('url');
-        if (!$path) {
+        $rawInput = trim((string) ($request->input('path') ?: $request->input('url')));
+        if ($rawInput === '') {
             abort(404);
         }
 
-        // Jika input adalah URL lengkap, ambil path storage
-        if (filter_var($path, FILTER_VALIDATE_URL)) {
-            $parsed = parse_url($path);
+        $warehouseBase  = rtrim(preg_replace('#/api/?$#', '', $this->warehouseApi), '/');
+        $productionBase = rtrim($this->productionUrl, '/');
+
+        $isProductionHint = false;
+        $path = $rawInput;
+
+        if (str_starts_with($path, 'production:')) {
+            $isProductionHint = true;
+            $path = substr($path, strlen('production:'));
+        } elseif (filter_var($path, FILTER_VALIDATE_URL)) {
+            $parsed      = parse_url($path);
+            $whParsed    = parse_url($warehouseBase);
+            $prodParsed  = parse_url($productionBase);
+            $inputHost   = strtolower((string) ($parsed['host'] ?? ''));
+            $inputPort   = (int) ($parsed['port'] ?? 80);
+            $whHost      = strtolower((string) ($whParsed['host'] ?? ''));
+            $whPort      = (int) ($whParsed['port'] ?? 80);
+            $prodHost    = strtolower((string) ($prodParsed['host'] ?? ''));
+            $prodPort    = (int) ($prodParsed['port'] ?? 80);
+
+            if (
+                ($inputHost === $prodHost && $inputPort === $prodPort) ||
+                $inputPort === 8095 ||
+                str_contains($inputHost, 'production') ||
+                ($inputHost !== '' && ($inputHost !== $whHost || $inputPort !== $whPort))
+            ) {
+                $isProductionHint = true;
+            }
+
             $path = $parsed['path'] ?? '';
         }
 
         // Sanitasi path traversal
-        if (str_contains($path, '..')) {
+        if (str_contains($path, '..') || str_contains($path, '\\')) {
             abort(400);
         }
 
@@ -323,19 +351,26 @@ class ScanKempuController extends Controller
             $path = 'storage/' . $path;
         }
 
-        $baseUrl = rtrim(preg_replace('#/api/?$#', '', $this->warehouseApi), '/');
-        $fullUrl = $baseUrl . '/' . $path;
+        $candidates = $isProductionHint
+            ? [$productionBase, $warehouseBase]
+            : [$warehouseBase, $productionBase];
 
-        try {
-            $response = Http::timeout(10)->get($fullUrl);
-            if ($response->successful()) {
-                return response($response->body(), 200, [
-                    'Content-Type'  => $response->header('Content-Type') ?: 'image/jpeg',
-                    'Cache-Control' => 'public, max-age=86400',
-                ]);
+        // Deduplikasi candidate base URL yang kosong atau sama
+        $candidates = array_values(array_unique(array_filter($candidates)));
+
+        foreach ($candidates as $baseUrl) {
+            $fullUrl = $baseUrl . '/' . $path;
+            try {
+                $response = Http::timeout(10)->get($fullUrl);
+                if ($response->successful()) {
+                    return response($response->body(), 200, [
+                        'Content-Type'  => $response->header('Content-Type') ?: 'image/jpeg',
+                        'Cache-Control' => 'public, max-age=86400',
+                    ]);
+                }
+            } catch (\Throwable $e) {
+                // lanjut coba fallback base URL berikutnya
             }
-        } catch (\Throwable $e) {
-            // fallback
         }
 
         abort(404);

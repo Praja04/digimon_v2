@@ -752,7 +752,7 @@
                                 </span>
                             </td>
                             <td>
-                                <span class="badge bg-light text-dark border px-2 py-1 fs-11">${status}</span>
+                                <span class="badge bg-light text-dark border px-2 py-1 fs-11">${normalizeKempuStatus(status)}</span>
                             </td>
                             <td>
                                 <div class="d-flex align-items-center justify-content-between mb-1 fs-11">
@@ -870,7 +870,7 @@
                                 </span>
                             `);
                             $('#modalInfoStatus').html(`
-                                <span class="badge bg-light text-dark border px-2 py-1 fs-11">${m.current_status || k.current_status || '-'}</span>
+                                <span class="badge bg-light text-dark border px-2 py-1 fs-11">${normalizeKempuStatus(m.current_status || k.current_status)}</span>
                             `);
                             $('#modalInfoReused').html(`
                                 <span class="badge bg-primary px-2 py-1 fs-11">${m.reused_count || k.reused_count || 0} / 21x</span>

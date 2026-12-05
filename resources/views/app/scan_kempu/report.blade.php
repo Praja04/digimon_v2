@@ -1136,7 +1136,7 @@
                             <td><strong class="font-monospace text-primary fs-13">${item.id_kempu}</strong></td>
                             <td class="font-monospace fs-12 text-muted">${item.rfid || '-'}</td>
                             <td><span class="badge bg-light text-dark border px-2 py-1 fs-12">${loc}</span></td>
-                            <td><span class="badge bg-soft-primary text-primary px-2 py-1 fs-12">${status}</span></td>
+                            <td><span class="badge bg-soft-primary text-primary px-2 py-1 fs-12">${normalizeKempuStatus(status)}</span></td>
                             <td><span class="font-monospace fw-semibold text-dark fs-12">${noPo}</span></td>
                             <td class="text-center">${photosCell}</td>
                             <td class="text-center" style="min-width: 90px;">
@@ -1348,7 +1348,7 @@
 
                             $('#modalKempuRfidDetail').text(k.rfid || '-');
                             $('#modalKempuLocDetail').text(main.current_location || k.current_location || '-');
-                            $('#modalKempuStatusDetail').text(main.current_status || k.current_status || '-');
+                            $('#modalKempuStatusDetail').text(normalizeKempuStatus(main.current_status || k.current_status));
 
                             const currentPo = k.latest_cycle_filling?.no_po || main.no_po || '-';
                             $('#modalKempuPoDetail').text(currentPo);
