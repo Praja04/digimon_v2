@@ -2657,11 +2657,11 @@ $isSupervisor = in_array($userRoleNorm, ['supervisor', 'head of dapartement', 'h
                         <div class="card-body p-3">
                             <div class="d-flex align-items-center justify-content-between mb-2">
                                 <span class="text-muted small">Nama Bahan:</span>
-                                <strong class="text-dark">{{ $identitas->nama_bahan ?? '-' }}</strong>
+                                <strong class="text-dark">{{ $identitas->nama_bahan ?: ($identitas->jenis ?? '-') }}</strong>
                             </div>
                             <div class="d-flex align-items-center justify-content-between mb-2">
                                 <span class="text-muted small">No LOT:</span>
-                                <span class="badge bg-secondary-subtle text-secondary">{{ $identitas->no_lot ?? '-' }}</span>
+                                <span class="badge bg-secondary-subtle text-secondary">{{ $identitas->lot_batch ?: ($identitas->no_lot ?? '-') }}</span>
                             </div>
                             <div class="d-flex align-items-center justify-content-between">
                                 <span class="text-muted small">Tanggal Kedatangan:</span>
@@ -2704,11 +2704,11 @@ $isSupervisor = in_array($userRoleNorm, ['supervisor', 'head of dapartement', 'h
                         <div class="card-body p-3">
                             <div class="d-flex align-items-center justify-content-between mb-2">
                                 <span class="text-muted small">Nama Bahan:</span>
-                                <strong class="text-dark">{{ $identitas->nama_bahan ?? '-' }}</strong>
+                                <strong class="text-dark">{{ $identitas->nama_bahan ?: ($identitas->jenis ?? '-') }}</strong>
                             </div>
                             <div class="d-flex align-items-center justify-content-between mb-2">
                                 <span class="text-muted small">No LOT:</span>
-                                <span class="badge bg-secondary-subtle text-secondary">{{ $identitas->no_lot ?? '-' }}</span>
+                                <span class="badge bg-secondary-subtle text-secondary">{{ $identitas->lot_batch ?: ($identitas->no_lot ?? '-') }}</span>
                             </div>
                             <div class="d-flex align-items-center justify-content-between">
                                 <span class="text-muted small">Waktu Sampling (QC Field):</span>

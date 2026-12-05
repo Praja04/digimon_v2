@@ -595,7 +595,7 @@ class DocRmController extends Controller
         $pctKaInSpec = ($kaVals->filter(fn($v) => $v <= $kaMaxStd)->count() / $totalKa) * 100;
         $pctKaOver = ($kaVals->filter(fn($v) => $v > $kaMaxStd)->count() / $totalKa) * 100;
 
-        $jamKedatangan = $konfirmasi?->waktu_kedatangan ? Carbon::parse($konfirmasi->waktu_kedatangan)->format('H:i') . ' WIB' : '-';
+        $jamKedatangan = $identitas->tanggal_kedatangan ? Carbon::parse($identitas->tanggal_kedatangan)->format('H:i') . ' WIB' : '-';
 
         return [
             'identitas'       => $identitas,
@@ -616,7 +616,7 @@ class DocRmController extends Controller
             'vendor'          => $identitas->supplier ?? '-',
             'spb'             => $identitas->no_spb ?? '-',
             'asal_bahan'      => $identitas->asal_bahan ?? '-',
-            'lot_batch'       => $identitas->no_lot ?? '-',
+            'lot_batch'       => $identitas->lot_batch ?: ($identitas->no_lot ?? '-'),
             'nopol'           => $identitas->no_plat ?? '-',
             'qty'             => $identitas->jumlah_kedatangan ? number_format((float)$identitas->jumlah_kedatangan, 0, ',', '.') : '-',
             'exp_date'        => $identitas->exp_date ? Carbon::parse($identitas->exp_date)->format('d-M-Y') : '-',

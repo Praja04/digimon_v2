@@ -2933,4 +2933,6 @@ $isFinal
     });
 </script>
 
+@include('app.rmpm.partials.pm-table-block-fill', ['isLocked' => $isLocked])
+
 @endsection
