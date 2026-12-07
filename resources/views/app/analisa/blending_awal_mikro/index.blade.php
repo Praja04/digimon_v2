@@ -92,7 +92,8 @@
             // Inisialisasi DataTable
             var table = $('#datatable').DataTable({
                 processing: true,
-                serverSide: true,
+                serverSide: false,
+                deferRender: true,
                 ajax: {
                     url: "{{ route('analisa.blending-awal-mikro.index') }}",
                     data: function(d) {

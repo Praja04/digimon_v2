@@ -1660,7 +1660,9 @@ class RMPMController extends Controller
 
             // Pastikan pada form & record utama, yang tercatat sebagai penyimpan analisis final adalah pihak berwenang
             $createdByToSave = auth()->id();
-            if ($existing && $existing->status === 'final' && !$authCheck['can_disposisi']) {
+            if ($userRole === 'analis field' && $existing && $existing->created_by) {
+                $createdByToSave = $existing->created_by;
+            } elseif ($existing && $existing->status === 'final' && !$authCheck['can_disposisi']) {
                 $createdByToSave = $existing->created_by;
             }
 
@@ -1679,9 +1681,13 @@ class RMPMController extends Controller
                 ]
             );
 
-            // Hapus sampel yang melebihi jumlah baru jika jumlah sampel dikurangi
-            $transaksi->details()->where('sampel_ke', '>', $jumlah)->delete();
-            $transaksi->glasswares()->where('sampel_ke', '>', $jumlah)->delete();
+            $isAutoSave = $request->boolean('is_auto_save') || $request->input('is_auto_save') == '1';
+
+            // Hapus sampel yang melebihi jumlah baru jika jumlah sampel dikurangi (hanya oleh tim Lab/Foreman/SPV, bukan QC Field)
+            if ($userRole !== 'analis field') {
+                $transaksi->details()->where('sampel_ke', '>', $jumlah)->delete();
+                $transaksi->glasswares()->where('sampel_ke', '>', $jumlah)->delete();
+            }
 
             $jb = $this->resolveMasterJenisBahan($identitasObj?->jenis);
             $masterStandards = $jb
@@ -1699,6 +1705,14 @@ class RMPMController extends Controller
                 foreach ($masterStandards as $std) {
                     $paramName = $std->parameter;
                     $upper = strtoupper(trim($paramName));
+                    $isGrossWeightParam = !str_contains($upper, 'BERAT JENIS')
+                        && (str_contains($upper, 'WEIGHT') || str_contains($upper, 'BERAT') || str_contains($upper, 'GROSS'));
+
+                    // QC Field (Analis Field) HANYA boleh menulis parameter Gross Weight agar tidak menimpa data lab lain
+                    if ($userRole === 'analis field' && !$isGrossWeightParam) {
+                        continue;
+                    }
+
                     $val = null;
 
                     if (str_contains($upper, 'BRIX')) {
@@ -1790,23 +1804,27 @@ class RMPMController extends Controller
                 }
 
                 // 2. Simpan parameter tambahan form jika ada nilai tapi belum masuk master standar
-                $extraParams = [
-                    'Brix'         => $request->brix[$i] ?? null,
-                    'pH'           => $request->ph[$i] ?? null,
-                    '%KA'          => $request['%ka'][$i] ?? ($request->ka[$i] ?? null),
-                    '%NaCl'        => $request['%nacl'][$i] ?? ($request->nacl[$i] ?? null),
-                    'Kotoran'      => $request->kotoran[$i] ?? null,
-                    'Organo'       => $request->organo[$i] ?? ($request->rasa[$i] ?? null),
-                    'Warna'        => $request->warna[$i] ?? null,
-                    'Aroma'        => $request->aroma[$i] ?? null,
-                    'Berat Jenis'  => $request->berat_jenis[$i] ?? null,
-                    'Suhu'         => $request->suhu[$i] ?? null,
-                    'Aw'           => $request->aw[$i] ?? null,
-                    'Viskositas'   => $request->viskositas[$i] ?? null,
-                    '%TN'          => $request['%tn'][$i] ?? ($request->tn[$i] ?? null),
-                    'Gross Weight' => $request->gross_weight[$i] ?? null,
-                    'Fisik'        => $request->fisik[$i] ?? null,
-                ];
+                $extraParams = ($userRole === 'analis field')
+                    ? [
+                        'Gross Weight' => $request->gross_weight[$i] ?? null,
+                    ]
+                    : [
+                        'Brix'         => $request->brix[$i] ?? null,
+                        'pH'           => $request->ph[$i] ?? null,
+                        '%KA'          => $request['%ka'][$i] ?? ($request->ka[$i] ?? null),
+                        '%NaCl'        => $request['%nacl'][$i] ?? ($request->nacl[$i] ?? null),
+                        'Kotoran'      => $request->kotoran[$i] ?? null,
+                        'Organo'       => $request->organo[$i] ?? ($request->rasa[$i] ?? null),
+                        'Warna'        => $request->warna[$i] ?? null,
+                        'Aroma'        => $request->aroma[$i] ?? null,
+                        'Berat Jenis'  => $request->berat_jenis[$i] ?? null,
+                        'Suhu'         => $request->suhu[$i] ?? null,
+                        'Aw'           => $request->aw[$i] ?? null,
+                        'Viskositas'   => $request->viskositas[$i] ?? null,
+                        '%TN'          => $request['%tn'][$i] ?? ($request->tn[$i] ?? null),
+                        'Gross Weight' => $request->gross_weight[$i] ?? null,
+                        'Fisik'        => $request->fisik[$i] ?? null,
+                    ];
 
                 foreach ($extraParams as $pName => $pVal) {
                     $uKey = strtoupper(trim(str_replace(['%', ' ', '_'], '', $pName)));
@@ -1841,8 +1859,8 @@ class RMPMController extends Controller
                     }
                 }
 
-                // 3. Simpan glassware jika ada
-                if (!empty($request->no_beaker[$i]) || !empty($request->no_cawan[$i]) || !empty($request->timbang_a[$i]) || !empty($request->timbang_aa[$i])) {
+                // 3. Simpan glassware jika ada (hanya untuk tim Lab, bukan QC Field)
+                if ($userRole !== 'analis field' && (!empty($request->no_beaker[$i]) || !empty($request->no_cawan[$i]) || !empty($request->timbang_a[$i]) || !empty($request->timbang_aa[$i]))) {
                     $glasswaresBatch[] = [
                         'transaksi_id'     => $transaksi->id,
                         'sampel_ke'        => $sampelKe,
@@ -1860,11 +1878,37 @@ class RMPMController extends Controller
                 }
             }
 
-            // Hapus parameter yang dikosongkan pada sampel aktif jika QC
-            if ($userRole !== 'analis field') {
-                for ($s = 1; $s <= $jumlah; $s++) {
-                    $activeParams = collect($detailsBatch)->where('sampel_ke', $s)->pluck('parameter')->toArray();
-                    $transaksi->details()->where('sampel_ke', $s)->whereNotIn('parameter', $activeParams)->delete();
+            // Hapus parameter yang dikosongkan pada sampel aktif HANYA saat simpan manual (bukan silent auto-save),
+            // agar auto-save dari 2 perangkat/analis berbeda tidak saling menghapus parameter yang belum termuat di layar.
+            // PENTING: JANGAN pernah menghapus Gross Weight yang sudah diinput QC Field saat QC Lab menyimpan draft/final dengan kolom gross_weight kosong!
+            if (!$isAutoSave) {
+                if ($userRole !== 'analis field') {
+                    for ($s = 1; $s <= $jumlah; $s++) {
+                        $activeParams = collect($detailsBatch)->where('sampel_ke', $s)->pluck('parameter')->toArray();
+                        $transaksi->details()
+                            ->where('sampel_ke', $s)
+                            ->whereNotIn('parameter', $activeParams)
+                            ->where(function ($q) {
+                                $q->whereRaw("UPPER(parameter) NOT LIKE '%GROSS%'")
+                                  ->whereRaw("UPPER(parameter) NOT LIKE '%WEIGHT%'");
+                            })
+                            ->delete();
+                    }
+                } elseif (is_array($request->gross_weight)) {
+                    // Jika QC Field secara eksplisit mengosongkan sel Gross Weight lalu menekan Simpan, hapus hanya Gross Weight pada sampel yang dikosongkan
+                    for ($s = 1; $s <= $jumlah; $s++) {
+                        $gwVal = $request->gross_weight[$s - 1] ?? null;
+                        if ($gwVal === null || trim((string) $gwVal) === '') {
+                            $transaksi->details()
+                                ->where('sampel_ke', $s)
+                                ->where(function ($q) {
+                                    $q->whereRaw("UPPER(parameter) LIKE '%GROSS%'")
+                                      ->orWhereRaw("UPPER(parameter) LIKE '%WEIGHT%'");
+                                })
+                                ->whereRaw("UPPER(parameter) NOT LIKE '%BERAT JENIS%'")
+                                ->delete();
+                        }
+                    }
                 }
             }
 
@@ -1912,7 +1956,6 @@ class RMPMController extends Controller
             }
 
             // Catat ke Data Logger Sistem (selama bukan silent auto-save)
-            $isAutoSave = $request->boolean('is_auto_save') || $request->input('is_auto_save') == '1';
             if (!$isAutoSave) {
                 if ($userRole === 'analis field') {
                     $loggerAction = 'Input Gross Weight (QC Field)';

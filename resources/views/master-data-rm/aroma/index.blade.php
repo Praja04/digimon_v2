@@ -127,7 +127,8 @@
 
         const table = $('#datatable').DataTable({
             processing: true,
-            serverSide: true,
+            serverSide: false,
+            deferRender: true,
             ajax: "{{ route('master-aroma-rm.index') }}",
             columns: [
                 { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false, className: 'text-center' },

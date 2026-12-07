@@ -188,7 +188,8 @@
 
         const table = $('#datatable').DataTable({
             processing: true,
-            serverSide: true,
+            serverSide: false,
+            deferRender: true,
             ajax: {
                 url: "{{ route('master-parameter-rm.index') }}",
                 data: function (d) {

@@ -2946,6 +2946,12 @@
                 autoSaveTimer = null;
             }
 
+            if (IS_ANALIS_FIELD) {
+                $('#saveAction').val('draft');
+                submitForm('draft', false);
+                return;
+            }
+
             if (isCurrentFinal() && CAN_EDIT_FINAL) {
                 $('#saveAction').val('final');
                 submitForm('final', false);
@@ -3068,6 +3074,9 @@
     }
 
     function isCurrentLocked() {
+        if (IS_ANALIS_FIELD && $('input[name="gross_weight[]"]').length > 0) {
+            return false;
+        }
         return isCurrentFinal() && !CAN_EDIT_FINAL;
     }
 
@@ -3097,7 +3106,8 @@
     function applyFormLockState() {
         const status = getAnalysisStatus();
         const isFinal = (status === 'final');
-        const isLocked = isFinal && !CAN_EDIT_FINAL;
+        const isFieldGrossWeightMode = IS_ANALIS_FIELD && $('input[name="gross_weight[]"]').length > 0;
+        const isLocked = isFinal && !CAN_EDIT_FINAL && !isFieldGrossWeightMode;
         const isEditableFinal = isFinal && CAN_EDIT_FINAL;
         const isDraft = (status === 'draft');
 
@@ -3602,7 +3612,6 @@
             calculateStatistics();
             applyFormLockState();
             updateDraftBadgeStatus();
-            saveDraft();
         }, 100);
         return true;
     }
@@ -3675,7 +3684,6 @@
                 if (targetType === 'garam-gula') {
                     if (hasServerData) {
                         populateExistingGaramGula(sampleCount);
-                        if (draft && draft.fields) loadFieldsFromDraft(draft.fields);
                     } else if (hasDraftData) {
                         restoreFromDraft('garam-gula');
                     } else {
@@ -3685,7 +3693,6 @@
                 } else if (targetType === 'bahan-kering') {
                     if (hasServerData) {
                         populateExistingBahanKering(sampleCount);
-                        if (draft && draft.fields) loadFieldsFromDraft(draft.fields);
                     } else if (hasDraftData) {
                         restoreFromDraft('bahan-kering');
                     } else {
@@ -3695,7 +3702,6 @@
                 } else if (targetType === 'bahan-cair') {
                     if (hasServerData) {
                         populateExistingBahanCair(sampleCount);
-                        if (draft && draft.fields) loadFieldsFromDraft(draft.fields);
                     } else if (hasDraftData) {
                         restoreFromDraft('bahan-cair');
                     } else {
@@ -3840,7 +3846,6 @@
 
             if (SERVER_GARAM_GULA && SERVER_GARAM_GULA.length > 0) {
                 populateExistingGaramGula(inputJumlah);
-                if (draft && draft.fields) loadFieldsFromDraft(draft.fields);
             } else if (draft && draft.setup && draft.setup.type === 'garam-gula') {
                 draft.setup.jumlah = inputJumlah;
                 restoreFromDraft('garam-gula');
@@ -3862,7 +3867,6 @@
 
             if (SERVER_BAHAN_KERING && SERVER_BAHAN_KERING.length > 0) {
                 populateExistingBahanKering(inputJumlah);
-                if (draft && draft.fields) loadFieldsFromDraft(draft.fields);
             } else if (draft && draft.setup && draft.setup.type === 'bahan-kering') {
                 draft.setup.jumlah = inputJumlah;
                 restoreFromDraft('bahan-kering');
@@ -3884,7 +3888,6 @@
 
             if (SERVER_BAHAN_CAIR && SERVER_BAHAN_CAIR.length > 0) {
                 populateExistingBahanCair(inputJumlah);
-                if (draft && draft.fields) loadFieldsFromDraft(draft.fields);
             } else if (draft && draft.setup && draft.setup.type === 'bahan-cair') {
                 draft.setup.jumlah = inputJumlah;
                 restoreFromDraft('bahan-cair');
@@ -7641,7 +7644,7 @@
                     if (!$els.length) continue;
                     if (Array.isArray(value)) {
                         $els.each(function(i) {
-                            if (value[i] !== undefined && value[i] !== null) {
+                            if (value[i] !== undefined && value[i] !== null && value[i].toString().trim() !== '') {
                                 if ($(this).is('select')) {
                                     setSelectDropdownVal($(this), value[i]);
                                 } else {
@@ -7649,7 +7652,7 @@
                                 }
                             }
                         });
-                    } else {
+                    } else if (value !== undefined && value !== null && value.toString().trim() !== '') {
                         if ($els.is('select')) {
                             setSelectDropdownVal($els, value);
                         } else {
