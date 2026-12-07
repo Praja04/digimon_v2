@@ -79,18 +79,11 @@
 
             <div class="d-flex gap-2">
                 <a
-                    href="{{ route('doc-pm.export', ['id' => $packagingIncoming->id]) }}"
-                    class="btn btn-success"
-                >
-                    <i class="ri-file-excel-2-line me-1"></i>
-                    Export Excel Form
-                </a>
-                <a
                     href="{{ route('doc-pm.index', ['id' => $packagingIncoming->id]) }}"
                     class="btn btn-outline-primary"
                 >
                     <i class="ri-file-text-line me-1"></i>
-                    Format Dokumen SOP
+                    Export
                 </a>
                 <button
                     type="button"

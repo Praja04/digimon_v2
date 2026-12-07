@@ -129,4 +129,12 @@ class PackagingIncoming extends Model
             'packaging_incoming_id'
         );
     }
+
+    public function samplingCheck()
+    {
+        return $this->hasOne(
+            PackagingSamplingCheck::class,
+            'packaging_incoming_id'
+        );
+    }
 }

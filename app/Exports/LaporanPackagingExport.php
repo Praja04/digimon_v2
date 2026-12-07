@@ -140,14 +140,8 @@ class LaporanPackagingExport implements WithEvents, WithTitle
         $sheet->setCellValue('C12', 'Kondisi');
         $sheet->mergeCells('C12:D12');
 
-        $kondisiRows = [
-            ['Bersih', '√'],
-            ['Kering', '√'],
-            ['Tidak ada benda asing', '√'],
-            ['Tidak berbau', '√'],
-            ['Tidak cacat/bolong', '√'],
-            ['Segel container', '√'],
-        ];
+        $check = $incoming->samplingCheck;
+        $kondisiRows = $this->buildKondisiRows($check);
         $rK = 13;
         foreach ($kondisiRows as $kr) {
             $sheet->setCellValue("A{$rK}", $kr[0]);
@@ -159,10 +153,10 @@ class LaporanPackagingExport implements WithEvents, WithTitle
         }
         $sheet->setCellValue("A{$rK}", 'Kesimpulan :');
         $sheet->mergeCells("A{$rK}:B{$rK}");
-        $sheet->setCellValue("C{$rK}", 'Sesuai');
+        $sheet->setCellValue("C{$rK}", $check?->mobil_kesimpulan ?? '-');
         $sheet->mergeCells("C{$rK}:D{$rK}");
         $rK++;
-        $sheet->setCellValue("A{$rK}", 'Catatan :');
+        $sheet->setCellValue("A{$rK}", 'Catatan : ' . ($check?->mobil_catatan_text ?? '-'));
         $sheet->mergeCells("A{$rK}:D{$rK}");
         $rK++;
 
@@ -177,13 +171,7 @@ class LaporanPackagingExport implements WithEvents, WithTitle
         $sheet->mergeCells("C{$rK}:D{$rK}");
         $rK++;
 
-        $coaStatus = $sampling?->coa ? ($sampling->coa === 'Ada' ? 'Ada' : 'Tidak') : 'Ada';
-        $docRows = [
-            ['COA', $coaStatus],
-            ['Surat Jalan Vendor', 'Ada'],
-            ['Packing List', 'Ada'],
-            ['Identitas PM di kemasan', 'Ada'],
-        ];
+        $docRows = $this->buildDokumenRows($check, $sampling);
         foreach ($docRows as $dr) {
             $sheet->setCellValue("A{$rK}", $dr[0]);
             $sheet->mergeCells("A{$rK}:B{$rK}");
@@ -192,9 +180,6 @@ class LaporanPackagingExport implements WithEvents, WithTitle
             $sheet->getStyle("C{$rK}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
             $rK++;
         }
-        $sheet->setCellValue("A{$rK}", 'Kesimpulan : Sesuai');
-        $sheet->mergeCells("A{$rK}:D{$rK}");
-        $rK++;
         $sheet->setCellValue("A{$rK}", 'Catatan : ' . ($sampling?->keterangan ?? '-'));
         $sheet->mergeCells("A{$rK}:D{$rK}");
 
@@ -204,14 +189,7 @@ class LaporanPackagingExport implements WithEvents, WithTitle
         $sheet->setCellValue('G11', 'Qty Dus/Roll');
         $sheet->setCellValue('H11', '%');
 
-        $fisikRows = [
-            ['Rusak', '0', '0%'],
-            ['Kotor', '0', '0%'],
-            ['Aroma', '0', '0%'],
-            ['Basah', '0', '0%'],
-            ['Campuran', '0', '0%'],
-            ['Total Bagus', $incoming->jumlah ?? '-', '100%'],
-        ];
+        $fisikRows = $this->buildFisikRows($check, $incoming);
         $rF = 12;
         foreach ($fisikRows as $fr) {
             $sheet->setCellValue("E{$rF}", $fr[0]);
@@ -249,7 +227,7 @@ class LaporanPackagingExport implements WithEvents, WithTitle
         $sheet->mergeCells("E{$rF}:H{$rF}");
         $sheet->getStyle("E{$rF}")->getFont()->setBold(true);
         $rF++;
-        $sheet->setCellValue("E{$rF}", 'Catatan : * monitoring seminggu sekali');
+        $sheet->setCellValue("E{$rF}", 'Catatan : ' . $this->buildDisposisiCatatan($check, $sampling));
         $sheet->mergeCells("E{$rF}:H{$rF}");
 
         // Right Table: Pengecekan Karton (Analisis Sampel)
@@ -468,14 +446,8 @@ class LaporanPackagingExport implements WithEvents, WithTitle
         $sheet->setCellValue('C12', 'Kondisi*');
         $sheet->mergeCells('C12:D12');
 
-        $kondisiRows = [
-            ['Bersih', '√'],
-            ['Kering', '√'],
-            ['Tidak ada benda asing', '√'],
-            ['Tidak berbau', '√'],
-            ['Tidak cacat/bolong', '√'],
-            ['Segel container', '√'],
-        ];
+        $check = $incoming->samplingCheck;
+        $kondisiRows = $this->buildKondisiRows($check);
         $rK = 13;
         foreach ($kondisiRows as $kr) {
             $sheet->setCellValue("A{$rK}", $kr[0]);
@@ -487,10 +459,10 @@ class LaporanPackagingExport implements WithEvents, WithTitle
         }
         $sheet->setCellValue("A{$rK}", 'Kesimpulan :');
         $sheet->mergeCells("A{$rK}:B{$rK}");
-        $sheet->setCellValue("C{$rK}", 'Sesuai');
+        $sheet->setCellValue("C{$rK}", $check?->mobil_kesimpulan ?? '-');
         $sheet->mergeCells("C{$rK}:D{$rK}");
         $rK++;
-        $sheet->setCellValue("A{$rK}", 'Catatan :');
+        $sheet->setCellValue("A{$rK}", 'Catatan : ' . ($check?->mobil_catatan_text ?? '-'));
         $sheet->mergeCells("A{$rK}:D{$rK}");
         $rK++;
 
@@ -505,13 +477,7 @@ class LaporanPackagingExport implements WithEvents, WithTitle
         $sheet->mergeCells("C{$rK}:D{$rK}");
         $rK++;
 
-        $coaStatus = $sampling?->coa ? ($sampling->coa === 'Ada' ? 'Ada' : 'Tidak') : 'Ada';
-        $docRows = [
-            ['COA', $coaStatus],
-            ['Surat Jalan Vendor', 'Ada'],
-            ['Packing List', 'Ada'],
-            ['Identitas PM di kemasan', 'Ada'],
-        ];
+        $docRows = $this->buildDokumenRows($check, $sampling);
         foreach ($docRows as $dr) {
             $sheet->setCellValue("A{$rK}", $dr[0]);
             $sheet->mergeCells("A{$rK}:B{$rK}");
@@ -529,14 +495,7 @@ class LaporanPackagingExport implements WithEvents, WithTitle
         $sheet->setCellValue('G11', 'Qty Dus/Roll');
         $sheet->setCellValue('H11', '%');
 
-        $fisikRows = [
-            ['Rusak', '0', '0%'],
-            ['Kotor', '0', '0%'],
-            ['Aroma', '0', '0%'],
-            ['Basah', '0', '0%'],
-            ['Campuran', '0', '0%'],
-            ['Total Bagus', $incoming->jumlah ?? '-', '100%'],
-        ];
+        $fisikRows = $this->buildFisikRows($check, $incoming);
         $rF = 12;
         foreach ($fisikRows as $fr) {
             $sheet->setCellValue("E{$rF}", $fr[0]);
@@ -572,7 +531,7 @@ class LaporanPackagingExport implements WithEvents, WithTitle
         $sheet->mergeCells("E{$rF}:H{$rF}");
         $sheet->getStyle("E{$rF}")->getFont()->setBold(true);
         $rF++;
-        $sheet->setCellValue("E{$rF}", 'Catatan : -');
+        $sheet->setCellValue("E{$rF}", 'Catatan : ' . $this->buildDisposisiCatatan($check, $sampling));
         $sheet->mergeCells("E{$rF}:H{$rF}");
 
         // Analisis Pouch Table
@@ -783,14 +742,8 @@ class LaporanPackagingExport implements WithEvents, WithTitle
         $sheet->setCellValue('C12', 'Kondisi*');
         $sheet->mergeCells('C12:D12');
 
-        $kondisiRows = [
-            ['Bersih', '√'],
-            ['Kering', '√'],
-            ['Tidak ada benda asing', '√'],
-            ['Tidak berbau', '√'],
-            ['Tidak cacat/bolong', '√'],
-            ['Segel container', '√'],
-        ];
+        $check = $incoming->samplingCheck;
+        $kondisiRows = $this->buildKondisiRows($check);
         $rK = 13;
         foreach ($kondisiRows as $kr) {
             $sheet->setCellValue("A{$rK}", $kr[0]);
@@ -802,10 +755,10 @@ class LaporanPackagingExport implements WithEvents, WithTitle
         }
         $sheet->setCellValue("A{$rK}", 'Kesimpulan :');
         $sheet->mergeCells("A{$rK}:B{$rK}");
-        $sheet->setCellValue("C{$rK}", 'Sesuai');
+        $sheet->setCellValue("C{$rK}", $check?->mobil_kesimpulan ?? '-');
         $sheet->mergeCells("C{$rK}:D{$rK}");
         $rK++;
-        $sheet->setCellValue("A{$rK}", 'Catatan :');
+        $sheet->setCellValue("A{$rK}", 'Catatan : ' . ($check?->mobil_catatan_text ?? '-'));
         $sheet->mergeCells("A{$rK}:D{$rK}");
         $rK++;
 
@@ -820,13 +773,7 @@ class LaporanPackagingExport implements WithEvents, WithTitle
         $sheet->mergeCells("C{$rK}:D{$rK}");
         $rK++;
 
-        $coaStatus = $sampling?->coa ? ($sampling->coa === 'Ada' ? 'Ada' : 'Tidak') : 'Ada';
-        $docRows = [
-            ['COA', $coaStatus],
-            ['Surat Jalan Vendor', 'Ada'],
-            ['Packing List', 'Ada'],
-            ['Identitas PM di kemasan', 'Ada'],
-        ];
+        $docRows = $this->buildDokumenRows($check, $sampling);
         foreach ($docRows as $dr) {
             $sheet->setCellValue("A{$rK}", $dr[0]);
             $sheet->mergeCells("A{$rK}:B{$rK}");
@@ -844,14 +791,7 @@ class LaporanPackagingExport implements WithEvents, WithTitle
         $sheet->setCellValue('G11', 'Qty Dus/Roll');
         $sheet->setCellValue('H11', '%');
 
-        $fisikRows = [
-            ['Rusak', '0', '0%'],
-            ['Kotor', '0', '0%'],
-            ['Aroma', '0', '0%'],
-            ['Basah', '0', '0%'],
-            ['Campuran', '0', '0%'],
-            ['Total Bagus', $incoming->jumlah ?? '-', '100%'],
-        ];
+        $fisikRows = $this->buildFisikRows($check, $incoming);
         $rF = 12;
         foreach ($fisikRows as $fr) {
             $sheet->setCellValue("E{$rF}", $fr[0]);
@@ -887,7 +827,7 @@ class LaporanPackagingExport implements WithEvents, WithTitle
         $sheet->mergeCells("E{$rF}:H{$rF}");
         $sheet->getStyle("E{$rF}")->getFont()->setBold(true);
         $rF++;
-        $sheet->setCellValue("E{$rF}", 'Catatan : -');
+        $sheet->setCellValue("E{$rF}", 'Catatan : ' . $this->buildDisposisiCatatan($check, $sampling));
         $sheet->mergeCells("E{$rF}:H{$rF}");
 
         // Analisis Inner Sachet Table
@@ -993,5 +933,69 @@ class LaporanPackagingExport implements WithEvents, WithTitle
             $sheet->getColumnDimension($col)->setWidth(11);
         }
         $sheet->getColumnDimension('A')->setWidth(16);
+    }
+
+    private function buildKondisiRows($check): array
+    {
+        $fmt = fn($v) => $v === 'yes' ? '√' : ($v === 'no' ? 'x' : '-');
+        return [
+            ['Bersih', $fmt($check?->mobil_bersih)],
+            ['Kering', $fmt($check?->mobil_kering)],
+            ['Tidak ada benda asing', $fmt($check?->mobil_benda_asing)],
+            ['Tidak berbau', $fmt($check?->mobil_berbau)],
+            ['Tidak cacat/bolong', $fmt($check?->mobil_cacat)],
+            ['Segel container', $fmt($check?->mobil_segel)],
+        ];
+    }
+
+    private function buildDokumenRows($check, $sampling): array
+    {
+        $coa = $check?->dok_coa ?? ($sampling?->coa ? ($sampling->coa === 'Ada' ? 'Ada' : 'Tidak') : '-');
+        return [
+            ['CoA', $coa],
+            ['Surat Jalan Vendor', $check?->dok_surat_jalan ?? '-'],
+            ['Packing List', $check?->dok_packing_list ?? '-'],
+            ['Identitas PM di Kemasan', $check?->dok_identitas_kemasan ?? '-'],
+            ['Logo Halal di Kemasan', $check?->dok_logo_halal ?? '-'],
+            ['Kesesuaian dengan Matriks Bahan Baku', $check?->dok_matriks_bahan ?? '-'],
+        ];
+    }
+
+    private function buildFisikRows($check, $incoming): array
+    {
+        $total = $incoming->jumlah !== null ? (float) $incoming->jumlah : 0.0;
+        $items = [
+            'Rusak / Sobek' => ($check?->kem_rusak === 'yes') ? (float) ($check->kem_qty_rusak ?? 0) : 0.0,
+            'Kotor'         => ($check?->kem_kotor === 'yes') ? (float) ($check->kem_qty_kotor ?? 0) : 0.0,
+            'Aroma'         => ($check?->kem_aroma === 'yes') ? (float) ($check->kem_qty_aroma ?? 0) : 0.0,
+            'Basah'         => ($check?->kem_basah === 'yes') ? (float) ($check->kem_qty_basah ?? 0) : 0.0,
+            'Campuran'      => ($check?->kem_campuran === 'yes') ? (float) ($check->kem_qty_campuran ?? 0) : 0.0,
+        ];
+        $fmtQty = fn($v) => fmod((float) $v, 1.0) == 0.0 ? number_format((float) $v, 0, '.', '') : number_format((float) $v, 2, '.', '');
+        $fmtPct = fn($v) => $total > 0 ? number_format(($v / $total) * 100, 2, '.', '') . '%' : '0%';
+
+        $rows = [];
+        foreach ($items as $label => $qty) {
+            $rows[] = [$label, $fmtQty($qty), $fmtPct($qty)];
+        }
+        $bagus = max(0.0, $total - array_sum($items));
+        $rows[] = [
+            'Total Bagus',
+            $incoming->jumlah !== null ? $fmtQty($bagus) : '-',
+            $total > 0 ? $fmtPct($bagus) : '-',
+        ];
+        return $rows;
+    }
+
+    private function buildDisposisiCatatan($check, $sampling): string
+    {
+        $parts = [];
+        if (!empty($check?->kemasan_catatan_text)) {
+            $parts[] = 'Kemasan: ' . $check->kemasan_catatan_text;
+        }
+        if (!empty($sampling?->keterangan)) {
+            $parts[] = $sampling->keterangan;
+        }
+        return count($parts) > 0 ? implode(' | ', $parts) : '-';
     }
 }

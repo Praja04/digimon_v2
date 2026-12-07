@@ -279,20 +279,20 @@
                                                     }}
                                                 </td>
 
-                                                <td>
+                                                <td class="text-nowrap">
                                                     @if ($sudahSampling)
 
-                                                        <div class="d-flex flex-wrap gap-2">
+                                                        <div class="d-inline-flex align-items-center flex-nowrap gap-1">
                                                             <a
                                                                 href="{{ route(
                                                                     'doc-pm.index',
                                                                     ['id' => $incoming->id, 'type' => 'karton']
                                                                 ) }}"
-                                                                class="btn btn-success btn-sm"
+                                                                class="btn btn-success btn-sm d-inline-flex align-items-center gap-1 text-nowrap"
                                                                 title="Export / Form Laporan PM"
                                                             >
-                                                                <i class="mdi mdi-file-document-outline me-1"></i>
-                                                                Export
+                                                                <i class="mdi mdi-file-document-outline"></i>
+                                                                <span>Export</span>
                                                             </a>
 
                                                             <a
@@ -300,7 +300,7 @@
                                                                     'rmpm.pm.karton.display',
                                                                     $incoming
                                                                 ) }}"
-                                                                class="btn btn-outline-primary btn-sm"
+                                                                class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1 text-nowrap"
                                                                 title="Buka menu pemeriksaan Karton"
                                                             >
                                                                 <i class="mdi mdi-view-dashboard-outline me-1"></i>

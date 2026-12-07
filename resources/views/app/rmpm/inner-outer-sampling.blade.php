@@ -211,8 +211,11 @@ $isFinal
                             </p>
                         </div>
 
-                        <div class="sampling-header-icon">
-                            <i class="mdi mdi-clipboard-check-outline"></i>
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            @include('app.rmpm.partials.pm-sampling-trigger')
+                            <div class="sampling-header-icon">
+                                <i class="mdi mdi-clipboard-check-outline"></i>
+                            </div>
                         </div>
                     </div>
 
@@ -2934,5 +2937,6 @@ $isFinal
 </script>
 
 @include('app.rmpm.partials.pm-table-block-fill', ['isLocked' => $isLocked])
+@include('app.rmpm.partials.pm-sampling-modals', ['isLocked' => $isLocked])
 
 @endsection

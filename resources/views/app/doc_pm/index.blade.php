@@ -194,27 +194,87 @@
     @media print {
         @page {
             size: landscape;
-            margin: 6mm;
+            margin: 10mm;
         }
-        body * {
-            visibility: hidden;
+
+        * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+            color-adjust: exact !important;
         }
-        #printableDocArea, #printableDocArea * {
-            visibility: visible;
+
+        html,
+        body {
+            background: #ffffff !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            height: auto !important;
+            overflow-x: hidden !important;
         }
-        #printableDocArea {
-            position: absolute;
-            left: 0;
-            top: 0;
-            width: 100%;
-        }
-        .lembar-sheet-card {
-            box-shadow: none;
-            border: 1.5px solid #000;
-            padding: 6px 10px;
-        }
+
+        body > :not(#layout-wrapper),
+        #preloader,
+        #page-topbar,
+        .app-menu,
+        .navbar-menu,
+        .vertical-overlay,
+        .footer,
+        #back-to-top,
+        .page-title-box,
         .no-print {
             display: none !important;
+        }
+
+        #layout-wrapper,
+        .main-content,
+        .page-content,
+        .container-fluid {
+            margin: 0 !important;
+            padding: 0 !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            min-width: 0 !important;
+            overflow: visible !important;
+        }
+
+        #printableDocArea {
+            position: static !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            min-width: 0 !important;
+            margin: 0 !important;
+            padding: 0 !important;
+        }
+
+        .lembar-sheet-card {
+            box-shadow: none !important;
+            border: 1px solid #1e293b !important;
+            border-radius: 0 !important;
+            padding: 3mm 4mm !important;
+            margin: 0 !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            box-sizing: border-box !important;
+        }
+
+        .doc-title-main {
+            font-size: 13pt !important;
+            font-weight: 800 !important;
+            color: #000000 !important;
+            margin-bottom: 3mm !important;
+        }
+
+        .table-doc-excel {
+            font-size: 7pt !important;
+            margin-bottom: 2mm !important;
+        }
+
+        .table-doc-excel th,
+        .table-doc-excel td {
+            padding: 0.6mm 1.2mm !important;
+            line-height: 1.18 !important;
         }
     }
 
@@ -448,17 +508,10 @@
             <div id="printableDocArea">
                 <div class="lembar-sheet-card">
 
-                    {{-- Top Header Box: BAS Logo & Title --}}
-                    <table class="doc-header-table">
-                        <tr>
-                            <td class="doc-logo-box">
-                                <img src="{{ asset('assets/images/logo-bas.png') }}" alt="BAS">
-                            </td>
-                            <td class="doc-title-cell">
-                                {{ $title }}
-                            </td>
-                        </tr>
-                    </table>
+                    {{-- Top Title Header --}}
+                    <div class="doc-title-main text-center fw-bold text-uppercase mb-3" style="font-size: 1.25rem; letter-spacing: 0.4px; color: #000;">
+                        {{ $title }}
+                    </div>
 
                     {{-- Metadata Header Grid --}}
                     <table class="doc-meta-table">
@@ -511,14 +564,18 @@
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        <tr><td>Bersih</td><td class="cell-center">√</td></tr>
-                                        <tr><td>Kering</td><td class="cell-center">√</td></tr>
-                                        <tr><td>Tidak ada benda asing</td><td class="cell-center">√</td></tr>
-                                        <tr><td>Tidak berbau</td><td class="cell-center">√</td></tr>
-                                        <tr><td>Tidak cacat/bolong</td><td class="cell-center">√</td></tr>
-                                        <tr><td>Segel container</td><td class="cell-center">√</td></tr>
-                                        <tr><td colspan="2"><strong>Kesimpulan :</strong> Sesuai</td></tr>
-                                        <tr><td colspan="2"><strong>Catatan :</strong> -</td></tr>
+                                        @php
+                                            $pmCheckDoc = $docData['check'] ?? $inc->samplingCheck ?? null;
+                                            $fmtKondisi = fn($v) => $v === 'yes' ? '√' : ($v === 'no' ? 'x' : '-');
+                                        @endphp
+                                        <tr><td>Bersih</td><td class="cell-center">{{ $fmtKondisi($pmCheckDoc?->mobil_bersih) }}</td></tr>
+                                        <tr><td>Kering</td><td class="cell-center">{{ $fmtKondisi($pmCheckDoc?->mobil_kering) }}</td></tr>
+                                        <tr><td>Tidak ada benda asing</td><td class="cell-center">{{ $fmtKondisi($pmCheckDoc?->mobil_benda_asing) }}</td></tr>
+                                        <tr><td>Tidak berbau</td><td class="cell-center">{{ $fmtKondisi($pmCheckDoc?->mobil_berbau) }}</td></tr>
+                                        <tr><td>Tidak cacat/bolong</td><td class="cell-center">{{ $fmtKondisi($pmCheckDoc?->mobil_cacat) }}</td></tr>
+                                        <tr><td>Segel container</td><td class="cell-center">{{ $fmtKondisi($pmCheckDoc?->mobil_segel) }}</td></tr>
+                                        <tr><td colspan="2"><strong>Kesimpulan :</strong> {{ $pmCheckDoc?->mobil_kesimpulan ?? '-' }}</td></tr>
+                                        <tr><td colspan="2"><strong>Catatan :</strong> {{ $pmCheckDoc?->mobil_catatan_text ?? '-' }}</td></tr>
                                     </tbody>
                                 </table>
 
@@ -534,10 +591,15 @@
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        <tr><td>COA</td><td class="cell-center">{{ ($sampling && $sampling->coa === 'Ada') ? 'Ada' : 'Tidak' }}</td></tr>
-                                        <tr><td>Surat Jalan Vendor</td><td class="cell-center">Ada</td></tr>
-                                        <tr><td>Packing List</td><td class="cell-center">Ada</td></tr>
-                                        <tr><td>Identitas PM di kemasan</td><td class="cell-center">Ada</td></tr>
+                                        @php
+                                            $docCoa = $pmCheckDoc?->dok_coa ?? (($sampling && $sampling->coa === 'Ada') ? 'Ada' : ($sampling ? 'Tidak' : '-'));
+                                        @endphp
+                                        <tr><td>CoA</td><td class="cell-center">{{ $docCoa }}</td></tr>
+                                        <tr><td>Surat Jalan Vendor</td><td class="cell-center">{{ $pmCheckDoc?->dok_surat_jalan ?? '-' }}</td></tr>
+                                        <tr><td>Packing List</td><td class="cell-center">{{ $pmCheckDoc?->dok_packing_list ?? '-' }}</td></tr>
+                                        <tr><td>Identitas PM di Kemasan</td><td class="cell-center">{{ $pmCheckDoc?->dok_identitas_kemasan ?? '-' }}</td></tr>
+                                        <tr><td>Logo Halal di Kemasan</td><td class="cell-center">{{ $pmCheckDoc?->dok_logo_halal ?? '-' }}</td></tr>
+                                        <tr><td>Kesesuaian dengan Matriks Bahan Baku</td><td class="cell-center">{{ $pmCheckDoc?->dok_matriks_bahan ?? '-' }}</td></tr>
                                     </tbody>
                                 </table>
 
@@ -583,15 +645,31 @@
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        <tr><td>Rusak</td><td class="cell-center">0</td><td class="cell-center">0%</td></tr>
-                                        <tr><td>Kotor</td><td class="cell-center">0</td><td class="cell-center">0%</td></tr>
-                                        <tr><td>Aroma</td><td class="cell-center">0</td><td class="cell-center">0%</td></tr>
-                                        <tr><td>Basah</td><td class="cell-center">0</td><td class="cell-center">0%</td></tr>
-                                        <tr><td>Campuran</td><td class="cell-center">0</td><td class="cell-center">0%</td></tr>
+                                        @php
+                                            $totalIncomingQty = $inc->jumlah !== null ? (float) $inc->jumlah : 0.0;
+                                            $kemRows = [
+                                                'Rusak / Sobek' => ($pmCheckDoc?->kem_rusak === 'yes') ? (float) ($pmCheckDoc->kem_qty_rusak ?? 0) : 0.0,
+                                                'Kotor'         => ($pmCheckDoc?->kem_kotor === 'yes') ? (float) ($pmCheckDoc->kem_qty_kotor ?? 0) : 0.0,
+                                                'Aroma'         => ($pmCheckDoc?->kem_aroma === 'yes') ? (float) ($pmCheckDoc->kem_qty_aroma ?? 0) : 0.0,
+                                                'Basah'         => ($pmCheckDoc?->kem_basah === 'yes') ? (float) ($pmCheckDoc->kem_qty_basah ?? 0) : 0.0,
+                                                'Campuran'      => ($pmCheckDoc?->kem_campuran === 'yes') ? (float) ($pmCheckDoc->kem_qty_campuran ?? 0) : 0.0,
+                                            ];
+                                            $totalDefectQty = array_sum($kemRows);
+                                            $totalBagusQty = max(0.0, $totalIncomingQty - $totalDefectQty);
+                                            $fmtQtyVal = fn($v) => fmod((float) $v, 1.0) == 0.0 ? number_format((float) $v, 0, '.', '') : number_format((float) $v, 2, '.', '');
+                                            $fmtPctVal = fn($v) => $totalIncomingQty > 0 ? number_format(($v / $totalIncomingQty) * 100, 2, '.', '') . '%' : '0%';
+                                        @endphp
+                                        @foreach ($kemRows as $kLabel => $kQty)
+                                            <tr>
+                                                <td>{{ $kLabel }}</td>
+                                                <td class="cell-center">{{ $fmtQtyVal($kQty) }}</td>
+                                                <td class="cell-center">{{ $fmtPctVal($kQty) }}</td>
+                                            </tr>
+                                        @endforeach
                                         <tr class="row-avg">
                                             <td>Total Bagus</td>
-                                            <td class="cell-center">{{ $inc->jumlah !== null ? number_format((float)$inc->jumlah, 2, '.', '') : '100.00' }}</td>
-                                            <td class="cell-center">100%</td>
+                                            <td class="cell-center">{{ $inc->jumlah !== null ? $fmtQtyVal($totalBagusQty) : '-' }}</td>
+                                            <td class="cell-center">{{ $totalIncomingQty > 0 ? $fmtPctVal($totalBagusQty) : '-' }}</td>
                                         </tr>
                                     </tbody>
                                 </table>
@@ -647,7 +725,17 @@
                                         <tr>
                                             <td style="padding: 4px 8px;">
                                                 <strong>Catatan :</strong><br>
-                                                <small class="text-muted">{{ $sampling?->keterangan ?? '* monitoring seminggu sekali' }}</small>
+                                                @php
+                                                    $catatanParts = [];
+                                                    if (!empty($pmCheckDoc?->kemasan_catatan_text)) {
+                                                        $catatanParts[] = 'Kemasan: ' . $pmCheckDoc->kemasan_catatan_text;
+                                                    }
+                                                    if (!empty($sampling?->keterangan)) {
+                                                        $catatanParts[] = $sampling->keterangan;
+                                                    }
+                                                    $finalCatatanText = count($catatanParts) > 0 ? implode(' | ', $catatanParts) : '-';
+                                                @endphp
+                                                <small class="text-muted">{{ $finalCatatanText }}</small>
                                             </td>
                                         </tr>
                                     </tbody>

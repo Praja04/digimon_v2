@@ -105,9 +105,9 @@
     <script src="https://cdn.datatables.net/buttons/2.2.2/js/dataTables.buttons.min.js"></script>
     <script src="https://cdn.datatables.net/buttons/2.2.2/js/buttons.print.min.js"></script>
     <script src="https://cdn.datatables.net/buttons/2.2.2/js/buttons.html5.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.1.53/vfs_fonts.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.1.53/pdfmake.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.1.3/jszip.min.js"></script>
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.1.53/vfs_fonts.js"></script>
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.1.53/pdfmake.min.js"></script>
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.1.3/jszip.min.js"></script>
 
     <!--select2 cdn-->
     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
@@ -131,11 +131,13 @@
                 async function loadNotifications() {
                     try {
                         const res = await fetch('/notifications/unread');
-                        const data = await res.json();
+                        const payload = await res.json();
+                        const items = Array.isArray(payload) ? payload : (payload.items || []);
+                        const totalCount = Array.isArray(payload) ? payload.length : (payload.count ?? items.length);
 
                         // Update badge
-                        if (data.length > 0) {
-                            notifBadge.textContent = data.length;
+                        if (totalCount > 0) {
+                            notifBadge.textContent = totalCount > 99 ? '99+' : totalCount;
                             notifBadge.classList.remove('d-none');
                         } else {
                             notifBadge.classList.add('d-none');
@@ -144,7 +146,7 @@
                         // Kosongkan container
                         notifContainer.innerHTML = '';
 
-                        if (!data || data.length === 0) {
+                        if (!items || items.length === 0) {
                             notifContainer.innerHTML = `
                     <div class="text-center p-4 text-muted">
                         <i class="bx bx-bell-off fs-22"></i>
@@ -154,7 +156,8 @@
                             return;
                         }
 
-                        data.forEach(n => {
+                        const frag = document.createDocumentFragment();
+                        items.forEach(n => {
                             const item = document.createElement('div');
                             item.className =
                                 'text-reset notification-item d-block dropdown-item position-relative';
@@ -190,8 +193,15 @@
                     </div>
                 `;
 
-                            notifContainer.appendChild(item);
+                            frag.appendChild(item);
                         });
+                        if (totalCount > items.length) {
+                            const more = document.createElement('div');
+                            more.className = 'text-center py-2 border-top';
+                            more.innerHTML = `<a href="/notifications" class="small fw-semibold text-primary">Lihat semua ${totalCount} notifikasi &rarr;</a>`;
+                            frag.appendChild(more);
+                        }
+                        notifContainer.appendChild(frag);
 
                     } catch (error) {
                         console.error('Error load notifications:', error);

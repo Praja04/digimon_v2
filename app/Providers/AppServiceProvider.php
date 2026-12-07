@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Models\JenisIncoming;
 use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
@@ -20,33 +21,26 @@ class AppServiceProvider extends ServiceProvider
     {
         Paginator::useBootstrapFive();
 
-        View::composer('*', function ($view): void {
-            try {
-                if (! Schema::hasTable('jenis_incomings')) {
-                    $view->with('jenisIncomingMenu', collect());
+        $memoizedMenu = null;
 
-                    return;
+        View::composer('*', function ($view) use (&$memoizedMenu): void {
+            if ($memoizedMenu === null) {
+                try {
+                    $memoizedMenu = Cache::remember('jenis_incoming_menu_v1', 300, function () {
+                        if (! Schema::hasTable('jenis_incomings')) {
+                            return collect();
+                        }
+
+                        return JenisIncoming::query()
+                            ->orderBy('id')
+                            ->get();
+                    });
+                } catch (Throwable $exception) {
+                    $memoizedMenu = collect();
                 }
-
-                /*
-                 * Jangan pakai:
-                 *
-                 * ->where('kategori', 'Incoming')
-                 *
-                 * Karena isi kategori di database adalah:
-                 * Inner, Outer, Karton, Others.
-                 */
-                $jenisIncomingMenu = JenisIncoming::query()
-                    ->orderBy('id')
-                    ->get();
-
-                $view->with(
-                    'jenisIncomingMenu',
-                    $jenisIncomingMenu
-                );
-            } catch (Throwable $exception) {
-                $view->with('jenisIncomingMenu', collect());
             }
+
+            $view->with('jenisIncomingMenu', $memoizedMenu);
         });
     }
 }
