@@ -482,7 +482,8 @@
              */
             const table = $('#datatable').DataTable({
                 processing: true,
-                serverSide: true,
+                serverSide: false,
+                deferRender: true,
                 ajax: "{{ route('users.index') }}",
 
                 columns: [

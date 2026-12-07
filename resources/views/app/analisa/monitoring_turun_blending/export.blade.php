@@ -103,7 +103,8 @@
             // Inisialisasi DataTable
             var table = $('#datatable').DataTable({
                 processing: true,
-                serverSide: true,
+                serverSide: false,
+                deferRender: true,
                 order: [[2, 'desc']],
                 ajax: {
                     url: "{{ route('analisa.monitoring-turun-blending.export.index') }}",
