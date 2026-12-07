@@ -20,6 +20,7 @@ class PackagingIncoming extends Model
         'tanggal_kedatangan',
         'exp_date',
         'jam_kedatangan',
+        'waktu_sampling',
         'jumlah',
         'jumlah_sampel',
         'no_batch',
@@ -30,6 +31,7 @@ class PackagingIncoming extends Model
     protected $casts = [
         'tanggal_kedatangan' => 'date',
         'exp_date' => 'date',
+        'waktu_sampling' => 'datetime',
         'jumlah' => 'decimal:2',
         'jumlah_sampel' => 'integer',
     ];

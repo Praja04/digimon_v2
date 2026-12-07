@@ -432,6 +432,9 @@
                 $tglDatang = $inc->tanggal_kedatangan ? \Carbon\Carbon::parse($inc->tanggal_kedatangan)->format('d/m/Y') : '-';
                 $expDate = $inc->exp_date ? \Carbon\Carbon::parse($inc->exp_date)->format('d/m/Y') : ($sampling?->exp_date ? \Carbon\Carbon::parse($sampling->exp_date)->format('d/m/Y') : '-');
                 $jamDatang = $inc->jam_kedatangan ? substr((string)$inc->jam_kedatangan, 0, 5) : '-';
+            $jamSampling = $inc->waktu_sampling
+                ? \Carbon\Carbon::parse($inc->waktu_sampling)->format('H:i')
+                : ($sampling?->created_at ? \Carbon\Carbon::parse($sampling->created_at)->format('H:i') : '-');
                 $namaBahan = $inc->jenisMaterial?->nama ?? $inc->jenisIncoming?->nama ?? '-';
                 $supplier = $inc->supplier?->nama ?? '-';
                 $noSpb = $inc->no_spb ?? '-';
@@ -574,7 +577,7 @@
                                         <tr><td>Tidak berbau</td><td class="cell-center">{{ $fmtKondisi($pmCheckDoc?->mobil_berbau) }}</td></tr>
                                         <tr><td>Tidak cacat/bolong</td><td class="cell-center">{{ $fmtKondisi($pmCheckDoc?->mobil_cacat) }}</td></tr>
                                         <tr><td>Segel container</td><td class="cell-center">{{ $fmtKondisi($pmCheckDoc?->mobil_segel) }}</td></tr>
-                                        <tr><td colspan="2"><strong>Kesimpulan :</strong> {{ $pmCheckDoc?->mobil_kesimpulan ?? '-' }}</td></tr>
+                                        <tr><td colspan="2"><strong>Kesimpulan :</strong></td></tr>
                                         <tr><td colspan="2"><strong>Catatan :</strong> {{ $pmCheckDoc?->mobil_catatan_text ?? '-' }}</td></tr>
                                     </tbody>
                                 </table>
@@ -692,7 +695,7 @@
                                                 Sampling<br>
                                                 <small class="text-muted">Jumlah : {{ $inc->jumlah_sampel ?? 1 }}</small>
                                             </td>
-                                            <td class="cell-center">{{ $jamDatang }}</td>
+                                            <td class="cell-center">{{ $jamSampling }}</td>
                                             <td class="cell-center">√</td>
                                         </tr>
                                         <tr>

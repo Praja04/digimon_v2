@@ -780,7 +780,14 @@ class PackagingPouchController extends Controller
 
                 $sampling->save();
 
+                if (! $isFinal && ! $request->boolean('is_auto_save')) {
+                    $packagingIncoming->update(['waktu_sampling' => now()]);
+                }
+
                 if ($isFinal) {
+                    if (empty($packagingIncoming->waktu_sampling)) {
+                        $packagingIncoming->update(['waktu_sampling' => now()]);
+                    }
                     $sudahSamplingId =
                         SamplingStatus::query()
                             ->where(

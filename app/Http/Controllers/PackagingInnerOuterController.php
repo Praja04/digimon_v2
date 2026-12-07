@@ -922,7 +922,14 @@ class PackagingInnerOuterController extends Controller
                 $sampling->save();
 
                 if (! $isFinal) {
+                    if (! $request->boolean('is_auto_save')) {
+                        $packagingIncoming->update(['waktu_sampling' => now()]);
+                    }
                     return $sampling;
+                }
+
+                if (empty($packagingIncoming->waktu_sampling)) {
+                    $packagingIncoming->update(['waktu_sampling' => now()]);
                 }
 
                 $sudahSamplingId =

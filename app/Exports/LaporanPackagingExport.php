@@ -85,6 +85,9 @@ class LaporanPackagingExport implements WithEvents, WithTitle
         $tglDatang = $incoming->tanggal_kedatangan ? Carbon::parse($incoming->tanggal_kedatangan)->format('d/m/Y') : '-';
         $expDate = $incoming->exp_date ? Carbon::parse($incoming->exp_date)->format('d/m/Y') : ($sampling?->exp_date ? Carbon::parse($sampling->exp_date)->format('d/m/Y') : '-');
         $jamDatang = $incoming->jam_kedatangan ? substr((string)$incoming->jam_kedatangan, 0, 5) : '-';
+        $jamSampling = $incoming->waktu_sampling
+            ? Carbon::parse($incoming->waktu_sampling)->format('H:i')
+            : ($sampling?->created_at ? Carbon::parse($sampling->created_at)->format('H:i') : '-');
         $namaBahan = $incoming->jenisMaterial?->nama ?? $incoming->jenisIncoming?->nama ?? '-';
         $supplier = $incoming->supplier?->nama ?? '-';
         $noSpb = $incoming->no_spb ?? '-';
@@ -153,7 +156,7 @@ class LaporanPackagingExport implements WithEvents, WithTitle
         }
         $sheet->setCellValue("A{$rK}", 'Kesimpulan :');
         $sheet->mergeCells("A{$rK}:B{$rK}");
-        $sheet->setCellValue("C{$rK}", $check?->mobil_kesimpulan ?? '-');
+        $sheet->setCellValue("C{$rK}", '');
         $sheet->mergeCells("C{$rK}:D{$rK}");
         $rK++;
         $sheet->setCellValue("A{$rK}", 'Catatan : ' . ($check?->mobil_catatan_text ?? '-'));
@@ -212,7 +215,7 @@ class LaporanPackagingExport implements WithEvents, WithTitle
         $rF++;
         $sheet->setCellValue("E{$rF}", 'Sampling (Qty: ' . ($incoming->jumlah_sampel ?? 1) . ')');
         $sheet->mergeCells("E{$rF}:F{$rF}");
-        $sheet->setCellValue("G{$rF}", $jamDatang);
+        $sheet->setCellValue("G{$rF}", $jamSampling);
         $sheet->setCellValue("H{$rF}", '√');
         $rF++;
         $sheet->setCellValue("E{$rF}", 'Re-Sampling (Qty: ' . ($bct?->resampling_count ?? 0) . ')');
@@ -394,6 +397,9 @@ class LaporanPackagingExport implements WithEvents, WithTitle
         $tglDatang = $incoming->tanggal_kedatangan ? Carbon::parse($incoming->tanggal_kedatangan)->format('d/m/Y') : '-';
         $expDate = $incoming->exp_date ? Carbon::parse($incoming->exp_date)->format('d/m/Y') : ($sampling?->exp_date ? Carbon::parse($sampling->exp_date)->format('d/m/Y') : '-');
         $jamDatang = $incoming->jam_kedatangan ? substr((string)$incoming->jam_kedatangan, 0, 5) : '-';
+        $jamSampling = $incoming->waktu_sampling
+            ? Carbon::parse($incoming->waktu_sampling)->format('H:i')
+            : ($sampling?->created_at ? Carbon::parse($sampling->created_at)->format('H:i') : '-');
         $namaBahan = $incoming->jenisMaterial?->nama ?? $incoming->jenisIncoming?->nama ?? '-';
         $supplier = $incoming->supplier?->nama ?? '-';
         $noSpb = $incoming->no_spb ?? '-';
@@ -459,7 +465,7 @@ class LaporanPackagingExport implements WithEvents, WithTitle
         }
         $sheet->setCellValue("A{$rK}", 'Kesimpulan :');
         $sheet->mergeCells("A{$rK}:B{$rK}");
-        $sheet->setCellValue("C{$rK}", $check?->mobil_kesimpulan ?? '-');
+        $sheet->setCellValue("C{$rK}", '');
         $sheet->mergeCells("C{$rK}:D{$rK}");
         $rK++;
         $sheet->setCellValue("A{$rK}", 'Catatan : ' . ($check?->mobil_catatan_text ?? '-'));
@@ -517,7 +523,7 @@ class LaporanPackagingExport implements WithEvents, WithTitle
         $rF++;
         $sheet->setCellValue("E{$rF}", 'Sampling (Qty: ' . ($incoming->jumlah_sampel ?? 1) . ')');
         $sheet->mergeCells("E{$rF}:F{$rF}");
-        $sheet->setCellValue("G{$rF}", $jamDatang);
+        $sheet->setCellValue("G{$rF}", $jamSampling);
         $sheet->setCellValue("H{$rF}", '√');
         $rF++;
         $sheet->setCellValue("E{$rF}", 'Re-Sampling');
@@ -690,6 +696,9 @@ class LaporanPackagingExport implements WithEvents, WithTitle
         $tglDatang = $incoming->tanggal_kedatangan ? Carbon::parse($incoming->tanggal_kedatangan)->format('d/m/Y') : '-';
         $expDate = $incoming->exp_date ? Carbon::parse($incoming->exp_date)->format('d/m/Y') : ($sampling?->exp_date ? Carbon::parse($sampling->exp_date)->format('d/m/Y') : '-');
         $jamDatang = $incoming->jam_kedatangan ? substr((string)$incoming->jam_kedatangan, 0, 5) : '-';
+        $jamSampling = $incoming->waktu_sampling
+            ? Carbon::parse($incoming->waktu_sampling)->format('H:i')
+            : ($sampling?->created_at ? Carbon::parse($sampling->created_at)->format('H:i') : '-');
         $namaBahan = $incoming->jenisMaterial?->nama ?? $incoming->jenisIncoming?->nama ?? '-';
         $supplier = $incoming->supplier?->nama ?? '-';
         $noSpb = $incoming->no_spb ?? '-';
@@ -755,7 +764,7 @@ class LaporanPackagingExport implements WithEvents, WithTitle
         }
         $sheet->setCellValue("A{$rK}", 'Kesimpulan :');
         $sheet->mergeCells("A{$rK}:B{$rK}");
-        $sheet->setCellValue("C{$rK}", $check?->mobil_kesimpulan ?? '-');
+        $sheet->setCellValue("C{$rK}", '');
         $sheet->mergeCells("C{$rK}:D{$rK}");
         $rK++;
         $sheet->setCellValue("A{$rK}", 'Catatan : ' . ($check?->mobil_catatan_text ?? '-'));
@@ -813,7 +822,7 @@ class LaporanPackagingExport implements WithEvents, WithTitle
         $rF++;
         $sheet->setCellValue("E{$rF}", 'Sampling (Qty: ' . ($incoming->jumlah_sampel ?? 1) . ')');
         $sheet->mergeCells("E{$rF}:F{$rF}");
-        $sheet->setCellValue("G{$rF}", $jamDatang);
+        $sheet->setCellValue("G{$rF}", $jamSampling);
         $sheet->setCellValue("H{$rF}", '√');
         $rF++;
         $sheet->setCellValue("E{$rF}", 'Re-Sampling');
