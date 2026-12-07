@@ -287,10 +287,6 @@
                     } finally {
                         isBroadcasting = false;
                     }
-
-                    if (filled > 0) {
-                        showPmToast('success', `Kolom ${labelText} diisi "${firstVal}" ke ${filled + 1} sampel`);
-                    }
                 });
 
                 wrapper.appendChild(span);
@@ -605,10 +601,6 @@
                 } finally {
                     isBroadcasting = false;
                 }
-
-                if (applied > 0) {
-                    showPmToast('success', `Berhasil menempelkan ${applied} nilai ke tabel`);
-                }
             }, true);
         }
 
@@ -636,7 +628,10 @@
             }
 
             if (isRadioOrSelect && val) {
-                showPmToast('success', `${selectedInCol.length} sampel diset "${val}"`, 1400);
+                // Lepas blok otomatis setelah broadcast radio/dropdown agar user bisa langsung mengganti 1 baris tertentu (mis. NOK/NG) tanpa ikut mengubah semua baris lagi
+                tbody.querySelectorAll('.cell-selected, .cell-selected-top, .cell-selected-bottom, .cell-selected-left, .cell-selected-right')
+                    .forEach(cell => cell.classList.remove('cell-selected', 'cell-selected-top', 'cell-selected-bottom', 'cell-selected-left', 'cell-selected-right'));
+                localSelection = null;
             }
         }
 
@@ -693,10 +688,6 @@
                 });
             } finally {
                 isBroadcasting = false;
-            }
-
-            if (filled > 0) {
-                showPmToast('success', `Ctrl+D: ${filled} sel berhasil diisi otomatis`, 1500);
             }
         });
 

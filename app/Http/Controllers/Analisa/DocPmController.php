@@ -19,22 +19,24 @@ class DocPmController extends Controller
     {
         $filterJenis = $request->input('jenis'); // 'karton', 'pouch', 'inner', atau null
 
-        $query = PackagingIncoming::with([
-            'jenisIncoming',
-            'jenisMaterial',
-            'supplier',
-            'uom',
-            'samplingStatus',
-            'packagingKartonSampling.creator',
-            'packagingKartonSampling.updater',
-            'packagingKartonSamplingDraft',
-            'kartonBct',
-            'packagingPouchSampling.creator',
-            'packagingPouchSampling.updater',
-            'packagingPouchSamplingDraft',
-            'packagingInnerOuterSampling.creator',
-            'packagingInnerOuterSampling.updater',
-            'packagingInnerOuterSamplingDraft',
+        $query = PackagingIncoming::select([
+            'id',
+            'no_spb',
+            'tanggal_kedatangan',
+            'jenis_incoming_id',
+            'jenis_material_id',
+            'supplier_id',
+        ])
+        ->with([
+            'jenisIncoming:id,nama',
+            'jenisMaterial:id,nama',
+            'supplier:id,nama',
+            'packagingKartonSampling:id,packaging_incoming_id',
+            'packagingKartonSamplingDraft:id,packaging_incoming_id',
+            'packagingPouchSampling:id,packaging_incoming_id',
+            'packagingPouchSamplingDraft:id,packaging_incoming_id',
+            'packagingInnerOuterSampling:id,packaging_incoming_id',
+            'packagingInnerOuterSamplingDraft:id,packaging_incoming_id',
         ])
         ->orderBy('tanggal_kedatangan', 'desc')
         ->orderBy('id', 'desc');
@@ -51,11 +53,19 @@ class DocPmController extends Controller
             });
         }
 
-        $incomingList = $query->get();
+        $incomingList = $query->limit(150)->get();
 
         $selectedId = $request->input('id');
-        if (!$selectedId || !$incomingList->contains('id', $selectedId)) {
-            // Pilih item pertama yang ada, baik sudah final, draft, maupun incoming baru
+        if ($selectedId && !$incomingList->contains('id', $selectedId)) {
+            $extra = PackagingIncoming::select(['id', 'no_spb', 'tanggal_kedatangan', 'jenis_incoming_id', 'jenis_material_id', 'supplier_id'])
+                ->with(['jenisIncoming:id,nama', 'jenisMaterial:id,nama', 'supplier:id,nama'])
+                ->find($selectedId);
+            if ($extra) {
+                $incomingList->prepend($extra);
+            } else {
+                $selectedId = $incomingList->first()?->id;
+            }
+        } elseif (!$selectedId) {
             $selectedId = $incomingList->first()?->id;
         }
 
@@ -98,6 +108,7 @@ class DocPmController extends Controller
             'packagingInnerOuterSampling.creator',
             'packagingInnerOuterSampling.updater',
             'packagingInnerOuterSamplingDraft',
+            'samplingCheck',
         ])->findOrFail($id);
 
         $namaJenis = strtolower($incoming->jenisIncoming?->nama ?? 'PM');
@@ -139,6 +150,7 @@ class DocPmController extends Controller
             'packagingInnerOuterSampling.creator',
             'packagingInnerOuterSampling.updater',
             'packagingInnerOuterSamplingDraft',
+            'samplingCheck',
         ])->find($id);
 
         if (!$incoming) return null;
@@ -183,6 +195,7 @@ class DocPmController extends Controller
             'isFinal'   => $isFinal,
             'isDraft'   => $isDraft,
             'bct'       => $incoming->kartonBct,
+            'check'     => $incoming->samplingCheck,
         ];
     }
 }

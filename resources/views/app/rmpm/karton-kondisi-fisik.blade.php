@@ -238,8 +238,11 @@
                         </p>
                     </div>
 
-                    <div class="sampling-header-icon">
-                        <i class="mdi mdi-ruler-square"></i>
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        @include('app.rmpm.partials.pm-sampling-trigger')
+                        <div class="sampling-header-icon">
+                            <i class="mdi mdi-ruler-square"></i>
+                        </div>
                     </div>
                 </div>
 
@@ -2791,5 +2794,6 @@ document.addEventListener(
 </script>
 
 @include('app.rmpm.partials.pm-table-block-fill', ['isLocked' => $isLocked])
+@include('app.rmpm.partials.pm-sampling-modals', ['isLocked' => $isLocked])
 
 @endsection

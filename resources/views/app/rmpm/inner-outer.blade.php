@@ -405,25 +405,25 @@
                                                 </span>
                                             </td>
 
-                                            <td>
+                                            <td class="text-nowrap">
                                                 @if ($sudahSampling)
 
-                                                    <div class="d-flex flex-wrap gap-2">
+                                                    <div class="d-inline-flex align-items-center flex-nowrap gap-1">
                                                         <a
                                                             href="{{ route(
                                                                 'doc-pm.index',
                                                                 ['id' => $incoming->id, 'type' => 'inner']
                                                             ) }}"
-                                                            class="btn btn-success btn-sm"
+                                                            class="btn btn-success btn-sm d-inline-flex align-items-center gap-1 text-nowrap"
                                                             title="Export / Form Laporan PM"
                                                         >
-                                                            <i class="mdi mdi-file-document-outline me-1"></i>
-                                                            Export
+                                                            <i class="mdi mdi-file-document-outline"></i>
+                                                            <span>Export</span>
                                                         </a>
 
                                                         <button
                                                             type="button"
-                                                            class="btn btn-primary btn-sm btnInnerOuterQr"
+                                                            class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1 text-nowrap btnInnerOuterQr"
                                                             data-url="{{ route(
                                                                 'rmpm.pm.inner-outer.qrcode',
                                                                 $incoming->id
@@ -431,56 +431,56 @@
                                                             data-spb="{{ $incoming->no_spb }}"
                                                             data-jenis="{{ $incoming->jenisIncoming?->nama ?? 'Inner / Outer' }}"
                                                         >
-                                                            <i class="mdi mdi-qrcode-scan me-1"></i>
-                                                            QR Code
+                                                            <i class="mdi mdi-qrcode-scan"></i>
+                                                            <span>QR Code</span>
                                                         </button>
                                                     </div>
 
                                                 @elseif ($isDraft)
 
-                                                    <div class="d-inline-flex align-items-center gap-1">
+                                                    <div class="d-inline-flex align-items-center flex-nowrap gap-1">
                                                         <a
                                                             href="{{ route(
                                                                 'rmpm.pm.inner-outer.sampling',
                                                                 $incoming
                                                             ) }}"
-                                                            class="btn btn-primary btn-sm"
+                                                            class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1 text-nowrap"
                                                         >
-                                                            <i class="mdi mdi-progress-clock me-1"></i>
-                                                            Lanjutkan
+                                                            <i class="mdi mdi-progress-clock"></i>
+                                                            <span>Lanjutkan</span>
                                                         </a>
 
                                                         <a
                                                             href="{{ route('doc-pm.index', ['id' => $incoming->id, 'type' => 'inner']) }}"
-                                                            class="btn btn-success btn-sm"
+                                                            class="btn btn-success btn-sm d-inline-flex align-items-center gap-1 text-nowrap"
                                                             title="Export / Form Laporan PM"
                                                         >
-                                                            <i class="mdi mdi-file-document-outline me-1"></i>
-                                                            Export
+                                                            <i class="mdi mdi-file-document-outline"></i>
+                                                            <span>Export</span>
                                                         </a>
                                                     </div>
 
                                                 @else
 
-                                                    <div class="d-inline-flex align-items-center gap-1">
+                                                    <div class="d-inline-flex align-items-center flex-nowrap gap-1">
                                                         <a
                                                             href="{{ route(
                                                                 'rmpm.pm.inner-outer.sampling',
                                                                 $incoming
                                                             ) }}"
-                                                            class="btn btn-warning btn-sm"
+                                                            class="btn btn-warning btn-sm d-inline-flex align-items-center gap-1 text-nowrap"
                                                         >
-                                                            <i class="mdi mdi-clock-outline me-1"></i>
-                                                            Mulai Sampling
+                                                            <i class="mdi mdi-clock-outline"></i>
+                                                            <span>Mulai Sampling</span>
                                                         </a>
 
                                                         <a
                                                             href="{{ route('doc-pm.index', ['id' => $incoming->id, 'type' => 'inner']) }}"
-                                                            class="btn btn-success btn-sm"
+                                                            class="btn btn-success btn-sm d-inline-flex align-items-center gap-1 text-nowrap"
                                                             title="Export / Form Laporan PM"
                                                         >
-                                                            <i class="mdi mdi-file-document-outline me-1"></i>
-                                                            Export
+                                                            <i class="mdi mdi-file-document-outline"></i>
+                                                            <span>Export</span>
                                                         </a>
                                                     </div>
 

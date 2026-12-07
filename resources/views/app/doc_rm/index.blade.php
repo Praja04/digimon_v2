@@ -212,30 +212,172 @@
     }
 
     @media print {
-        body * {
-            visibility: hidden;
+        @page {
+            size: landscape;
+            margin: 10mm;
         }
 
-        #printableDocArea,
-        #printableDocArea * {
-            visibility: visible;
+        * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+            color-adjust: exact !important;
         }
 
-        #printableDocArea {
-            position: absolute;
-            left: 0;
-            top: 0;
-            width: 100%;
+        html,
+        body {
+            background: #ffffff !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            height: auto !important;
+            overflow-x: hidden !important;
         }
 
+        body > :not(#layout-wrapper),
+        #preloader,
+        #page-topbar,
+        .app-menu,
+        .navbar-menu,
+        .vertical-overlay,
+        .footer,
+        #back-to-top,
+        .page-title-box,
         .no-print {
             display: none !important;
         }
 
+        #layout-wrapper,
+        .main-content,
+        .page-content,
+        .container-fluid {
+            margin: 0 !important;
+            padding: 0 !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            min-width: 0 !important;
+            overflow: visible !important;
+        }
+
+        #printableDocArea {
+            position: static !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            min-width: 0 !important;
+            margin: 0 !important;
+            padding: 0 !important;
+        }
+
+        .tab-pane:not(.active) {
+            display: none !important;
+        }
+
         .lembar-sheet-card {
-            box-shadow: none;
-            border: 1px solid #000;
-            padding: 10px;
+            box-shadow: none !important;
+            border: 1px solid #1e293b !important;
+            border-radius: 0 !important;
+            padding: 8px 10px !important;
+            margin: 0 !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            min-width: 0 !important;
+            box-sizing: border-box !important;
+        }
+
+        /* Gunakan CSS Grid di print (bebas bug shrink-to-35% Chromium/Edge pada flex + table-responsive) */
+        #printableDocArea .row {
+            display: grid !important;
+            grid-template-columns: 1fr 1fr !important;
+            gap: 10px !important;
+            width: 100% !important;
+            margin-left: 0 !important;
+            margin-right: 0 !important;
+        }
+
+        #printableDocArea .doc-excel-grid {
+            display: grid !important;
+            grid-template-columns: 41% 59% !important;
+            gap: 10px !important;
+        }
+
+        #printableDocArea .signature-block .row {
+            grid-template-columns: repeat(3, 1fr) !important;
+        }
+
+        #printableDocArea .row > [class*="col-"] {
+            width: 100% !important;
+            max-width: 100% !important;
+            min-width: 0 !important;
+            padding-left: 0 !important;
+            padding-right: 0 !important;
+            box-sizing: border-box !important;
+        }
+
+        #printableDocArea .table-responsive {
+            overflow: visible !important;
+            width: 100% !important;
+            max-width: 100% !important;
+        }
+
+        .doc-title-main {
+            font-size: 13pt !important;
+            font-weight: 800 !important;
+            color: #000000 !important;
+            letter-spacing: 0.3px !important;
+            margin-bottom: 4mm !important;
+        }
+
+        .doc-meta-grid {
+            font-size: 8.5pt !important;
+            margin-bottom: 3.5mm !important;
+        }
+
+        .doc-meta-grid th,
+        .doc-meta-grid td {
+            padding: 1mm 2mm !important;
+            line-height: 1.25 !important;
+        }
+
+        .table-doc-excel {
+            width: 100% !important;
+            table-layout: fixed !important;
+            font-size: 7.5pt !important;
+            margin-bottom: 2.5mm !important;
+            page-break-inside: avoid;
+        }
+
+        .table-doc-excel th,
+        .table-doc-excel td {
+            height: auto !important;
+            padding: 0.7mm 1.5mm !important;
+            line-height: 1.2 !important;
+            white-space: normal !important;
+            word-wrap: break-word !important;
+            overflow-wrap: break-word !important;
+        }
+
+        .signature-block {
+            margin-top: 4mm !important;
+            padding-top: 2mm !important;
+            font-size: 8pt !important;
+            page-break-inside: avoid;
+        }
+
+        .signature-block .mb-4 {
+            margin-bottom: 10mm !important;
+        }
+
+        .doc-watermark-no {
+            font-size: 7.5pt !important;
+            margin-top: 2mm !important;
+        }
+
+        .table-doc-excel .th-header {
+            background-color: #dbeafe !important;
+        }
+
+        .table-doc-excel .th-sub {
+            background-color: #eff6ff !important;
         }
 
         .bps-plain-input {
@@ -789,7 +931,7 @@
                         </table>
 
                         {{-- Body: Left (Pengecekan Kedatangan, Fisik, Dokumen, Serah Terima) & Right (Analisis) --}}
-                        <div class="row g-3">
+                        <div class="row g-3 doc-excel-grid">
 
                             {{-- KOLOM KIRI: Kedatangan, Fisik, Dokumen, Serah Terima --}}
                             <div class="col-lg-5">

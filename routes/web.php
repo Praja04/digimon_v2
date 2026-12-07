@@ -22,6 +22,7 @@ use App\Http\Controllers\PackagingIncomingController;
 use App\Http\Controllers\PackagingInnerOuterController;
 use App\Http\Controllers\PackagingKartonController;
 use App\Http\Controllers\PackagingPouchController;
+use App\Http\Controllers\PackagingSamplingCheckController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RecommendationController;
 use App\Http\Controllers\RMPMController;
@@ -436,6 +437,31 @@ Route::middleware(['auth'])->group(function () {
             '/rmpm/pm/pouch/{packagingIncoming}/resume',
             [PackagingPouchController::class, 'resume']
         )->name('rmpm.pm.pouch.resume');
+
+        /*
+|--------------------------------------------------------------------------
+| PACKAGING MATERIAL - MENU SAMPLING PM (KONDISI MOBIL, DOKUMEN, KEMASAN)
+|--------------------------------------------------------------------------
+*/
+        Route::get(
+            '/rmpm/pm/{packagingIncoming}/sampling-check',
+            [PackagingSamplingCheckController::class, 'show']
+        )->name('rmpm.pm.sampling-check.show');
+
+        Route::post(
+            '/rmpm/pm/{packagingIncoming}/sampling-check/mobil',
+            [PackagingSamplingCheckController::class, 'storeMobil']
+        )->name('rmpm.pm.sampling-check.mobil');
+
+        Route::post(
+            '/rmpm/pm/{packagingIncoming}/sampling-check/dokumen',
+            [PackagingSamplingCheckController::class, 'storeDokumen']
+        )->name('rmpm.pm.sampling-check.dokumen');
+
+        Route::post(
+            '/rmpm/pm/{packagingIncoming}/sampling-check/kemasan',
+            [PackagingSamplingCheckController::class, 'storeKemasan']
+        )->name('rmpm.pm.sampling-check.kemasan');
 
         /*
     |--------------------------------------------------------------------------

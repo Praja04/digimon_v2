@@ -26,12 +26,21 @@ class NotificationController extends Controller
             return response()->json(['error' => 'User ID tidak ditemukan di session'], 401);
         }
 
-        $notifications = Notification::where('user_id', $userId)
-            ->where('status', 'unread')
+        $baseQuery = Notification::where('user_id', $userId)
+            ->where('status', 'unread');
+
+        $totalCount = (clone $baseQuery)->count();
+
+        $items = $baseQuery
+            ->select(['id', 'title', 'status_disposition', 'created_at', 'redirect', 'process', 'status'])
             ->orderBy('created_at', 'desc')
+            ->limit(20)
             ->get();
 
-        return response()->json($notifications);
+        return response()->json([
+            'count' => $totalCount,
+            'items' => $items,
+        ]);
     }
 
     public function markAllAsRead()
