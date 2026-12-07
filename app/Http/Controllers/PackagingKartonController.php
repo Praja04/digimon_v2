@@ -860,6 +860,10 @@ class PackagingKartonController extends Controller
 
                     $draft->save();
 
+                    if (! $request->boolean('is_auto_save')) {
+                        $packagingIncoming->update(['waktu_sampling' => now()]);
+                    }
+
                     return [
                         'record' => $draft,
                         'mode' => 'draft',
@@ -881,6 +885,10 @@ class PackagingKartonController extends Controller
                 }
 
                 $sampling->save();
+
+                if (empty($packagingIncoming->waktu_sampling)) {
+                    $packagingIncoming->update(['waktu_sampling' => now()]);
+                }
 
                 $sudahSamplingId =
                     SamplingStatus::query()
