@@ -1196,9 +1196,9 @@
 
 @section('scripts')
 <script>
-    const JENIS = '{{ $identitas->jenis }}';
-    const MAT_CATEGORY = '{{ $identitas->material_category }}';
-    const IDENTITAS_ID = '{{ $identitas->id }}';
+    const JENIS = @json($identitas->jenis ?? '');
+    const MAT_CATEGORY = @json($identitas->material_category ?? '');
+    const IDENTITAS_ID = @json((string) $identitas->id);
     const DRAFT_KEY = `rmpm_analisa_${IDENTITAS_ID}`;
     let SERVER_EXISTING = @json($existingLongTerm ?? null);
     let SERVER_SHORT_TERM = @json($existingShortTerm ?? []);
@@ -3682,28 +3682,31 @@
                 $('#jumlahData').val(sampleCount);
 
                 if (targetType === 'garam-gula') {
-                    if (hasServerData) {
-                        populateExistingGaramGula(sampleCount);
-                    } else if (hasDraftData) {
-                        restoreFromDraft('garam-gula');
+                    if (hasServerData && populateExistingGaramGula(sampleCount)) {
+                        return;
+                    }
+                    if (hasDraftData) {
+                        restoreFromDraft('garam-gula', sampleCount);
                     } else {
                         startForm('garam-gula', sampleCount, 'incoming');
                     }
                     return;
                 } else if (targetType === 'bahan-kering') {
-                    if (hasServerData) {
-                        populateExistingBahanKering(sampleCount);
-                    } else if (hasDraftData) {
-                        restoreFromDraft('bahan-kering');
+                    if (hasServerData && populateExistingBahanKering(sampleCount)) {
+                        return;
+                    }
+                    if (hasDraftData) {
+                        restoreFromDraft('bahan-kering', sampleCount);
                     } else {
                         startForm('bahan-kering', sampleCount, 'incoming');
                     }
                     return;
                 } else if (targetType === 'bahan-cair') {
-                    if (hasServerData) {
-                        populateExistingBahanCair(sampleCount);
-                    } else if (hasDraftData) {
-                        restoreFromDraft('bahan-cair');
+                    if (hasServerData && populateExistingBahanCair(sampleCount)) {
+                        return;
+                    }
+                    if (hasDraftData) {
+                        restoreFromDraft('bahan-cair', sampleCount);
                     } else {
                         startForm('bahan-cair', sampleCount, 'incoming');
                     }
@@ -3844,11 +3847,11 @@
                 }
             } catch (e) {}
 
-            if (SERVER_GARAM_GULA && SERVER_GARAM_GULA.length > 0) {
-                populateExistingGaramGula(inputJumlah);
-            } else if (draft && draft.setup && draft.setup.type === 'garam-gula') {
-                draft.setup.jumlah = inputJumlah;
-                restoreFromDraft('garam-gula');
+            if (SERVER_GARAM_GULA && SERVER_GARAM_GULA.length > 0 && populateExistingGaramGula(inputJumlah)) {
+                return;
+            }
+            if (draft && draft.setup && draft.setup.type === 'garam-gula') {
+                restoreFromDraft('garam-gula', inputJumlah);
             } else {
                 startForm('garam-gula', inputJumlah, 'incoming');
             }
@@ -3865,11 +3868,11 @@
                 }
             } catch (e) {}
 
-            if (SERVER_BAHAN_KERING && SERVER_BAHAN_KERING.length > 0) {
-                populateExistingBahanKering(inputJumlah);
-            } else if (draft && draft.setup && draft.setup.type === 'bahan-kering') {
-                draft.setup.jumlah = inputJumlah;
-                restoreFromDraft('bahan-kering');
+            if (SERVER_BAHAN_KERING && SERVER_BAHAN_KERING.length > 0 && populateExistingBahanKering(inputJumlah)) {
+                return;
+            }
+            if (draft && draft.setup && draft.setup.type === 'bahan-kering') {
+                restoreFromDraft('bahan-kering', inputJumlah);
             } else {
                 startForm('bahan-kering', inputJumlah, 'incoming');
             }
@@ -3886,11 +3889,11 @@
                 }
             } catch (e) {}
 
-            if (SERVER_BAHAN_CAIR && SERVER_BAHAN_CAIR.length > 0) {
-                populateExistingBahanCair(inputJumlah);
-            } else if (draft && draft.setup && draft.setup.type === 'bahan-cair') {
-                draft.setup.jumlah = inputJumlah;
-                restoreFromDraft('bahan-cair');
+            if (SERVER_BAHAN_CAIR && SERVER_BAHAN_CAIR.length > 0 && populateExistingBahanCair(inputJumlah)) {
+                return;
+            }
+            if (draft && draft.setup && draft.setup.type === 'bahan-cair') {
+                restoreFromDraft('bahan-cair', inputJumlah);
             } else {
                 startForm('bahan-cair', inputJumlah, 'incoming');
             }
@@ -3918,8 +3921,7 @@
             } catch (e) {}
 
             if (draft && draft.setup && draft.setup.type === 'short-term' && draft.setup.kategori === catKey) {
-                draft.setup.jumlah = inputJumlah;
-                restoreFromDraft(catKey);
+                restoreFromDraft(catKey, inputJumlah);
             } else {
                 startForm('short-term', inputJumlah, catKey);
             }
@@ -7676,23 +7678,35 @@
         }, 150);
     }
 
-    function restoreFromDraft(targetCat = null) {
+    function restoreFromDraft(targetCat = null, overrideJumlah = null) {
         const cat = targetCat || currentKategori || 'incoming';
         let draft;
         try {
             draft = JSON.parse(localStorage.getItem(getDraftKey(cat)));
             if (!draft) {
                 const legacy = JSON.parse(localStorage.getItem(DRAFT_KEY));
-                if (legacy && legacy.setup && legacy.setup.kategori === cat) draft = legacy;
+                if (legacy && legacy.setup && (legacy.setup.kategori === cat || legacy.setup.type === cat)) {
+                    draft = legacy;
+                }
             }
         } catch (e) {
+            if (['garam-gula', 'bahan-kering', 'bahan-cair'].includes(cat)) {
+                startForm(cat, overrideJumlah || parseInt($('#jumlahData').val()) || 1, 'incoming');
+            }
             return;
         }
-        if (!draft?.setup?.type) return;
+        if (!draft?.setup?.type) {
+            if (['garam-gula', 'bahan-kering', 'bahan-cair'].includes(cat)) {
+                startForm(cat, overrideJumlah || parseInt($('#jumlahData').val()) || 1, 'incoming');
+            }
+            return;
+        }
 
         currentType = draft.setup.type;
-        currentKategori = draft.setup.kategori || cat;
-        currentJumlah = draft.setup.jumlah || categorySampleCounts[cat] || parseInt($('#jumlahData').val()) || 1;
+        currentKategori = draft.setup.kategori || (['garam-gula', 'bahan-kering', 'bahan-cair'].includes(cat) ? 'incoming' : cat);
+        currentJumlah = (overrideJumlah && overrideJumlah > 0)
+            ? overrideJumlah
+            : (draft.setup.jumlah || categorySampleCounts[cat] || parseInt($('#jumlahData').val()) || 1);
         categorySampleCounts[currentKategori] = currentJumlah;
 
         if (draft.existingPhotos && Array.isArray(draft.existingPhotos)) {
