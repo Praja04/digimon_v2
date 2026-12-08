@@ -1757,6 +1757,22 @@
             if (spb && $('#no_spb').val().trim() !== spb) {
                 $('#no_spb').val(spb).addClass('vms-highlight');
             }
+
+            // Saat ganti/pilih SPB baru (bukan mode Edit), kosongkan dulu field dari SPB sebelumnya
+            // agar data yang tidak ketarik otomatis dari VMS tidak tertinggal dari SPB lama.
+            if (!editingIdentitasId) {
+                $('#no_plat').val('');
+                $('#tanggal_kedatangan').val("{{ now()->format('Y-m-d\TH:i') }}");
+                $('#jumlah_kedatangan').val('');
+                $('#lot_batch').val('');
+                $('#exp_date').val('');
+                pendingVmsVendor = null;
+                lastVmsAutoJenis = '';
+                lastVmsAutoSupplier = '';
+                $('#vmsExtraInfo').empty();
+                $('#vmsExtraCol').hide();
+            }
+
             if (d.no_pol) {
                 $('#no_plat').val(d.no_pol).addClass('vms-highlight');
             }
@@ -1773,11 +1789,33 @@
             }
 
             pendingVmsVendor = d.vendor || null;
-            const jenisChanged = d.jenis_bahan ? matchAndSelectVmsJenis(d.jenis_bahan, isExplicitSelect) : false;
-            if (!jenisChanged && pendingVmsVendor) {
-                const vendorToApply = pendingVmsVendor;
-                pendingVmsVendor = null;
-                matchAndSelectVmsSupplier(vendorToApply, isExplicitSelect);
+            const prevJenis = ($('#jenis').val() || '').trim();
+            const jenisMatched = d.jenis_bahan ? matchAndSelectVmsJenis(d.jenis_bahan, true) : false;
+
+            if (!jenisMatched) {
+                if (!editingIdentitasId && prevJenis) {
+                    // Jenis baru tidak cocok/kosong -> reset Jenis, Supplier, dan Asal Bahan (cascade change)
+                    $('#jenis').val('').trigger('change');
+                } else {
+                    if (!editingIdentitasId) {
+                        $('#supplier').val('').trigger('change');
+                        $('#asal_bahan').val('').trigger('change');
+                    }
+                    if (pendingVmsVendor) {
+                        const vendorToApply = pendingVmsVendor;
+                        pendingVmsVendor = null;
+                        matchAndSelectVmsSupplier(vendorToApply, true);
+                    }
+                }
+            } else if (!editingIdentitasId && prevJenis === ($('#jenis').val() || '').trim()) {
+                // Jenis bahan sama dengan SPB sebelumnya -> tetap reset Supplier & Asal Bahan lalu cocokkan vendor baru
+                $('#supplier').val('').trigger('change');
+                $('#asal_bahan').val('').trigger('change');
+                if (pendingVmsVendor) {
+                    const vendorToApply = pendingVmsVendor;
+                    pendingVmsVendor = null;
+                    matchAndSelectVmsSupplier(vendorToApply, true);
+                }
             }
 
             $('#vmsInfoFeedback').html(

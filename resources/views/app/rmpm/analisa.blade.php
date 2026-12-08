@@ -128,7 +128,7 @@
                                 </div>
 
                                 <div class="col-md-3">
-                                    <button type="button" class="btn btn-primary w-100" id="btnMulai" onclick="handleMulai(event)">
+                                    <button type="button" class="btn btn-primary w-100" id="btnMulai">
                                         <i class="ri-play-line me-1"></i> Mulai Input
                                     </button>
                                 </div>
@@ -182,8 +182,8 @@
                                     <span class="badge bg-primary fs-6" id="labelAnalisaType"></span>
                                     <div class="d-flex align-items-center gap-1" id="jumlahSampelBadgeWrapper">
                                         <span class="badge bg-secondary fs-6" id="labelJumlahSampel"></span>
-                                        <button class="btn btn-sm btn-outline-secondary py-0 px-2" id="btnEditJumlah" title="Edit jumlah sampel" style="font-size:12px;line-height:1.8;">
-                                            <i class="ri-edit-line"></i>
+                                        <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" id="btnEditJumlah" title="Ubah jumlah sampel" style="font-size:12px;line-height:1.8;">
+                                            <i class="ri-edit-line me-1"></i> Ubah Jumlah
                                         </button>
                                     </div>
                                     <span id="draftStatusBadge" class="badge bg-warning text-dark fs-6" style="display:none;">
@@ -264,8 +264,8 @@
                                 <div class="d-flex align-items-center gap-2 flex-wrap">
                                     <label class="form-label mb-0 fw-semibold">Ubah Jumlah Sampel:</label>
                                     <input type="number" class="form-control form-control-sm" id="editJumlahInput" min="1" max="50" style="max-width:100px;">
-                                    <button class="btn btn-sm btn-primary" id="btnApplyJumlah">Terapkan</button>
-                                    <button class="btn btn-sm btn-light" id="btnCancelJumlah">Batal</button>
+                                    <button type="button" class="btn btn-sm btn-primary" id="btnApplyJumlah">Terapkan</button>
+                                    <button type="button" class="btn btn-sm btn-light" id="btnCancelJumlah">Batal</button>
                                 </div>
                                 <div class="form-text mt-1">
                                     <strong>
@@ -2981,7 +2981,7 @@
         });
 
         if (IS_ANALIS_FIELD) {
-            $('#btnEditJumlah, .btn-back-to-setup, #btnReset').hide();
+            $('#btnReset').hide();
             $('#btnSimpan').html('<i class="ri-save-line me-1"></i> Simpan Gross Weight');
             $('#btnSimpanDraft').hide();
         } else if (!CAN_GIVE_DISPOSISI) {
@@ -3212,11 +3212,16 @@
                 $form.find('input:not([type="hidden"]):not([name="gross_weight[]"]), textarea').prop('readonly', true).prop('disabled', true);
                 $form.find('select').prop('disabled', true).addClass('select-disabled-locked');
                 $('.organo-cell-container').addClass('organo-locked').css('pointer-events', 'none');
-                $('#btnSimpanDraft, #btnReset, #btnEditJumlah').hide();
+                $('#btnSimpanDraft, #btnReset').hide();
                 if ($('input[name="gross_weight[]"]').length > 0) {
                     $('#btnSimpan').show();
+                    if (!isCurrentFinal()) {
+                        $('#btnEditJumlah, .btn-back-to-setup').show();
+                    } else {
+                        $('#btnEditJumlah, .btn-back-to-setup').hide();
+                    }
                 } else {
-                    $('#btnSimpan').hide();
+                    $('#btnSimpan, #btnEditJumlah').hide();
                 }
             } else {
                 // Organoleptik cells
@@ -3672,8 +3677,8 @@
             const hasServerData = (serverRecords && serverRecords.length > 0);
             const hasDraftData = !!(draft && draft.fields && Object.keys(draft.fields).length > 0);
 
-            // Auto-load if server records or draft exists, or if URL has ?kategori
-            if (hasServerData || hasDraftData || reqKategori) {
+            // Auto-load hanya jika sudah ada data tersimpan di server atau URL punya ?kategori (jangan paksa skip Setup hanya karena localStorage draft kosong)
+            if (hasServerData || reqKategori) {
                 const sampleCount = hasServerData
                     ? serverRecords.length
                     : ((draft && draft.setup && draft.setup.jumlah) ? parseInt(draft.setup.jumlah) : (categorySampleCounts[catCountKey] || 1));
@@ -3946,6 +3951,9 @@
         const savedValues = collectArrayValues();
 
         categorySampleCounts[currentKategori] = newJumlah;
+        if (currentType) {
+            categorySampleCounts[currentType] = newJumlah;
+        }
         currentJumlah = newJumlah;
         $('#jumlahData').val(newJumlah);
         renderAccordion(currentType, currentJumlah);
