@@ -777,8 +777,45 @@
     /* Short-term & Garam-Gula table styles */
     #analisaAccordion .short-term-table-wrapper {
         overflow-x: auto;
+        overflow-y: hidden;
+        -webkit-overflow-scrolling: touch;
+        touch-action: pan-x pan-y;
+        overscroll-behavior-x: contain;
+        scrollbar-width: thin;
         border-radius: 8px;
         border: 1px solid #dee2e6;
+        position: relative;
+    }
+
+    #analisaAccordion .short-term-table-wrapper::-webkit-scrollbar {
+        height: 8px;
+    }
+
+    #analisaAccordion .short-term-table-wrapper::-webkit-scrollbar-track {
+        background: #f1f5f9;
+        border-radius: 4px;
+    }
+
+    #analisaAccordion .short-term-table-wrapper::-webkit-scrollbar-thumb {
+        background: #94a3b8;
+        border-radius: 4px;
+    }
+
+    #analisaAccordion .short-term-table-wrapper::-webkit-scrollbar-thumb:hover {
+        background: #64748b;
+    }
+
+    #analisaAccordion .short-term-table-wrapper table,
+    #analisaAccordion .short-term-table-wrapper td,
+    #analisaAccordion .short-term-table-wrapper th,
+    #analisaAccordion .short-term-table-wrapper input,
+    #analisaAccordion .short-term-table-wrapper select {
+        touch-action: pan-x pan-y;
+    }
+
+    #analisaAccordion .short-term-table-wrapper.is-drag-scrolling {
+        cursor: grabbing !important;
+        user-select: none !important;
     }
 
     #analisaAccordion .analisa-table {
@@ -815,6 +852,11 @@
         color: #3d5afe;
         min-width: 70px;
         text-align: center;
+        position: sticky;
+        left: 0;
+        top: 0;
+        z-index: 4;
+        box-shadow: 2px 0 4px rgba(0, 0, 0, 0.06);
     }
 
     #analisaAccordion .analisa-table tbody tr {
@@ -841,6 +883,18 @@
         font-weight: 600;
         background: #f8f9fa;
         min-width: 70px;
+        position: sticky;
+        left: 0;
+        z-index: 2;
+        box-shadow: 2px 0 4px rgba(0, 0, 0, 0.05);
+    }
+
+    #analisaAccordion .analisa-table tfoot td:first-child {
+        position: sticky;
+        left: 0;
+        z-index: 2;
+        background: #f1f5f9;
+        box-shadow: 2px 0 4px rgba(0, 0, 0, 0.05);
     }
 
     #analisaAccordion .analisa-table tfoot td {
@@ -2079,9 +2133,24 @@
             }
         });
 
-        // Tab switching listener for main actions visibility
+        // Tab switching listener for main actions visibility & real-time Ringkasan sync
         $(document).on('shown.bs.tab', 'button[data-bs-toggle="tab"]', function(e) {
             const target = $(this).attr('data-bs-target') || $(this).data('bs-target');
+            if (target === '#paneRingkasan') {
+                $('#tableLembarKotoran tbody tr').each(function(idx) {
+                    const $r = $(this);
+                    if ($r.find('input[name="timbang_a[]"]').val() || $r.find('input[name="timbang_b[]"]').val()) {
+                        calculateRowKotoran(idx, { skipStats: true });
+                    }
+                });
+                $('#tableLembarKa tbody tr').each(function(idx) {
+                    const $r = $(this);
+                    if ($r.find('input[name="timbang_aa[]"]').val()) {
+                        calculateRowKa(idx, { skipStats: true });
+                    }
+                });
+                calculateStatistics();
+            }
             updateMainFormActionsVisibility(target);
             applyFormLockState();
         });
@@ -2260,7 +2329,7 @@
             saveDraft();
         });
 
-        $(document).on('input change', '.calc-trigger-kotoran', function() {
+        $(document).on('keyup input change', '.calc-trigger-kotoran', function() {
             const rowIdx = $(this).closest('tr').index();
             calculateRowKotoran(rowIdx, { clearIfEmpty: true });
             saveDraft();
@@ -2327,7 +2396,7 @@
             saveDraft();
         });
 
-        $(document).on('input change', '.calc-trigger-ka', function() {
+        $(document).on('keyup input change', '.calc-trigger-ka', function() {
             const rowIdx = $(this).closest('tr').index();
             calculateRowKa(rowIdx, { clearIfEmpty: true });
             saveDraft();
@@ -2828,6 +2897,39 @@
         $(document).on('mousedown', handleDocMouseDown);
         $(document).on('copy', handleTableCopy);
 
+        // Tablet / Simulator Horizontal Drag-to-Scroll on .short-term-table-wrapper
+        let tableDragScroll = null;
+        $(document).on('mousedown', '#analisaAccordion .short-term-table-wrapper', function(e) {
+            if (e.which !== 1) return;
+            const isTabletViewport = window.innerWidth <= 1024;
+            const isReadOnlyTable = IS_ANALIS_FIELD || isCurrentFinal();
+            if (!isTabletViewport && !isReadOnlyTable) return;
+            // Allow interactive clicks on active inputs/selects/buttons unless dragged
+            if ($(e.target).closest('button, a, .btn').length) return;
+            tableDragScroll = {
+                el: this,
+                startX: e.clientX,
+                startScrollLeft: this.scrollLeft,
+                moved: false
+            };
+        });
+        $(document).on('mousemove', function(e) {
+            if (!tableDragScroll) return;
+            const dx = e.clientX - tableDragScroll.startX;
+            if (!tableDragScroll.moved && Math.abs(dx) > 5) {
+                tableDragScroll.moved = true;
+                $(tableDragScroll.el).addClass('is-drag-scrolling');
+            }
+            if (tableDragScroll.moved) {
+                tableDragScroll.el.scrollLeft = tableDragScroll.startScrollLeft - dx;
+            }
+        });
+        $(document).on('mouseup mouseleave', function() {
+            if (!tableDragScroll) return;
+            $(tableDragScroll.el).removeClass('is-drag-scrolling');
+            tableDragScroll = null;
+        });
+
         // Quick Fill Down Column Button Handler
         $(document).on('click', '.btn-fill-col-down', function(e) {
             e.preventDefault();
@@ -2864,7 +2966,7 @@
                 const { skippedFull } = applyGlasswareSequenceFromRow(gwType, 0, startPhys);
                 calculateStatistics();
                 saveDraft();
-                setSelection(0, colIdx, currentJumlah - 1, colIdx, $table);
+                clearSelection();
 
                 const skipNote = skippedFull.length > 0
                     ? ` (melewati penuh/cuci: No. ${skippedFull.slice(0, 4).join(', ')}${skippedFull.length > 4 ? ', ...' : ''})`
@@ -2887,7 +2989,7 @@
 
             calculateStatistics();
             saveDraft();
-            setSelection(0, colIdx, currentJumlah - 1, colIdx, $table);
+            clearSelection();
 
             Swal.fire({
                 toast: true,
@@ -5642,23 +5744,23 @@
         if (!isNaN(a) && !isNaN(b) && a > 0 && b > 0) {
             if (isNaN(t500) || t500 <= 0 || isNaN(t250) || t250 <= 0) {
                 setRingkasanVal('');
-                $badge.removeClass().addClass('badge bg-warning text-dark fs-7').html('<i class="ri-alert-line me-1"></i>Pilih No. Beaker');
+                $badge.removeClass().addClass('badge badge-kotoran-calc bg-warning text-dark fs-7').html('<i class="ri-alert-line me-1"></i>Pilih No. Beaker');
             } else if (a <= t500) {
                 setRingkasanVal('');
-                $badge.removeClass().addClass('badge bg-warning text-dark fs-7').html(`<i class="ri-alert-line me-1"></i>Beaker 500g (${a}g) &le; Tare (${t500.toFixed(2)}g)`);
+                $badge.removeClass().addClass('badge badge-kotoran-calc bg-warning text-dark fs-7').html(`<i class="ri-alert-line me-1"></i>Beaker 500g (${a}g) &le; Tare (${t500.toFixed(2)}g)`);
             } else if (b <= t250) {
                 setRingkasanVal('');
-                $badge.removeClass().addClass('badge bg-warning text-dark fs-7').html(`<i class="ri-alert-line me-1"></i>Beaker 250g (${b}g) &le; Tare (${t250.toFixed(2)}g)`);
+                $badge.removeClass().addClass('badge badge-kotoran-calc bg-warning text-dark fs-7').html(`<i class="ri-alert-line me-1"></i>Beaker 250g (${b}g) &le; Tare (${t250.toFixed(2)}g)`);
             } else {
                 const netA = a - t500;
                 const netB = b - t250;
 
                 if (netA <= 0) {
                     setRingkasanVal('');
-                    $badge.removeClass().addClass('badge bg-warning text-dark fs-7').text('Net Beaker 500g <= 0');
+                    $badge.removeClass().addClass('badge badge-kotoran-calc bg-warning text-dark fs-7').text('Net Beaker 500g <= 0');
                 } else if (netB > netA) {
                     setRingkasanVal('');
-                    $badge.removeClass().addClass('badge bg-warning text-dark fs-7').html(`<i class="ri-alert-line me-1"></i>Anomali (Net B250 ${netB.toFixed(2)}g > Net B500 ${netA.toFixed(2)}g)`);
+                    $badge.removeClass().addClass('badge badge-kotoran-calc bg-warning text-dark fs-7').html(`<i class="ri-alert-line me-1"></i>Anomali (Net B250 ${netB.toFixed(2)}g > Net B500 ${netA.toFixed(2)}g)`);
                 } else {
                     const kotoranVal = ((netA - netB) / netA) * 100;
                     const formatted = kotoranVal.toFixed(2).replace('.', ',');
@@ -5666,11 +5768,11 @@
                     setRingkasanVal(formatted);
 
                     if (kotoranVal > maxKotoran) {
-                        $badge.removeClass().addClass('badge bg-danger fs-7').html(`<i class="ri-error-warning-line me-1"></i>${formatted}% (Over Limit > ${maxKotoranLabel})`);
+                        $badge.removeClass().addClass('badge badge-kotoran-calc bg-danger fs-7').html(`<i class="ri-error-warning-line me-1"></i>${formatted}% (Over Limit > ${maxKotoranLabel})`);
                     } else if (kotoranVal < 0) {
-                        $badge.removeClass().addClass('badge bg-warning text-dark fs-7').html(`<i class="ri-alert-line me-1"></i>${formatted}% (Anomali < 0%)`);
+                        $badge.removeClass().addClass('badge badge-kotoran-calc bg-warning text-dark fs-7').html(`<i class="ri-alert-line me-1"></i>${formatted}% (Anomali < 0%)`);
                     } else {
-                        $badge.removeClass().addClass('badge bg-success fs-7').html(`<i class="ri-checkbox-circle-line me-1"></i>${formatted}% (OK)`);
+                        $badge.removeClass().addClass('badge badge-kotoran-calc bg-success fs-7').html(`<i class="ri-checkbox-circle-line me-1"></i>${formatted}% (OK)`);
                     }
                 }
             }
@@ -5678,7 +5780,7 @@
             if (clearIfEmpty || timbangAStr || timbangBStr) {
                 setRingkasanVal('');
             }
-            $badge.removeClass().addClass('badge bg-light text-muted fs-7').text('-%');
+            $badge.removeClass().addClass('badge badge-kotoran-calc bg-light text-muted fs-7').text('-%');
         }
         if (!skipStats) {
             calculateStatistics();
@@ -5728,15 +5830,15 @@
         if (!isNaN(aa) && aa > 0) {
             if (isNaN(tCawan) || tCawan <= 0) {
                 setRingkasanVal('');
-                $badge.removeClass().addClass('badge bg-warning text-dark fs-7').html('<i class="ri-alert-line me-1"></i>Pilih No. Cawan');
+                $badge.removeClass().addClass('badge badge-ka-calc bg-warning text-dark fs-7').html('<i class="ri-alert-line me-1"></i>Pilih No. Cawan');
             } else if (aa <= tCawan) {
                 setRingkasanVal('');
-                $badge.removeClass().addClass('badge bg-warning text-dark fs-7').html(`<i class="ri-alert-line me-1"></i>AA (${aa}g) &le; Tare (${tCawan.toFixed(2)}g)`);
+                $badge.removeClass().addClass('badge badge-ka-calc bg-warning text-dark fs-7').html(`<i class="ri-alert-line me-1"></i>AA (${aa}g) &le; Tare (${tCawan.toFixed(2)}g)`);
             } else {
                 const netBobot = aa - tCawan;
                 if (netBobot > 5.00) {
                     setRingkasanVal('');
-                    $badge.removeClass().addClass('badge bg-warning text-dark fs-7').html(`<i class="ri-alert-line me-1"></i>Anomali (Net ${netBobot.toFixed(2)}g > 5.00g)`);
+                    $badge.removeClass().addClass('badge badge-ka-calc bg-warning text-dark fs-7').html(`<i class="ri-alert-line me-1"></i>Anomali (Net ${netBobot.toFixed(2)}g > 5.00g)`);
                 } else {
                     const kaVal = ((5.00 - netBobot) / 5.00) * 100;
                     const formatted = kaVal.toFixed(2).replace('.', ',');
@@ -5744,11 +5846,11 @@
                     setRingkasanVal(formatted);
 
                     if (kaVal > maxKa) {
-                        $badge.removeClass().addClass('badge bg-danger fs-7').html(`<i class="ri-error-warning-line me-1"></i>${formatted}% (Over Limit > ${maxKaLabel})`);
+                        $badge.removeClass().addClass('badge badge-ka-calc bg-danger fs-7').html(`<i class="ri-error-warning-line me-1"></i>${formatted}% (Over Limit > ${maxKaLabel})`);
                     } else if (kaVal < 0) {
-                        $badge.removeClass().addClass('badge bg-warning text-dark fs-7').html(`<i class="ri-alert-line me-1"></i>${formatted}% (Anomali < 0%)`);
+                        $badge.removeClass().addClass('badge badge-ka-calc bg-warning text-dark fs-7').html(`<i class="ri-alert-line me-1"></i>${formatted}% (Anomali < 0%)`);
                     } else {
-                        $badge.removeClass().addClass('badge bg-success fs-7').html(`<i class="ri-checkbox-circle-line me-1"></i>${formatted}% (OK)`);
+                        $badge.removeClass().addClass('badge badge-ka-calc bg-success fs-7').html(`<i class="ri-checkbox-circle-line me-1"></i>${formatted}% (OK)`);
                     }
                 }
             }
@@ -5756,7 +5858,7 @@
             if (clearIfEmpty || timbangAaStr) {
                 setRingkasanVal('');
             }
-            $badge.removeClass().addClass('badge bg-light text-muted fs-7').text('-%');
+            $badge.removeClass().addClass('badge badge-ka-calc bg-light text-muted fs-7').text('-%');
         }
         if (!skipStats) {
             calculateStatistics();
@@ -6447,6 +6549,7 @@
     // ─────────────────────────────────────────────
     function handleTableMouseDown(e) {
         if (e.which !== 1) return; // left click only
+        if (window.innerWidth <= 1024) return; // biarkan tablet/simulator geser horizontal tanpa diblok cell-selection
         const $target = $(this);
 
         // Ignore header click if clicking the fill-down button itself

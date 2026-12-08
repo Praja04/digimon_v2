@@ -1435,10 +1435,41 @@
         $('#btnOpenDataCard').on('click', openDataCard);
         $('#btnCloseDataCard').on('click', closeDataCard);
 
-        // Auto buka tabel Data Raw Material jika diarahkan kembali dari halaman ekspor dokumen (?open=data)
+        function saveRmFilterState() {
+            try {
+                sessionStorage.setItem('rm_data_filters', JSON.stringify({
+                    start_date: $('#start_date').val() || '',
+                    end_date: $('#end_date').val() || '',
+                    jenis: $('#filter_jenis').val() || '',
+                    status: $('#filter_status').val() || ''
+                }));
+            } catch (e) {}
+        }
+
+        function restoreRmFilterState() {
+            try {
+                const raw = sessionStorage.getItem('rm_data_filters');
+                if (!raw) return false;
+                const f = JSON.parse(raw);
+                let hasAny = false;
+                if (f.start_date) { $('#start_date').val(f.start_date); hasAny = true; }
+                if (f.end_date) { $('#end_date').val(f.end_date); hasAny = true; }
+                if (f.jenis) { $('#filter_jenis').val(f.jenis).trigger('change'); hasAny = true; }
+                if (f.status) { $('#filter_status').val(f.status); hasAny = true; }
+                return hasAny;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        // Auto buka tabel Data Raw Material jika diarahkan kembali dari Detail Identitas / Ekspor (?open=data)
         const urlParams = new URLSearchParams(window.location.search);
-        if (urlParams.get('open') === 'data' || window.location.hash === '#data' || window.location.hash === '#dataCardDetail') {
+        if (urlParams.get('open') === 'data' || urlParams.get('tab') === 'data' || window.location.hash === '#data' || window.location.hash === '#dataCardDetail') {
+            const restored = restoreRmFilterState();
             openDataCard();
+            if (restored) {
+                setTimeout(function() { table.ajax.reload(); }, 150);
+            }
         }
 
         $('#dataCardDetail').on('shown.bs.collapse', function() {
@@ -1447,7 +1478,17 @@
         });
 
         $('#btnFilter').click(function() {
+            saveRmFilterState();
             table.ajax.reload();
+        });
+
+        $('#filter_status').on('change', function() {
+            saveRmFilterState();
+            table.ajax.reload();
+        });
+
+        $('#btnReset').on('click', function() {
+            try { sessionStorage.removeItem('rm_data_filters'); } catch (e) {}
         });
 
         $('#btnReset').click(function() {
