@@ -315,6 +315,17 @@ class DocRmController extends Controller
         $konfirmasi = $identitas->KonfirmasiKedatangan;
 
         // Sampling kondisi mobil
+        // Gabungkan seluruh keterangan non-kosong dari tiap field Sampling Kondisi Mobil dipisah koma (,)
+        $mobilKetParts = array_values(array_filter([
+            trim((string) ($dataMobil?->keterangan_bersih ?? '')),
+            trim((string) ($dataMobil?->keterangan_kering ?? '')),
+            trim((string) ($dataMobil?->keterangan_benda_asing ?? '')),
+            trim((string) ($dataMobil?->keterangan_cacat ?? '')),
+            trim((string) ($dataMobil?->keterangan_segel ?? '')),
+            trim((string) ($dataMobil?->keterangan_berbau ?? '')),
+        ], fn($v) => $v !== ''));
+        $mobilKeterangan = !empty($mobilKetParts) ? implode(', ', $mobilKetParts) : '-';
+
         $kondisiMobil = [
             'bersih'      => $dataMobil?->bersih === 'yes' ? '√' : ($dataMobil?->bersih === 'no' ? '×' : '-'),
             'kering'      => $dataMobil?->kering === 'yes' ? '√' : ($dataMobil?->kering === 'no' ? '×' : '-'),
@@ -322,7 +333,7 @@ class DocRmController extends Controller
             'berbau'      => $dataMobil?->berbau === 'yes' ? '√' : ($dataMobil?->berbau === 'no' ? '×' : '-'),
             'cacat'       => $dataMobil?->cacat === 'yes' ? '√' : ($dataMobil?->cacat === 'no' ? '×' : '-'),
             'segel'       => $dataMobil?->segel === 'yes' ? '√' : ($dataMobil?->segel === 'no' ? '×' : '-'),
-            'keterangan'  => $dataMobil?->keterangan_bersih ?: ($dataMobil?->keterangan_kering ?: ($dataMobil?->keterangan_benda_asing ?: ($dataMobil?->keterangan_cacat ?: ($dataMobil?->keterangan_segel ?: ($dataMobil?->keterangan_berbau ?: '-'))))),
+            'keterangan'  => $mobilKeterangan,
         ];
 
         // Sampling dokumen

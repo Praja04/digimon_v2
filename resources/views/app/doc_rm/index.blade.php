@@ -276,7 +276,7 @@
             box-shadow: none !important;
             border: 1px solid #1e293b !important;
             border-radius: 0 !important;
-            padding: 8px 10px !important;
+            padding: 10px 14px !important;
             margin: 0 !important;
             width: 100% !important;
             max-width: 100% !important;
@@ -287,7 +287,7 @@
         /* Gunakan CSS Grid di print (bebas bug shrink-to-35% Chromium/Edge pada flex + table-responsive) */
         #printableDocArea .row {
             display: grid !important;
-            grid-template-columns: 1fr 1fr !important;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
             gap: 10px !important;
             width: 100% !important;
             margin-left: 0 !important;
@@ -296,8 +296,9 @@
 
         #printableDocArea .doc-excel-grid {
             display: grid !important;
-            grid-template-columns: 41% 59% !important;
+            grid-template-columns: minmax(0, 41fr) minmax(0, 59fr) !important;
             gap: 10px !important;
+            width: 100% !important;
         }
 
         #printableDocArea .signature-block .row {

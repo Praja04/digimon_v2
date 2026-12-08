@@ -63,7 +63,7 @@ $isSupervisor = in_array($userRoleNorm, ['supervisor', 'head of dapartement', 'h
                 <div class="card">
                     <div class="card-header border-0">
                         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
-                            <a href="{{ route('rmpm.rm') }}" class="btn btn-light">
+                            <a href="{{ route('rmpm.rm', ['open' => 'data']) }}" class="btn btn-light">
                                 <i class="ri-arrow-left-line align-bottom me-1"></i> Kembali
                             </a>
 
@@ -2660,7 +2660,7 @@ $isSupervisor = in_array($userRoleNorm, ['supervisor', 'head of dapartement', 'h
                                 <strong class="text-dark">{{ $identitas->nama_bahan ?: ($identitas->jenis ?? '-') }}</strong>
                             </div>
                             <div class="d-flex align-items-center justify-content-between mb-2">
-                                <span class="text-muted small">No LOT:</span>
+                                <span class="text-muted small">No LOT / Batch:</span>
                                 <span class="badge bg-secondary-subtle text-secondary">{{ $identitas->lot_batch ?: ($identitas->no_lot ?? '-') }}</span>
                             </div>
                             <div class="d-flex align-items-center justify-content-between">
@@ -2707,7 +2707,7 @@ $isSupervisor = in_array($userRoleNorm, ['supervisor', 'head of dapartement', 'h
                                 <strong class="text-dark">{{ $identitas->nama_bahan ?: ($identitas->jenis ?? '-') }}</strong>
                             </div>
                             <div class="d-flex align-items-center justify-content-between mb-2">
-                                <span class="text-muted small">No LOT:</span>
+                                <span class="text-muted small">No LOT / Batch:</span>
                                 <span class="badge bg-secondary-subtle text-secondary">{{ $identitas->lot_batch ?: ($identitas->no_lot ?? '-') }}</span>
                             </div>
                             <div class="d-flex align-items-center justify-content-between">
