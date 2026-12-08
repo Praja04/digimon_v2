@@ -45,6 +45,37 @@
         transform: translateY(1px);
     }
 
+    .btn-pm-copy-col {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 22px;
+        height: 22px;
+        padding: 0;
+        border: 1px solid #cbd5e1;
+        border-radius: 5px;
+        background: #ffffff;
+        color: #0d9488;
+        font-size: 13px;
+        line-height: 1;
+        cursor: pointer;
+        flex-shrink: 0;
+        transition: all 0.15s ease;
+    }
+
+    .btn-pm-copy-col:hover {
+        background: #0d9488;
+        border-color: #0d9488;
+        color: #ffffff;
+    }
+
+    .pm-th-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        flex-shrink: 0;
+    }
+
     .inspection-table td.pm-sample-no,
     .thickness-table td.pm-sample-no {
         cursor: pointer;
@@ -127,7 +158,53 @@
         if (select) return select.value || '';
         const input = td.querySelector('input:not([type="hidden"]):not([type="radio"]):not([type="checkbox"])');
         if (input) return input.value || '';
-        return '';
+        const txt = (td.textContent || '').trim();
+        return txt === '-' ? '' : txt;
+    }
+
+    // Format angka dengan koma desimal agar siap paste langsung ke SAP / Excel Indonesia (identik dengan RM)
+    function formatSapValue(rawVal) {
+        if (rawVal === undefined || rawVal === null) return '';
+        const s = rawVal.toString().trim();
+        if (/^-?\d+\.\d+$/.test(s)) {
+            return s.replace('.', ',');
+        }
+        return s;
+    }
+
+    function copyTextToClipboard(text, onSuccess, onError) {
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(text).then(() => {
+                if (typeof onSuccess === 'function') onSuccess();
+            }).catch(() => fallbackExecCopy(text, onSuccess, onError));
+        } else {
+            fallbackExecCopy(text, onSuccess, onError);
+        }
+    }
+
+    function fallbackExecCopy(text, onSuccess, onError) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.top = '-9999px';
+        ta.style.left = '-9999px';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        ta.setSelectionRange(0, text.length);
+        try {
+            const ok = document.execCommand('copy');
+            if (ok) {
+                if (typeof onSuccess === 'function') onSuccess();
+            } else if (typeof onError === 'function') {
+                onError();
+            }
+        } catch (err) {
+            if (typeof onError === 'function') onError();
+        }
+        document.body.removeChild(ta);
     }
 
     function setCellValue(td, rawVal, opts = {}) {
@@ -232,22 +309,70 @@
             }
         }
 
-        // 2. Inject Fill-Down button (⇓) into every single-column data header (if unlocked)
-        if (!PM_LOCKED) {
-            thead.querySelectorAll('th.th-col').forEach(th => {
-                const colAttr = th.dataset.col;
-                if (!colAttr || !/^\d+$/.test(colAttr)) return;
-                if (th.querySelector('.btn-pm-fill-down')) return;
+        // 2. Inject Copy-Column for SAP button (📋 — selalu aktif baik Draft maupun Final/Locked!)
+        //    and Fill-Down button (⇓ — saat unlocked) into every single-column data header.
+        thead.querySelectorAll('th.th-col').forEach(th => {
+            const colAttr = th.dataset.col;
+            if (!colAttr || !/^\d+$/.test(colAttr)) return;
+            if (th.querySelector('.btn-pm-copy-col')) return;
 
-                const colIndex = parseInt(colAttr, 10);
-                const labelText = th.textContent.trim();
+            const colIndex = parseInt(colAttr, 10);
+            const labelText = th.textContent.trim();
 
-                const wrapper = document.createElement('div');
-                wrapper.className = 'pm-th-inner';
+            const wrapper = document.createElement('div');
+            wrapper.className = 'pm-th-inner';
 
-                const span = document.createElement('span');
-                span.innerHTML = th.innerHTML;
+            const span = document.createElement('span');
+            span.innerHTML = th.innerHTML;
 
+            const actions = document.createElement('span');
+            actions.className = 'pm-th-actions';
+
+            // Tombol Copy Kolom untuk SAP (1 klik salin 1 kolom penuh ke clipboard)
+            const btnCopy = document.createElement('button');
+            btnCopy.type = 'button';
+            btnCopy.className = 'btn-pm-copy-col';
+            btnCopy.dataset.colIdx = String(colIndex);
+            btnCopy.title = `Copy kolom "${labelText}" untuk SAP`;
+            btnCopy.innerHTML = '<i class="mdi mdi-content-copy"></i>';
+
+            btnCopy.addEventListener('mousedown', function (e) {
+                e.stopPropagation();
+            });
+
+            btnCopy.addEventListener('click', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+
+                const rows = Array.from(tbody.querySelectorAll('tr')).filter(tr => !tr.classList.contains('summary-row') && !tr.classList.contains('avg-row'));
+                if (!rows.length) {
+                    showPmToast('warning', `Tidak ada data pada kolom "${labelText}".`);
+                    return;
+                }
+
+                const lines = [];
+                const copiedTds = [];
+                rows.forEach(tr => {
+                    const td = tr.children[colIndex + 1];
+                    if (td) {
+                        lines.push(formatSapValue(getCellValue(td)));
+                        copiedTds.push(td);
+                    }
+                });
+
+                const copyString = lines.join('\r\n');
+                copyTextToClipboard(
+                    copyString,
+                    () => {
+                        copiedTds.forEach(flashCell);
+                    }
+                );
+            });
+
+            actions.appendChild(btnCopy);
+
+            // Tombol Fill-Down (hanya saat unlocked)
+            if (!PM_LOCKED) {
                 const btn = document.createElement('button');
                 btn.type = 'button';
                 btn.className = 'btn-pm-fill-down';
@@ -255,7 +380,6 @@
                 btn.title = `Salin nilai sampel ke-1 ke semua baris (${labelText})`;
                 btn.innerHTML = '<i class="mdi mdi-arrow-down-bold-outline"></i>';
 
-                // Prevent mousedown on button from triggering th drag selection
                 btn.addEventListener('mousedown', function (e) {
                     e.stopPropagation();
                 });
@@ -275,26 +399,25 @@
                         return;
                     }
 
-                    let filled = 0;
                     isBroadcasting = true;
                     try {
                         for (let r = 1; r < rows.length; r++) {
                             const targetTd = rows[r]?.children[colIndex + 1];
-                            if (setCellValue(targetTd, firstVal)) {
-                                filled++;
-                            }
+                            setCellValue(targetTd, firstVal);
                         }
                     } finally {
                         isBroadcasting = false;
                     }
                 });
 
-                wrapper.appendChild(span);
-                wrapper.appendChild(btn);
-                th.innerHTML = '';
-                th.appendChild(wrapper);
-            });
-        }
+                actions.appendChild(btn);
+            }
+
+            wrapper.appendChild(span);
+            wrapper.appendChild(actions);
+            th.innerHTML = '';
+            th.appendChild(wrapper);
+        });
 
         // 3. Built-in Excel-style Block Selection + Copy/Paste for tables that don't have it yet
         let localSelection = null;
@@ -376,7 +499,7 @@
             thead.querySelectorAll('th.th-col').forEach(th => {
                 th.addEventListener('mousedown', function (e) {
                     if (e.which !== 1) return;
-                    if (e.target.closest('.btn-pm-fill-down')) return;
+                    if (e.target.closest('.btn-pm-fill-down, .btn-pm-copy-col')) return;
                     const totalRows = tbody.children.length;
                     const totalCols = getTotalCols();
                     if (!totalRows || !totalCols) return;
@@ -525,26 +648,6 @@
                 }
             });
 
-            // Copy (Ctrl+C) for tables without existing copy handler (capture phase so multi-cell copy takes priority)
-            window.addEventListener('copy', function (e) {
-                if (!localSelection) return;
-                if (localSelection.minRow === localSelection.maxRow && localSelection.minCol === localSelection.maxCol) return;
-                const rows = tbody.querySelectorAll('tr');
-                const lines = [];
-                for (let r = localSelection.minRow; r <= localSelection.maxRow; r++) {
-                    const rowVals = [];
-                    for (let c = localSelection.minCol; c <= localSelection.maxCol; c++) {
-                        rowVals.push(getCellValue(rows[r]?.children[c + 1]));
-                    }
-                    lines.push(rowVals.join('\t'));
-                }
-                if (e.clipboardData) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    e.clipboardData.setData('text/plain', lines.join('\n'));
-                }
-            }, true);
-
             // Paste (Ctrl+V) for tables without existing paste handler
             window.addEventListener('paste', function (e) {
                 if (PM_LOCKED) return;
@@ -603,6 +706,38 @@
                 }
             }, true);
         }
+
+        // 3b. UNIVERSAL SAP COPY (Ctrl+C) FOR ALL PM TABLES (works both unlocked & Final/Locked, per-column or multi-column!)
+        window.addEventListener('copy', function (e) {
+            const selectedTds = Array.from(tbody.querySelectorAll('td.cell-selected'));
+            if (selectedTds.length <= 1) return;
+
+            // Group selected tds by row index in DOM order
+            const rows = Array.from(tbody.querySelectorAll('tr'));
+            const byRow = new Map();
+            selectedTds.forEach(td => {
+                const tr = td.closest('tr');
+                const rIdx = rows.indexOf(tr);
+                if (rIdx < 0) return;
+                if (!byRow.has(rIdx)) byRow.set(rIdx, []);
+                byRow.get(rIdx).push(td);
+            });
+
+            const sortedRowIdxs = Array.from(byRow.keys()).sort((a, b) => a - b);
+            const lines = sortedRowIdxs.map(rIdx => {
+                const tds = byRow.get(rIdx).sort((a, b) => a.cellIndex - b.cellIndex);
+                return tds.map(td => formatSapValue(getCellValue(td))).join('\t');
+            });
+
+            const copyString = lines.join('\r\n');
+            const clipboardData = e.clipboardData || window.clipboardData;
+            if (clipboardData) {
+                e.preventDefault();
+                e.stopPropagation();
+                clipboardData.setData('text/plain', copyString);
+                selectedTds.forEach(flashCell);
+            }
+        }, true);
 
         // 4. UNIVERSAL LIVE BROADCAST AUTO-FILL (ALL 5 PM VIEWS!)
         //    When typing into an input OR clicking a radio/select inside a blocked column/range (.cell-selected),
@@ -691,10 +826,10 @@
             }
         });
 
-        // 6. Focus first input in blocked column when clicking a column header (so user can start typing immediately!)
+        // 6. Focus first input in blocked column when clicking a column header (without selecting single-cell text so Ctrl+C copies the full blocked column!)
         thead.addEventListener('click', function (e) {
             if (PM_LOCKED) return;
-            if (e.target.closest('.btn-pm-fill-down')) return;
+            if (e.target.closest('.btn-pm-fill-down, .btn-pm-copy-col')) return;
             const th = e.target.closest('th.th-col');
             if (!th) return;
             const colAttr = th.dataset.col;
@@ -704,7 +839,6 @@
             const firstInput = firstTd?.querySelector('input:not([type="hidden"]):not([type="radio"]):not([type="checkbox"])');
             if (firstInput && !firstInput.disabled && !firstInput.readOnly) {
                 firstInput.focus();
-                try { firstInput.select(); } catch (err) {}
             }
         });
     }
