@@ -4807,7 +4807,7 @@
                                         if (f.name === 'organo') return `<td><div id="tblOrganoPercent" class="d-flex flex-wrap gap-1 align-items-center">-</div></td>`;
                                         if (f.name === '%nacl') return `<td><span id="tblAvgNacl" class="text-primary fw-bold">-</span></td>`;
                                         if (f.name === 'gross_weight') return `<td><span id="tblAvgWeight" class="text-primary fw-bold">-</span></td>`;
-                                        if (f.type === 'number' && !f.disabled) return `<td><span id="tblAvgDyn_${f.name}" class="text-primary fw-bold">-</span></td>`;
+                                        if (f.type === 'number' && !f.disabled) return `<td><span id="tblAvgDyn_${String(f.name || '').replace(/[^a-zA-Z0-9_-]/g, '_')}" class="text-primary fw-bold">-</span></td>`;
                                         return `<td><span class="text-muted small">-</span></td>`;
                                     }).join('')}
                                 </tr>
@@ -5011,7 +5011,7 @@
                         if (f.name === 'organo') return `<td><div id="tblOrganoPercentGG" class="d-flex flex-wrap gap-1 align-items-center">-</div></td>`;
                         if (f.name === '%nacl') return `<td><span id="tblAvgNaclGG" class="text-primary fw-bold">-</span></td>`;
                         if (f.name === 'gross_weight') return `<td><span id="tblAvgWeightGG" class="text-primary fw-bold">-</span></td>`;
-                        if (f.type === 'number' && !f.disabled) return `<td><span id="tblAvgDyn_${f.name}" class="text-primary fw-bold">-</span></td>`;
+                        if (f.type === 'number' && !f.disabled) return `<td><span id="tblAvgDyn_${String(f.name || '').replace(/[^a-zA-Z0-9_-]/g, '_')}" class="text-primary fw-bold">-</span></td>`;
                         return `<td><span class="text-muted small">-</span></td>`;
                     }).join('')}
                 </tr>
@@ -5869,11 +5869,12 @@
         const activeFields = (currentType === 'short-term') ? SHORT_TERM_FIELDS : GARAM_GULA_FIELDS;
         (activeFields || []).forEach(f => {
             if (!f || f.type !== 'number' || f.disabled) return;
-            const $target = $(`#tblAvgDyn_${f.name}`);
-            if (!$target.length) return;
+            const safeDynId = 'tblAvgDyn_' + String(f.name || '').replace(/[^a-zA-Z0-9_-]/g, '_');
+            const targetEl = document.getElementById(safeDynId);
+            if (!targetEl) return;
             const avgDyn = calcColumnAvg(f.key);
             const unitSuffix = f.unit ? (f.unit === '%' ? '%' : ' ' + f.unit) : '';
-            $target.text(avgDyn !== null ? fmt(avgDyn) + unitSuffix : '-');
+            targetEl.textContent = avgDyn !== null ? fmt(avgDyn) + unitSuffix : '-';
         });
     }
 
