@@ -2416,6 +2416,61 @@
         });
 
         // Glassware Transaction Modal Handlers
+        $(document).on('click', '.btn-reset-glassware-quota', function() {
+            const type = $(this).data('type') || 'cawan';
+            const label = type === 'cawan' ? 'Cawan' : 'Beaker';
+            const maxNo = type === 'cawan' ? 240 : 90;
+
+            Swal.fire({
+                icon: 'question',
+                title: `Reset Kuota ${label}`,
+                html: `
+                    <p class="text-muted small mb-2">
+                        Reset kuota mengembalikan status <strong>${label}</strong> hari ini ke <strong>0 (Bersih)</strong> agar bisa dipakai lagi setelah dicuci, <strong>tanpa menghapus</strong> riwayat hasil analisa.
+                    </p>
+                    <input type="text" id="swalResetGwNomor" class="form-control form-control-sm text-center" placeholder="Kosongkan untuk reset SEMUA, atau isi nomor (misal: 19 atau 19, 20)">
+                    <div class="form-text text-muted" style="font-size:11px;">Rentang nomor ${label}: 1–${maxNo}.</div>
+                `,
+                showCancelButton: true,
+                confirmButtonText: `<i class="ri-refresh-line me-1"></i> Reset ${label}`,
+                cancelButtonText: 'Batal',
+                confirmButtonColor: '#d97706',
+                preConfirm: () => {
+                    return (document.getElementById('swalResetGwNomor')?.value || '').trim();
+                }
+            }).then((result) => {
+                if (!result.isConfirmed) return;
+                const nomor = result.value || '';
+
+                $.ajax({
+                    url: '{{ route("master-glassware.reset-usage") }}',
+                    type: 'POST',
+                    data: {
+                        _token: $('meta[name="csrf-token"]').attr('content'),
+                        type: type,
+                        nomor: nomor
+                    },
+                    success: function(res) {
+                        fetchActiveGlassware();
+                        Swal.fire({
+                            icon: 'success',
+                            title: `Reset ${label} Berhasil`,
+                            text: res.message || `Kuota ${label} berhasil di-reset.`,
+                            timer: 2200,
+                            showConfirmButton: false
+                        });
+                    },
+                    error: function(xhr) {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Gagal Reset',
+                            text: xhr.responseJSON?.message || `Gagal mereset kuota ${label}.`
+                        });
+                    }
+                });
+            });
+        });
+
         $(document).on('click', '.btn-open-glassware-modal', function() {
             const defFilter = $(this).data('default-filter') || 'all';
             currentGwFilter = defFilter;
@@ -4745,6 +4800,9 @@
                                 <button type="button" class="btn btn-sm btn-outline-info py-1 px-2.5 btn-open-glassware-modal" data-default-filter="beaker">
                                     <i class="ri-history-line me-1"></i> Log Transaksi Beaker
                                 </button>
+                                ${!IS_ANALIS_FIELD ? `<button type="button" class="btn btn-sm btn-outline-warning py-1 px-2.5 btn-reset-glassware-quota" data-type="beaker" title="Reset kuota Beaker yang sudah dicuci ke 0 (Bersih)">
+                                    <i class="ri-refresh-line me-1"></i> Reset Beaker
+                                </button>` : ''}
                                 <button type="button" class="btn btn-sm btn-primary py-1 px-2.5 btn-switch-tab" data-target-tab="#paneRingkasan">
                                     <i class="ri-arrow-left-line me-1"></i> Kembali ke Ringkasan
                                 </button>
@@ -4818,6 +4876,9 @@
                                 <button type="button" class="btn btn-sm btn-outline-info py-1 px-2.5 btn-open-glassware-modal" data-default-filter="cawan">
                                     <i class="ri-history-line me-1"></i> Log Transaksi Cawan
                                 </button>
+                                ${!IS_ANALIS_FIELD ? `<button type="button" class="btn btn-sm btn-outline-warning py-1 px-2.5 btn-reset-glassware-quota" data-type="cawan" title="Reset kuota Cawan yang sudah dicuci ke 0 (Bersih)">
+                                    <i class="ri-refresh-line me-1"></i> Reset Cawan
+                                </button>` : ''}
                                 <button type="button" class="btn btn-sm btn-primary py-1 px-2.5 btn-switch-tab" data-target-tab="#paneRingkasan">
                                     <i class="ri-arrow-left-line me-1"></i> Kembali ke Ringkasan
                                 </button>
@@ -5239,6 +5300,9 @@
                                 <button type="button" class="btn btn-sm btn-outline-info py-1 px-2.5 btn-open-glassware-modal" data-default-filter="beaker">
                                     <i class="ri-history-line me-1"></i> Log Transaksi Beaker
                                 </button>
+                                ${!IS_ANALIS_FIELD ? `<button type="button" class="btn btn-sm btn-outline-warning py-1 px-2.5 btn-reset-glassware-quota" data-type="beaker" title="Reset kuota Beaker yang sudah dicuci ke 0 (Bersih)">
+                                    <i class="ri-refresh-line me-1"></i> Reset Beaker
+                                </button>` : ''}
                                 <button type="button" class="btn btn-sm btn-primary py-1 px-2.5 btn-switch-tab" data-target-tab="#paneRingkasan">
                                     <i class="ri-arrow-left-line me-1"></i> Kembali ke Ringkasan
                                 </button>
@@ -5312,6 +5376,9 @@
                                 <button type="button" class="btn btn-sm btn-outline-info py-1 px-2.5 btn-open-glassware-modal" data-default-filter="cawan">
                                     <i class="ri-history-line me-1"></i> Log Transaksi Cawan
                                 </button>
+                                ${!IS_ANALIS_FIELD ? `<button type="button" class="btn btn-sm btn-outline-warning py-1 px-2.5 btn-reset-glassware-quota" data-type="cawan" title="Reset kuota Cawan yang sudah dicuci ke 0 (Bersih)">
+                                    <i class="ri-refresh-line me-1"></i> Reset Cawan
+                                </button>` : ''}
                                 <button type="button" class="btn btn-sm btn-primary py-1 px-2.5 btn-switch-tab" data-target-tab="#paneRingkasan">
                                     <i class="ri-arrow-left-line me-1"></i> Kembali ke Ringkasan
                                 </button>

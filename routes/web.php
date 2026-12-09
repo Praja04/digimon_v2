@@ -1190,6 +1190,11 @@ Route::middleware(['auth'])->group(function () {
             [MasterGlasswareController::class, 'getActiveData']
         )->name('master-glassware.active-data');
 
+        Route::post(
+            'master-data-rm/glassware/reset-usage',
+            [MasterGlasswareController::class, 'resetUsage']
+        )->name('master-glassware.reset-usage');
+
         Route::resource(
             'master-data-rm/glassware',
             MasterGlasswareController::class

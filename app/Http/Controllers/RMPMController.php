@@ -734,54 +734,42 @@ class RMPMController extends Controller
             }
         }
 
-        $beakerQuery = DB::table('analisa_rm_sample_glasswares')
+        $beakerRows = DB::table('analisa_rm_sample_glasswares')
             ->join('analisa_rm_transaksi', 'analisa_rm_sample_glasswares.transaksi_id', '=', 'analisa_rm_transaksi.id')
             ->where(function ($q) {
                 $q->whereDate('analisa_rm_sample_glasswares.updated_at', today())
                   ->orWhereDate('analisa_rm_sample_glasswares.created_at', today());
             })
-            ->whereNotNull('no_beaker')
-            ->where('no_beaker', '!=', '')
-            ->where('analisa_rm_transaksi.id_identitas', '!=', $id);
+            ->whereNotNull('analisa_rm_sample_glasswares.no_beaker')
+            ->where('analisa_rm_sample_glasswares.no_beaker', '!=', '')
+            ->where(function ($q) {
+                $q->whereNotNull('analisa_rm_sample_glasswares.timbang_a')
+                  ->orWhereNotNull('analisa_rm_sample_glasswares.timbang_b');
+            })
+            ->where('analisa_rm_transaksi.id_identitas', '!=', $id)
+            ->select('analisa_rm_sample_glasswares.no_beaker', 'analisa_rm_sample_glasswares.updated_at', 'analisa_rm_sample_glasswares.created_at')
+            ->get();
 
-        $cawanQuery = DB::table('analisa_rm_sample_glasswares')
+        $cawanRows = DB::table('analisa_rm_sample_glasswares')
             ->join('analisa_rm_transaksi', 'analisa_rm_sample_glasswares.transaksi_id', '=', 'analisa_rm_transaksi.id')
             ->where(function ($q) {
                 $q->whereDate('analisa_rm_sample_glasswares.updated_at', today())
                   ->orWhereDate('analisa_rm_sample_glasswares.created_at', today());
             })
-            ->whereNotNull('no_cawan')
-            ->where('no_cawan', '!=', '')
-            ->where('analisa_rm_transaksi.id_identitas', '!=', $id);
+            ->whereNotNull('analisa_rm_sample_glasswares.no_cawan')
+            ->where('analisa_rm_sample_glasswares.no_cawan', '!=', '')
+            ->whereNotNull('analisa_rm_sample_glasswares.timbang_aa')
+            ->where('analisa_rm_transaksi.id_identitas', '!=', $id)
+            ->select('analisa_rm_sample_glasswares.no_cawan', 'analisa_rm_sample_glasswares.updated_at', 'analisa_rm_sample_glasswares.created_at')
+            ->get();
 
-        $totalBeakerToday = (clone $beakerQuery)->count();
-        $totalCawanToday = (clone $cawanQuery)->count();
+        $beakerStats = \App\Http\Controllers\MasterGlasswareController::buildUsageFromRows($beakerRows, 'no_beaker', 'beaker');
+        $cawanStats = \App\Http\Controllers\MasterGlasswareController::buildUsageFromRows($cawanRows, 'no_cawan', 'cawan');
 
-        $beakerUsage = [];
-        $rawBeakerUsage = (clone $beakerQuery)
-            ->select('no_beaker', DB::raw('count(*) as count'))
-            ->groupBy('no_beaker')
-            ->pluck('count', 'no_beaker')
-            ->toArray();
-        foreach ($rawBeakerUsage as $code => $cnt) {
-            $phys = trim(explode('.', (string)$code)[0]);
-            if ($phys !== '') {
-                $beakerUsage[$phys] = ($beakerUsage[$phys] ?? 0) + $cnt;
-            }
-        }
-
-        $cawanUsage = [];
-        $rawCawanUsage = (clone $cawanQuery)
-            ->select('no_cawan', DB::raw('count(*) as count'))
-            ->groupBy('no_cawan')
-            ->pluck('count', 'no_cawan')
-            ->toArray();
-        foreach ($rawCawanUsage as $code => $cnt) {
-            $phys = trim(explode('.', (string)$code)[0]);
-            if ($phys !== '') {
-                $cawanUsage[$phys] = ($cawanUsage[$phys] ?? 0) + $cnt;
-            }
-        }
+        $totalBeakerToday = $beakerStats['total'];
+        $totalCawanToday = $cawanStats['total'];
+        $beakerUsage = $beakerStats['usage'];
+        $cawanUsage = $cawanStats['usage'];
 
         $initialGlassware = [
             'status'     => true,
@@ -1859,22 +1847,31 @@ class RMPMController extends Controller
                     }
                 }
 
-                // 3. Simpan glassware jika ada (hanya untuk tim Lab, bukan QC Field)
-                if ($userRole !== 'analis field' && (!empty($request->no_beaker[$i]) || !empty($request->no_cawan[$i]) || !empty($request->timbang_a[$i]) || !empty($request->timbang_aa[$i]))) {
-                    $glasswaresBatch[] = [
-                        'transaksi_id'     => $transaksi->id,
-                        'sampel_ke'        => $sampelKe,
-                        'no_beaker'        => $this->nullableString($request->no_beaker[$i] ?? null),
-                        'berat_beaker_500' => $this->nullableFloat($request->berat_beaker_500[$i] ?? null),
-                        'berat_beaker_250' => $this->nullableFloat($request->berat_beaker_250[$i] ?? null),
-                        'timbang_a'        => $this->nullableFloat($request->timbang_a[$i] ?? null),
-                        'timbang_b'        => $this->nullableFloat($request->timbang_b[$i] ?? null),
-                        'no_cawan'         => $this->nullableString($request->no_cawan[$i] ?? null),
-                        'berat_cawan'      => $this->nullableFloat($request->berat_cawan[$i] ?? null),
-                        'timbang_aa'       => $this->nullableFloat($request->timbang_aa[$i] ?? null),
-                        'created_at'       => now(),
-                        'updated_at'       => now(),
-                    ];
+                // 3. Simpan glassware HANYA jika alat benar-benar dipakai menimbang (mencegah kuota cawan/beaker habis palsu dari default dropdown)
+                if ($userRole !== 'analis field') {
+                    $timbangAVal = $this->nullableFloat($request->timbang_a[$i] ?? null);
+                    $timbangBVal = $this->nullableFloat($request->timbang_b[$i] ?? null);
+                    $timbangAaVal = $this->nullableFloat($request->timbang_aa[$i] ?? null);
+
+                    $hasBeakerData = ($timbangAVal !== null || $timbangBVal !== null);
+                    $hasCawanData = ($timbangAaVal !== null);
+
+                    if ($hasBeakerData || $hasCawanData) {
+                        $glasswaresBatch[] = [
+                            'transaksi_id'     => $transaksi->id,
+                            'sampel_ke'        => $sampelKe,
+                            'no_beaker'        => $hasBeakerData ? $this->nullableString($request->no_beaker[$i] ?? null) : null,
+                            'berat_beaker_500' => $hasBeakerData ? $this->nullableFloat($request->berat_beaker_500[$i] ?? null) : null,
+                            'berat_beaker_250' => $hasBeakerData ? $this->nullableFloat($request->berat_beaker_250[$i] ?? null) : null,
+                            'timbang_a'        => $timbangAVal,
+                            'timbang_b'        => $timbangBVal,
+                            'no_cawan'         => $hasCawanData ? $this->nullableString($request->no_cawan[$i] ?? null) : null,
+                            'berat_cawan'      => $hasCawanData ? $this->nullableFloat($request->berat_cawan[$i] ?? null) : null,
+                            'timbang_aa'       => $timbangAaVal,
+                            'created_at'       => now(),
+                            'updated_at'       => now(),
+                        ];
+                    }
                 }
             }
 

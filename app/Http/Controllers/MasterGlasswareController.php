@@ -169,6 +169,109 @@ class MasterGlasswareController extends Controller
         }
     }
 
+    public static function getResetStateForToday(): array
+    {
+        $today = today()->format('Y-m-d');
+        $default = [
+            'date'         => $today,
+            'beaker_all'   => null,
+            'cawan_all'    => null,
+            'beaker_items' => [],
+            'cawan_items'  => [],
+        ];
+
+        $path = storage_path('app/glassware_resets.json');
+        if (!file_exists($path)) {
+            return $default;
+        }
+
+        $decoded = json_decode((string) file_get_contents($path), true);
+        if (!is_array($decoded) || ($decoded['date'] ?? null) !== $today) {
+            return $default;
+        }
+
+        return array_merge($default, $decoded);
+    }
+
+    public static function buildUsageFromRows($rows, string $codeCol, string $type): array
+    {
+        $resetState = self::getResetStateForToday();
+        $allResetAt = $resetState[$type . '_all'] ?? null;
+        $itemResets = $resetState[$type . '_items'] ?? [];
+
+        $usage = [];
+        $total = 0;
+
+        foreach ($rows as $row) {
+            $code = (string) ($row->$codeCol ?? '');
+            $phys = trim(explode('.', $code)[0]);
+            if ($phys === '') {
+                continue;
+            }
+
+            $ts = $row->updated_at ?? $row->created_at ?? null;
+            if ($allResetAt && $ts && strtotime((string) $ts) <= strtotime((string) $allResetAt)) {
+                continue;
+            }
+            if (!empty($itemResets[$phys]) && $ts && strtotime((string) $ts) <= strtotime((string) $itemResets[$phys])) {
+                continue;
+            }
+
+            $usage[$phys] = ($usage[$phys] ?? 0) + 1;
+            $total++;
+        }
+
+        return ['usage' => $usage, 'total' => $total];
+    }
+
+    public function resetUsage(Request $request): JsonResponse
+    {
+        $request->validate([
+            'type'  => 'required|in:cawan,beaker',
+            'nomor' => 'nullable|string|max:255',
+        ]);
+
+        $type = $request->input('type');
+        $nomorRaw = trim((string) $request->input('nomor', ''));
+        $state = self::getResetStateForToday();
+        $nowStr = now()->format('Y-m-d H:i:s');
+        $label = $type === 'cawan' ? 'Cawan' : 'Beaker';
+
+        if ($nomorRaw === '') {
+            $state[$type . '_all'] = $nowStr;
+            $state[$type . '_items'] = [];
+            $msg = "Kuota pemakaian semua {$label} hari ini berhasil di-reset ke 0 (Bersih). Data hasil analisa tetap aman.";
+        } else {
+            $parts = preg_split('/[,;\s]+/', $nomorRaw, -1, PREG_SPLIT_NO_EMPTY);
+            $validNums = [];
+            $maxNo = $type === 'cawan' ? 240 : 90;
+            foreach ($parts as $p) {
+                $num = (int) preg_replace('/[^0-9]/', '', $p);
+                if ($num >= 1 && $num <= $maxNo) {
+                    $state[$type . '_items'][(string) $num] = $nowStr;
+                    $validNums[] = $num;
+                }
+            }
+            if (empty($validNums)) {
+                return response()->json([
+                    'status'  => false,
+                    'message' => "Nomor {$label} tidak valid. Masukkan angka antara 1 sampai {$maxNo}.",
+                ], 422);
+            }
+            $validNums = array_values(array_unique($validNums));
+            $msg = "{$label} No. " . implode(', ', $validNums) . " berhasil di-reset ke 0 (Bersih). Data hasil analisa tetap aman.";
+        }
+
+        $path = storage_path('app/glassware_resets.json');
+        @mkdir(dirname($path), 0775, true);
+        file_put_contents($path, json_encode($state, JSON_PRETTY_PRINT));
+
+        return response()->json([
+            'status'  => true,
+            'message' => $msg,
+        ]);
+    }
+
     private function applyTodayGlasswareFilter($query): void
     {
         $query->where(function ($q) {
@@ -214,28 +317,50 @@ class MasterGlasswareController extends Controller
         $beakerAllQuery = DB::table('analisa_rm_sample_glasswares')
             ->join('analisa_rm_transaksi', 'analisa_rm_sample_glasswares.transaksi_id', '=', 'analisa_rm_transaksi.id')
             ->whereNotNull('analisa_rm_sample_glasswares.no_beaker')
-            ->where('analisa_rm_sample_glasswares.no_beaker', '!=', '');
+            ->where('analisa_rm_sample_glasswares.no_beaker', '!=', '')
+            ->where(function ($q) {
+                $q->whereNotNull('analisa_rm_sample_glasswares.timbang_a')
+                  ->orWhereNotNull('analisa_rm_sample_glasswares.timbang_b');
+            });
         $this->applyTodayGlasswareFilter($beakerAllQuery);
 
         $cawanAllQuery = DB::table('analisa_rm_sample_glasswares')
             ->join('analisa_rm_transaksi', 'analisa_rm_sample_glasswares.transaksi_id', '=', 'analisa_rm_transaksi.id')
             ->whereNotNull('analisa_rm_sample_glasswares.no_cawan')
-            ->where('analisa_rm_sample_glasswares.no_cawan', '!=', '');
+            ->where('analisa_rm_sample_glasswares.no_cawan', '!=', '')
+            ->whereNotNull('analisa_rm_sample_glasswares.timbang_aa');
         $this->applyTodayGlasswareFilter($cawanAllQuery);
 
-        $totalAllBeakerToday = (clone $beakerAllQuery)->count();
-        $totalAllCawanToday = (clone $cawanAllQuery)->count();
-        $beakerUsageAll = $this->buildUsageMap($beakerAllQuery, 'analisa_rm_sample_glasswares.no_beaker');
-        $cawanUsageAll = $this->buildUsageMap($cawanAllQuery, 'analisa_rm_sample_glasswares.no_cawan');
+        $beakerAllRows = (clone $beakerAllQuery)
+            ->select('analisa_rm_sample_glasswares.no_beaker', 'analisa_rm_sample_glasswares.updated_at', 'analisa_rm_sample_glasswares.created_at')
+            ->get();
+        $cawanAllRows = (clone $cawanAllQuery)
+            ->select('analisa_rm_sample_glasswares.no_cawan', 'analisa_rm_sample_glasswares.updated_at', 'analisa_rm_sample_glasswares.created_at')
+            ->get();
+
+        $beakerAllStats = self::buildUsageFromRows($beakerAllRows, 'no_beaker', 'beaker');
+        $cawanAllStats = self::buildUsageFromRows($cawanAllRows, 'no_cawan', 'cawan');
+        $totalAllBeakerToday = $beakerAllStats['total'];
+        $totalAllCawanToday = $cawanAllStats['total'];
+        $beakerUsageAll = $beakerAllStats['usage'];
+        $cawanUsageAll = $cawanAllStats['usage'];
 
         if ($excludeIdentitasId) {
-            $beakerQuotaQuery = (clone $beakerAllQuery)->where('analisa_rm_transaksi.id_identitas', '!=', $excludeIdentitasId);
-            $cawanQuotaQuery = (clone $cawanAllQuery)->where('analisa_rm_transaksi.id_identitas', '!=', $excludeIdentitasId);
+            $beakerQuotaRows = (clone $beakerAllQuery)
+                ->where('analisa_rm_transaksi.id_identitas', '!=', $excludeIdentitasId)
+                ->select('analisa_rm_sample_glasswares.no_beaker', 'analisa_rm_sample_glasswares.updated_at', 'analisa_rm_sample_glasswares.created_at')
+                ->get();
+            $cawanQuotaRows = (clone $cawanAllQuery)
+                ->where('analisa_rm_transaksi.id_identitas', '!=', $excludeIdentitasId)
+                ->select('analisa_rm_sample_glasswares.no_cawan', 'analisa_rm_sample_glasswares.updated_at', 'analisa_rm_sample_glasswares.created_at')
+                ->get();
 
-            $totalBeakerToday = (clone $beakerQuotaQuery)->count();
-            $totalCawanToday = (clone $cawanQuotaQuery)->count();
-            $beakerUsage = $this->buildUsageMap($beakerQuotaQuery, 'analisa_rm_sample_glasswares.no_beaker');
-            $cawanUsage = $this->buildUsageMap($cawanQuotaQuery, 'analisa_rm_sample_glasswares.no_cawan');
+            $beakerQuotaStats = self::buildUsageFromRows($beakerQuotaRows, 'no_beaker', 'beaker');
+            $cawanQuotaStats = self::buildUsageFromRows($cawanQuotaRows, 'no_cawan', 'cawan');
+            $totalBeakerToday = $beakerQuotaStats['total'];
+            $totalCawanToday = $cawanQuotaStats['total'];
+            $beakerUsage = $beakerQuotaStats['usage'];
+            $cawanUsage = $cawanQuotaStats['usage'];
         } else {
             $totalBeakerToday = $totalAllBeakerToday;
             $totalCawanToday = $totalAllCawanToday;
