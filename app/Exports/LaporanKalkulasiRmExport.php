@@ -74,7 +74,7 @@ class LaporanKalkulasiSheetExport implements WithEvents, WithTitle
     protected function buildReport(Worksheet $sheet): void
     {
         $sheet->setShowGridlines(true);
-        $sheet->getParent()->getDefaultStyle()->getFont()->setName('Calibri')->setSize(11)->getColor()->setARGB('FF000000');
+        $sheet->getParent()->getDefaultStyle()->getFont()->setName('Calibri')->setSize(12)->getColor()->setARGB('FF000000');
 
         $identitas = $this->identitas;
         $jenisUpper = strtoupper(trim($identitas->jenis ?? 'RM'));
@@ -126,7 +126,7 @@ class LaporanKalkulasiSheetExport implements WithEvents, WithTitle
 
         $sheet->setCellValue('D1', $titleMain);
         $sheet->mergeCells('D1:G1');
-        $sheet->getStyle('D1')->getFont()->setBold(true)->setSize(15)->getColor()->setARGB('FF000000');
+        $sheet->getStyle('D1')->getFont()->setBold(true)->setSize(16)->getColor()->setARGB('FF000000');
         $sheet->getStyle('D1')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
         $sheet->setCellValue('B3', 'Tgl Incoming');

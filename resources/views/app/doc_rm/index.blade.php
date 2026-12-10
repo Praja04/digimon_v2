@@ -20,26 +20,26 @@
     }
 
     .doc-title-main {
-        font-size: 1.5rem;
+        font-size: 1.75rem;
         font-weight: 800;
         letter-spacing: 0.5px;
         color: #000000;
         text-transform: uppercase;
         text-align: center;
-        margin-bottom: 20px;
+        margin-bottom: 18px;
     }
 
     /* Metadata Header Grid */
     .doc-meta-table {
         width: 100%;
-        margin-bottom: 20px;
+        margin-bottom: 18px;
         border-collapse: collapse;
         color: #000000;
     }
 
     .doc-meta-table td {
         padding: 4px 8px;
-        font-size: 0.95rem;
+        font-size: 1.06rem;
         vertical-align: middle;
         color: #000000;
     }
@@ -47,7 +47,7 @@
     .doc-meta-table .meta-label {
         font-weight: 700;
         color: #000000;
-        width: 190px;
+        width: 210px;
     }
 
     .doc-meta-table .meta-val {
@@ -59,7 +59,7 @@
     .doc-meta-grid {
         width: 100%;
         border-collapse: collapse;
-        font-size: 0.92rem;
+        font-size: 1.02rem;
         margin-bottom: 18px;
         color: #000000;
     }
@@ -89,7 +89,7 @@
     .table-kalkulasi {
         width: 100%;
         border-collapse: collapse;
-        font-size: 0.94rem;
+        font-size: 1.06rem;
         background: #ffffff;
         margin-bottom: 0;
         color: #000000;
@@ -98,7 +98,7 @@
     .table-kalkulasi th,
     .table-kalkulasi td {
         border: 1px solid #000000;
-        padding: 6px 8px;
+        padding: 6px 9px;
         vertical-align: middle;
         color: #000000;
     }
@@ -129,7 +129,7 @@
     .table-doc-excel {
         width: 100%;
         border-collapse: collapse;
-        font-size: 0.88rem;
+        font-size: 0.98rem;
         background: #ffffff;
         margin-bottom: 10px;
         color: #000000;
@@ -138,7 +138,7 @@
     .table-doc-excel th,
     .table-doc-excel td {
         border: 1px solid #000000;
-        padding: 4px 6px;
+        padding: 5px 7px;
         vertical-align: middle;
         color: #000000;
     }
@@ -183,7 +183,7 @@
         border: 1px solid #94a3b8 !important;
         border-radius: 4px;
         padding: 4px 10px;
-        font-size: 0.94rem;
+        font-size: 1.05rem;
         font-weight: 700;
         max-width: 220px;
         display: inline-block;
@@ -248,7 +248,7 @@
             overflow-x: hidden !important;
         }
 
-        body > :not(#layout-wrapper),
+        body> :not(#layout-wrapper),
         #preloader,
         #page-topbar,
         .app-menu,
@@ -319,7 +319,7 @@
             grid-template-columns: repeat(3, 1fr) !important;
         }
 
-        #printableDocArea .row > [class*="col-"] {
+        #printableDocArea .row>[class*="col-"] {
             width: 100% !important;
             max-width: 100% !important;
             min-width: 0 !important;
@@ -335,28 +335,33 @@
         }
 
         .doc-title-main {
-            font-size: 13pt !important;
+            font-size: 16pt !important;
             font-weight: 800 !important;
             color: #000000 !important;
             letter-spacing: 0.3px !important;
             margin-bottom: 4mm !important;
         }
 
+        .doc-meta-table td,
         .doc-meta-grid {
-            font-size: 8.5pt !important;
+            font-size: 10pt !important;
             margin-bottom: 3.5mm !important;
         }
 
         .doc-meta-grid th,
         .doc-meta-grid td {
-            padding: 1mm 2mm !important;
+            padding: 1.2mm 2mm !important;
             line-height: 1.25 !important;
+        }
+
+        .table-kalkulasi {
+            font-size: 10.5pt !important;
         }
 
         .table-doc-excel {
             width: 100% !important;
             table-layout: fixed !important;
-            font-size: 7.5pt !important;
+            font-size: 9pt !important;
             margin-bottom: 2.5mm !important;
             page-break-inside: avoid;
         }
@@ -364,8 +369,8 @@
         .table-doc-excel th,
         .table-doc-excel td {
             height: auto !important;
-            padding: 0.7mm 1.5mm !important;
-            line-height: 1.2 !important;
+            padding: 0.9mm 1.5mm !important;
+            line-height: 1.22 !important;
             white-space: normal !important;
             word-wrap: break-word !important;
             overflow-wrap: break-word !important;
@@ -374,7 +379,7 @@
         .signature-block {
             margin-top: 4mm !important;
             padding-top: 2mm !important;
-            font-size: 8pt !important;
+            font-size: 9.5pt !important;
             page-break-inside: avoid;
         }
 
@@ -383,7 +388,7 @@
         }
 
         .doc-watermark-no {
-            font-size: 7.5pt !important;
+            font-size: 9pt !important;
             margin-top: 2mm !important;
         }
 
