@@ -5,19 +5,25 @@
 <style>
     .lembar-sheet-card {
         background: #ffffff;
-        border: 2px solid #334155;
+        border: 2px solid #000000;
         box-shadow: 0 4px 24px rgba(0, 0, 0, 0.08);
         border-radius: 8px;
         padding: 24px;
         position: relative;
         margin-bottom: 35px;
+        color: #000000;
+    }
+
+    .lembar-sheet-card .text-muted,
+    .lembar-sheet-card small {
+        color: #000000 !important;
     }
 
     .doc-title-main {
-        font-size: 1.35rem;
+        font-size: 1.5rem;
         font-weight: 800;
         letter-spacing: 0.5px;
-        color: #0f172a;
+        color: #000000;
         text-transform: uppercase;
         text-align: center;
         margin-bottom: 20px;
@@ -28,50 +34,54 @@
         width: 100%;
         margin-bottom: 20px;
         border-collapse: collapse;
+        color: #000000;
     }
 
     .doc-meta-table td {
         padding: 4px 8px;
-        font-size: 0.88rem;
+        font-size: 0.95rem;
         vertical-align: middle;
+        color: #000000;
     }
 
     .doc-meta-table .meta-label {
-        font-weight: 600;
-        color: #334155;
-        width: 130px;
+        font-weight: 700;
+        color: #000000;
+        width: 190px;
     }
 
     .doc-meta-table .meta-val {
-        font-weight: 500;
-        color: #0f172a;
+        font-weight: 600;
+        color: #000000;
     }
 
     /* Official Metadata Grid Persis Format Dokumen Excel */
     .doc-meta-grid {
         width: 100%;
         border-collapse: collapse;
-        font-size: 0.84rem;
+        font-size: 0.92rem;
         margin-bottom: 18px;
+        color: #000000;
     }
 
     .doc-meta-grid th,
     .doc-meta-grid td {
         border: 1px solid #000000;
-        padding: 4px 8px;
+        padding: 5px 8px;
         vertical-align: middle;
+        color: #000000;
     }
 
     .doc-meta-grid th {
         background-color: #f1f5f9;
-        font-weight: 600;
-        color: #1e293b;
+        font-weight: 700;
+        color: #000000;
         width: 18%;
     }
 
     .doc-meta-grid td {
-        color: #0f172a;
-        font-weight: 500;
+        color: #000000;
+        font-weight: 600;
         width: 32%;
     }
 
@@ -79,16 +89,18 @@
     .table-kalkulasi {
         width: 100%;
         border-collapse: collapse;
-        font-size: 0.84rem;
+        font-size: 0.94rem;
         background: #ffffff;
         margin-bottom: 0;
+        color: #000000;
     }
 
     .table-kalkulasi th,
     .table-kalkulasi td {
         border: 1px solid #000000;
-        padding: 5px 8px;
+        padding: 6px 8px;
         vertical-align: middle;
+        color: #000000;
     }
 
     .table-kalkulasi thead th {
@@ -117,16 +129,18 @@
     .table-doc-excel {
         width: 100%;
         border-collapse: collapse;
-        font-size: 0.80rem;
+        font-size: 0.88rem;
         background: #ffffff;
         margin-bottom: 10px;
+        color: #000000;
     }
 
     .table-doc-excel th,
     .table-doc-excel td {
         border: 1px solid #000000;
-        padding: 3px 6px;
+        padding: 4px 6px;
         vertical-align: middle;
+        color: #000000;
     }
 
     .table-doc-excel .th-header {
@@ -165,12 +179,12 @@
 
     .bps-plain-input {
         background-color: #ffffff !important;
-        color: #0f172a !important;
-        border: 1px solid #cbd5e1 !important;
+        color: #000000 !important;
+        border: 1px solid #94a3b8 !important;
         border-radius: 4px;
         padding: 4px 10px;
-        font-size: 0.88rem;
-        font-weight: 600;
+        font-size: 0.94rem;
+        font-weight: 700;
         max-width: 220px;
         display: inline-block;
         transition: border-color 0.15s ease, box-shadow 0.15s ease;
@@ -188,9 +202,9 @@
     }
 
     .doc-watermark-no {
-        font-size: 0.75rem;
+        font-size: 0.84rem;
         font-weight: 700;
-        color: #475569;
+        color: #000000;
         text-align: right;
         margin-top: 15px;
     }
@@ -546,7 +560,7 @@
 
                         {{-- Title Center --}}
                         <div class="doc-title-main">
-                            {{ $docData['is_gula_tebu'] ? 'GULA TEBU' : 'GULA KELAPA' }}
+                            {{ strtoupper(trim($docData['jenis'] ?? $docData['nama_bahan'] ?? ($docData['is_gula_tebu'] ? 'GULA TEBU' : 'GULA KELAPA'))) }}
                         </div>
 
                         {{-- Header Metadata --}}
@@ -589,7 +603,7 @@
                             <div class="col-md-6">
                                 <table class="doc-meta-table ms-md-auto" style="max-width: 400px;">
                                     <tr>
-                                        <td class="meta-label">Nopol</td>
+                                        <td class="meta-label">No. Mobil / No. Kontainer</td>
                                         <td class="meta-val">: {{ $docData['nopol'] }}</td>
                                     </tr>
                                     <tr>
@@ -863,7 +877,7 @@
 
                                         {{-- Section: Rasa Khas --}}
                                         <tr>
-                                            <td colspan="3" class="section-header">Rasa Khas {{ $docData['is_gula_tebu'] ? 'Gula Tebu' : 'Gula Kelapa' }}</td>
+                                            <td colspan="3" class="section-header">Rasa Khas {{ !empty($docData['jenis']) ? ucwords(strtolower($docData['jenis'])) : ($docData['is_gula_tebu'] ? 'Gula Tebu' : 'Gula Kelapa') }}</td>
                                         </tr>
                                         <tr>
                                             <td>Murni</td>
@@ -924,7 +938,7 @@
                                 <td>: {{ $docData['qty'] }}</td>
                             </tr>
                             <tr>
-                                <th>No. Mobil</th>
+                                <th>No. Mobil / No. Kontainer</th>
                                 <td>: {{ $docData['nopol'] }}</td>
                                 <th>Exp. Date</th>
                                 <td>: {{ $docData['exp_date'] }}</td>
@@ -1101,8 +1115,8 @@
                                         </tr>
                                         <tr>
                                             <td>Sampling 2</td>
-                                            <td class="cell-center">-</td>
-                                            <td class="cell-center">-</td>
+                                            <td class="cell-center">{{ $docData['serah_terima']['jam_sampling_2'] ?? '-' }}</td>
+                                            <td class="cell-center">{{ $docData['serah_terima']['ttd_sampling_2'] ?? '-' }}</td>
                                             <td class="cell-center">-</td>
                                         </tr>
                                         <tr>
@@ -1112,9 +1126,9 @@
                                             <td class="cell-center">-</td>
                                         </tr>
                                         <tr>
-                                            <td>Re-Sampling</td>
-                                            <td class="cell-center">-</td>
-                                            <td class="cell-center">-</td>
+                                            <td>Sampling 2 / Re-Sampling</td>
+                                            <td class="cell-center">{{ $docData['serah_terima']['jam_sampling_2'] ?? ($docData['serah_terima']['jam_resampling'] ?? '-') }}</td>
+                                            <td class="cell-center">{{ $docData['serah_terima']['ttd_sampling_2'] ?? ($docData['serah_terima']['ttd_resampling'] ?? '-') }}</td>
                                             <td class="cell-center">-</td>
                                         </tr>
                                         @else
@@ -1125,9 +1139,9 @@
                                             <td class="cell-center">{{ $docData['serah_terima']['jumlah_sampling'] ?? '-' }}</td>
                                         </tr>
                                         <tr>
-                                            <td>Re-Sampling</td>
-                                            <td class="cell-center">-</td>
-                                            <td class="cell-center">-</td>
+                                            <td>Sampling 2 / Re-Sampling</td>
+                                            <td class="cell-center">{{ $docData['serah_terima']['jam_sampling_2'] ?? ($docData['serah_terima']['jam_resampling'] ?? '-') }}</td>
+                                            <td class="cell-center">{{ $docData['serah_terima']['ttd_sampling_2'] ?? ($docData['serah_terima']['ttd_resampling'] ?? '-') }}</td>
                                             <td class="cell-center">-</td>
                                         </tr>
                                         @endif

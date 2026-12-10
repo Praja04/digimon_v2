@@ -13,8 +13,9 @@ class RMPMStoreRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $this->merge([
-            'no_spb' => $this->no_spb !== null ? trim($this->no_spb) : null,
-            'jenis'  => $this->jenis !== null ? trim($this->jenis) : null,
+            'no_spb'       => $this->no_spb !== null ? trim($this->no_spb) : null,
+            'jenis'        => $this->jenis !== null ? trim($this->jenis) : null,
+            'no_kontainer' => $this->no_kontainer !== null && trim((string) $this->no_kontainer) !== '' ? trim((string) $this->no_kontainer) : null,
         ]);
     }
 
@@ -33,6 +34,7 @@ class RMPMStoreRequest extends FormRequest
             'supplier' => 'required|string',
             'asal_bahan' => 'required|string',
             'no_plat' => 'required|string',
+            'no_kontainer' => 'nullable|string|max:100',
             'no_spb' => [
                 'required',
                 'string',

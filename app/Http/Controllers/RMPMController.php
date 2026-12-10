@@ -571,7 +571,7 @@ class RMPMController extends Controller
         $analisa_long_term_histories = $identitas->analisaLongTermHistories;
         $analisa_rm_loggers = $identitas->analisaRmLoggers;
 
-        $konfirmasi = KonfirmasiKedatangan::with(['diterimaBy', 'dianalisaBy'])
+        $konfirmasi = KonfirmasiKedatangan::with(['diterimaBy', 'dianalisaBy', 'sampling2By', 'analisa2By'])
             ->where('id_identitas', $id)
             ->first();
 
@@ -1040,6 +1040,7 @@ class RMPMController extends Controller
                     'id'                          => $identitas->id,
                     'no_spb'                      => $identitas->no_spb,
                     'no_plat'                     => $identitas->no_plat,
+                    'no_kontainer'                => $identitas->no_kontainer,
                     'tanggal_kedatangan'          => $identitas->tanggal_kedatangan,
                     'tanggal_kedatangan_formatted'=> $identitas->tanggal_kedatangan
                         ? \Carbon\Carbon::parse($identitas->tanggal_kedatangan)->format('Y-m-d\TH:i')
@@ -1164,7 +1165,7 @@ class RMPMController extends Controller
                 'samplingFisikRaw',
             ])->findOrFail($id);
 
-            $konfirmasi = KonfirmasiKedatangan::with(['diterimaBy', 'dianalisaBy'])
+            $konfirmasi = KonfirmasiKedatangan::with(['diterimaBy', 'dianalisaBy', 'sampling2By', 'analisa2By'])
                 ->where('id_identitas', $id)
                 ->first();
 
@@ -1176,20 +1177,30 @@ class RMPMController extends Controller
             $canEditAnalisa = in_array($roleNorm, ['analis rm', 'analis kimia', 'analis mikro', 'foreman', 'supervisor', 'head of dapartement', 'dept head'], true);
 
             $jamSamplingExist = !empty($konfirmasi?->waktu_kedatangan);
+            $jamSampling2Exist = !empty($konfirmasi?->waktu_sampling_2);
             $jamAnalisaExist = !empty($konfirmasi?->waktu_analisa);
+            $jamAnalisa2Exist = !empty($konfirmasi?->waktu_analisa_2);
 
             return response()->json([
                 'status' => 'success',
                 'jam_analisa_exists' => $jamAnalisaExist,
+                'jam_analisa_2_exists' => $jamAnalisa2Exist,
                 'jam_kedatangan_exists' => $jamSamplingExist,
                 'jam_sampling_exists' => $jamSamplingExist,
+                'jam_sampling_2_exists' => $jamSampling2Exist,
                 'jam_analisa' => $konfirmasi?->waktu_analisa ? \Carbon\Carbon::parse($konfirmasi->waktu_analisa)->format('Y-m-d\TH:i') : null,
                 'jam_analisa_formatted' => $konfirmasi?->waktu_analisa ? \Carbon\Carbon::parse($konfirmasi->waktu_analisa)->translatedFormat('d/m/Y H:i') : null,
+                'jam_analisa_2' => $konfirmasi?->waktu_analisa_2 ? \Carbon\Carbon::parse($konfirmasi->waktu_analisa_2)->format('Y-m-d\TH:i') : null,
+                'jam_analisa_2_formatted' => $konfirmasi?->waktu_analisa_2 ? \Carbon\Carbon::parse($konfirmasi->waktu_analisa_2)->translatedFormat('d/m/Y H:i') : null,
                 'jam_kedatangan' => $konfirmasi?->waktu_kedatangan ? \Carbon\Carbon::parse($konfirmasi->waktu_kedatangan)->format('Y-m-d\TH:i') : null,
                 'jam_sampling' => $konfirmasi?->waktu_kedatangan ? \Carbon\Carbon::parse($konfirmasi->waktu_kedatangan)->format('Y-m-d\TH:i') : null,
                 'jam_sampling_formatted' => $konfirmasi?->waktu_kedatangan ? \Carbon\Carbon::parse($konfirmasi->waktu_kedatangan)->translatedFormat('d/m/Y H:i') : null,
+                'jam_sampling_2' => $konfirmasi?->waktu_sampling_2 ? \Carbon\Carbon::parse($konfirmasi->waktu_sampling_2)->format('Y-m-d\TH:i') : null,
+                'jam_sampling_2_formatted' => $konfirmasi?->waktu_sampling_2 ? \Carbon\Carbon::parse($konfirmasi->waktu_sampling_2)->translatedFormat('d/m/Y H:i') : null,
                 'sampling_by' => $konfirmasi?->diterimaBy?->name ?? null,
+                'sampling_2_by' => $konfirmasi?->sampling2By?->name ?? null,
                 'analisa_by' => $konfirmasi?->dianalisaBy?->name ?? null,
+                'analisa_2_by' => $konfirmasi?->analisa2By?->name ?? null,
                 'user_role' => $rawRole,
                 'can_edit_sampling' => $canEditSampling,
                 'can_edit_analisa' => $canEditAnalisa,
@@ -1215,7 +1226,7 @@ class RMPMController extends Controller
             ],
             'tipe' => [
                 'nullable',
-                'in:kedatangan,sampling,analisa',
+                'in:kedatangan,sampling,sampling_2,analisa,analisa_2',
             ],
         ]);
 
@@ -1228,17 +1239,18 @@ class RMPMController extends Controller
         $isSupervisor = in_array($roleNorm, ['supervisor', 'head of dapartement', 'dept head'], true);
 
         $inputTipe = $request->input('tipe', 'sampling');
-        $tipe = ($inputTipe === 'analisa') ? 'analisa' : 'sampling';
+        $isSamplingGroup = in_array($inputTipe, ['kedatangan', 'sampling', 'sampling_2'], true);
+        $isAnalisaGroup = in_array($inputTipe, ['analisa', 'analisa_2'], true);
 
         // Otoritas Gating
-        if ($tipe === 'sampling' && !$isQcField && !$isSupervisor) {
+        if ($isSamplingGroup && !$isQcField && !$isSupervisor) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Akses ditolak: Hanya QC Field (Analis Field) atau Supervisor yang berhak mengonfirmasi Jam Sampling.',
             ], 403);
         }
 
-        if ($tipe === 'analisa' && !$isAnalis && !$isSupervisor) {
+        if ($isAnalisaGroup && !$isAnalis && !$isSupervisor) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Akses ditolak: Hanya Analis Laboratorium atau Supervisor yang berhak mengonfirmasi Jam Selesai Analisa.',
@@ -1247,28 +1259,50 @@ class RMPMController extends Controller
 
         $konfirmasi = KonfirmasiKedatangan::firstOrNew(['id_identitas' => $request->id]);
 
-        if ($tipe === 'analisa') {
+        if ($inputTipe === 'analisa') {
             if (!empty($konfirmasi->waktu_analisa)) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'Jam Selesai Analisa sudah dikonfirmasi dan tidak dapat diubah lagi.',
+                    'message' => 'Jam Selesai Analisa 1 sudah dikonfirmasi dan tidak dapat diubah lagi.',
                 ], 422);
             }
             $konfirmasi->waktu_analisa = $request->jam;
             $konfirmasi->dianalisa_by = $user->id;
             $konfirmasi->save();
-            $message = 'Konfirmasi Jam Selesai Analisa berhasil disimpan.';
+            $message = 'Konfirmasi Jam Selesai Analisa 1 berhasil disimpan.';
+        } elseif ($inputTipe === 'analisa_2') {
+            if (!empty($konfirmasi->waktu_analisa_2)) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Jam Selesai Analisa ke-2 sudah dikonfirmasi dan tidak dapat diubah lagi.',
+                ], 422);
+            }
+            $konfirmasi->waktu_analisa_2 = $request->jam;
+            $konfirmasi->analisa_2_by = $user->id;
+            $konfirmasi->save();
+            $message = 'Konfirmasi Jam Selesai Analisa ke-2 berhasil disimpan.';
+        } elseif ($inputTipe === 'sampling_2') {
+            if (!empty($konfirmasi->waktu_sampling_2)) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Jam Sampling ke-2 sudah dikonfirmasi dan tidak dapat diubah lagi.',
+                ], 422);
+            }
+            $konfirmasi->waktu_sampling_2 = $request->jam;
+            $konfirmasi->sampling_2_by = $user->id;
+            $konfirmasi->save();
+            $message = 'Konfirmasi Jam Sampling ke-2 (STA / Akhir) berhasil disimpan.';
         } else {
             if (!empty($konfirmasi->waktu_kedatangan)) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'Jam Sampling sudah dikonfirmasi dan tidak dapat diubah lagi.',
+                    'message' => 'Jam Sampling 1 (Awal) sudah dikonfirmasi dan tidak dapat diubah lagi.',
                 ], 422);
             }
             $konfirmasi->waktu_kedatangan = $request->jam;
             $konfirmasi->diterima_by = $user->id;
             $konfirmasi->save();
-            $message = 'Konfirmasi Jam Sampling berhasil disimpan.';
+            $message = 'Konfirmasi Jam Sampling 1 (Awal) berhasil disimpan.';
         }
 
         return response()->json([

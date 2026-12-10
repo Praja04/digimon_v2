@@ -56,7 +56,7 @@ class LaporanKalkulasiSheetExport implements WithEvents, WithTitle
         $jenisUpper = strtoupper(trim($this->identitas->jenis ?? 'GULA TEBU'));
         $isGulaKelapa = str_contains($jenisUpper, 'KELAPA') || $jenisUpper === 'GK';
         $isGulaTebu = (str_contains($jenisUpper, 'TEBU') || $jenisUpper === 'GT') && !str_contains($jenisUpper, 'RAFINASI');
-        $cleanTitle = $isGulaTebu ? 'GULA TEBU' : ($isGulaKelapa ? 'GULA KELAPA' : $jenisUpper);
+        $cleanTitle = $jenisUpper !== '' ? $jenisUpper : ($isGulaTebu ? 'GULA TEBU' : ($isGulaKelapa ? 'GULA KELAPA' : 'RM'));
         $titleStr = 'LAPORAN ' . $cleanTitle;
         return substr(preg_replace('/[\:\/\\\?\*\[\]]/', '', $titleStr), 0, 31);
     }
@@ -74,6 +74,7 @@ class LaporanKalkulasiSheetExport implements WithEvents, WithTitle
     protected function buildReport(Worksheet $sheet): void
     {
         $sheet->setShowGridlines(true);
+        $sheet->getParent()->getDefaultStyle()->getFont()->setName('Calibri')->setSize(11)->getColor()->setARGB('FF000000');
 
         $identitas = $this->identitas;
         $jenisUpper = strtoupper(trim($identitas->jenis ?? 'RM'));
@@ -100,7 +101,7 @@ class LaporanKalkulasiSheetExport implements WithEvents, WithTitle
         $jenisUpper = strtoupper(trim($identitas->jenis ?? 'GULA TEBU'));
         $isGulaKelapa = str_contains($jenisUpper, 'KELAPA') || $jenisUpper === 'GK';
         $isGulaTebu = (str_contains($jenisUpper, 'TEBU') || $jenisUpper === 'GT') && !str_contains($jenisUpper, 'RAFINASI');
-        $titleMain = $isGulaTebu ? 'GULA TEBU' : 'GULA KELAPA';
+        $titleMain = $jenisUpper !== '' ? $jenisUpper : ($isGulaTebu ? 'GULA TEBU' : 'GULA KELAPA');
 
         $docCtrl = new DocRmController();
         $docData = $docCtrl->formatDocumentData($identitas);
@@ -125,7 +126,7 @@ class LaporanKalkulasiSheetExport implements WithEvents, WithTitle
 
         $sheet->setCellValue('D1', $titleMain);
         $sheet->mergeCells('D1:G1');
-        $sheet->getStyle('D1')->getFont()->setBold(true)->setSize(14);
+        $sheet->getStyle('D1')->getFont()->setBold(true)->setSize(15)->getColor()->setARGB('FF000000');
         $sheet->getStyle('D1')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
         $sheet->setCellValue('B3', 'Tgl Incoming');
@@ -149,7 +150,7 @@ class LaporanKalkulasiSheetExport implements WithEvents, WithTitle
             $sheet->getStyle('C6')->getFont()->setBold(true)->getColor()->setARGB('FFFFFFFF');
         }
 
-        $sheet->setCellValue('G3', 'Nopol');
+        $sheet->setCellValue('G3', 'No. Mobil / No. Kontainer');
         $sheet->setCellValue('H3', $nopol);
 
         $sheet->setCellValue('G4', 'Qty (kg)');
@@ -437,7 +438,7 @@ class LaporanKalkulasiSheetExport implements WithEvents, WithTitle
 
         // --- RASA KHAS ---
         $rRasa = $rKa + 6;
-        $displayJenisRasa = $isGulaTebu ? 'Gula Tebu' : 'Gula Kelapa';
+        $displayJenisRasa = $jenisUpper !== '' ? ucwords(strtolower($jenisUpper)) : ($isGulaTebu ? 'Gula Tebu' : 'Gula Kelapa');
         $sheet->setCellValue("G{$rRasa}", 'Rasa Khas ' . $displayJenisRasa);
         $sheet->mergeCells("G{$rRasa}:I{$rRasa}");
         $sheet->getStyle("G{$rRasa}:I{$rRasa}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB($subHeaderFill);
@@ -539,7 +540,7 @@ class LaporanKalkulasiSheetExport implements WithEvents, WithTitle
         $sheet->setCellValue('K8', 'Jumlah Kedatangan');
         $sheet->setCellValue('M8', ': ' . $docData['qty']);
 
-        $sheet->setCellValue('B9', 'No. Mobil');
+        $sheet->setCellValue('B9', 'No. Mobil / No. Kontainer');
         $sheet->setCellValue('D9', ': ' . $docData['nopol']);
         $sheet->setCellValue('K9', 'Exp. Date');
         $sheet->setCellValue('M9', ': ' . $docData['exp_date']);
@@ -726,9 +727,9 @@ class LaporanKalkulasiSheetExport implements WithEvents, WithTitle
         $sheet->getStyle("F{$rSt}:H{$rSt}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
         $rSt++;
 
-        $sheet->setCellValue("E{$rSt}", 'Re-Sampling');
-        $sheet->setCellValue("F{$rSt}", '-');
-        $sheet->setCellValue("G{$rSt}", '-');
+        $sheet->setCellValue("E{$rSt}", 'Sampling 2 / Re-Sampling');
+        $sheet->setCellValue("F{$rSt}", $docData['serah_terima']['jam_sampling_2'] ?? ($docData['serah_terima']['jam_resampling'] ?? '-'));
+        $sheet->setCellValue("G{$rSt}", $docData['serah_terima']['ttd_sampling_2'] ?? ($docData['serah_terima']['ttd_resampling'] ?? '-'));
         $sheet->setCellValue("H{$rSt}", '-');
         $sheet->getStyle("F{$rSt}:H{$rSt}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
         $rSt++;
