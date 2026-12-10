@@ -704,6 +704,14 @@
                                         <small class="text-danger errorTanggalKedatangan"></small>
                                     </div>
 
+                                    <div class="col-md-6">
+                                        <label for="no_kontainer" class="form-label">
+                                            Nomor Kontainer
+                                        </label>
+                                        <input type="text" class="form-control" id="no_kontainer" name="no_kontainer" placeholder="Contoh: MSKU1234567">
+                                        <small class="text-danger errorNoKontainer"></small>
+                                    </div>
+
                                     <div class="col-md-6" id="vmsExtraCol" style="display:none;">
                                         <label class="form-label text-muted">
                                             Info Referensi VMS
@@ -1803,6 +1811,7 @@
             // agar data yang tidak ketarik otomatis dari VMS tidak tertinggal dari SPB lama.
             if (!editingIdentitasId) {
                 $('#no_plat').val('');
+                $('#no_kontainer').val('');
                 $('#tanggal_kedatangan').val("{{ now()->format('Y-m-d\TH:i') }}");
                 $('#jumlah_kedatangan').val('');
                 $('#lot_batch').val('');
@@ -2237,6 +2246,7 @@
 
                     $('#no_spb').val(d.no_spb || '');
                     $('#no_plat').val(d.no_plat || '');
+                    $('#no_kontainer').val(d.no_kontainer || '');
                     $('#tanggal_kedatangan').val(d.tanggal_kedatangan_formatted || '');
                     $('#jumlah_kedatangan').val(d.jumlah_kedatangan || '');
                     $('#lot_batch').val(d.lot_batch || '');

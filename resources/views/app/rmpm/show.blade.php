@@ -73,16 +73,28 @@ $isSupervisor = in_array($userRoleNorm, ['supervisor', 'head of dapartement', 'h
                                     <i class="ri-add-line align-bottom me-1"></i> Sampling
                                 </button>
 
-                                {{-- Tombol Konfirmasi Berdasarkan Otoritas Role (Hanya jika belum dikonfirmasi) --}}
+                                {{-- Tombol Konfirmasi Berdasarkan Otoritas Role (Terpisah 1 & ke-2 Opsional) --}}
                                 @if (($isQcField || $isSupervisor) && empty($konfirmasi?->waktu_kedatangan))
-                                <button type="button" class="btn btn-warning" id="btnBukaModalKonfirmasiSampling" title="Konfirmasi Jam Sampling (QC Field)">
-                                    <i class="ri-time-line align-bottom me-1"></i> Konfirmasi Jam Sampling
+                                <button type="button" class="btn btn-warning" id="btnBukaModalKonfirmasiSampling" title="Konfirmasi Jam Sampling 1 / Awal (QC Field)">
+                                    <i class="ri-time-line align-bottom me-1"></i> Konfirmasi Sampling 1
+                                </button>
+                                @endif
+
+                                @if (($isQcField || $isSupervisor) && empty($konfirmasi?->waktu_sampling_2))
+                                <button type="button" class="btn btn-outline-warning" id="btnBukaModalKonfirmasiSampling2" title="Konfirmasi Jam Sampling ke-2: STA / Valve Akhir / Resampling (Opsional)">
+                                    <i class="ri-time-line align-bottom me-1"></i> Konfirmasi Sampling ke-2
                                 </button>
                                 @endif
 
                                 @if (($isAnalisLab || $isSupervisor) && empty($konfirmasi?->waktu_analisa))
-                                <button type="button" class="btn btn-info text-white" id="btnBukaModalKonfirmasiAnalisa" title="Konfirmasi Jam Selesai Analisa (Analis Lab)">
-                                    <i class="ri-flask-line align-bottom me-1"></i> Konfirmasi Selesai Analisa
+                                <button type="button" class="btn btn-info text-white" id="btnBukaModalKonfirmasiAnalisa" title="Konfirmasi Jam Selesai Analisa 1 (Analis Lab)">
+                                    <i class="ri-flask-line align-bottom me-1"></i> Konfirmasi Selesai Analisa 1
+                                </button>
+                                @endif
+
+                                @if (($isAnalisLab || $isSupervisor) && empty($konfirmasi?->waktu_analisa_2))
+                                <button type="button" class="btn btn-outline-info" id="btnBukaModalKonfirmasiAnalisa2" title="Konfirmasi Jam Selesai Analisa ke-2: STA / Akhir / Resampling (Opsional)">
+                                    <i class="ri-flask-line align-bottom me-1"></i> Konfirmasi Selesai Analisa ke-2
                                 </button>
                                 @endif
 
@@ -125,12 +137,12 @@ $isSupervisor = in_array($userRoleNorm, ['supervisor', 'head of dapartement', 'h
                         <div class="d-flex flex-wrap gap-4 align-items-center">
                             <strong class="text-muted"><i class="ri-time-line me-1"></i> Konfirmasi Waktu:</strong>
 
-                            {{-- Status Jam Sampling (QC Field) --}}
+                            {{-- Status Jam Sampling 1 (Awal - QC Field) --}}
                             @if ($konfirmasi && $konfirmasi->waktu_kedatangan)
                             <div class="d-flex align-items-center gap-2">
                                 <span class="badge bg-success-subtle text-success fs-6">
                                     <i class="ri-time-line me-1"></i>
-                                    Jam Sampling: {{ \Carbon\Carbon::parse($konfirmasi->waktu_kedatangan)->format('d M Y, H:i') }} WIB
+                                    Sampling 1 (Awal): {{ \Carbon\Carbon::parse($konfirmasi->waktu_kedatangan)->format('d M Y, H:i') }} WIB
                                 </span>
                                 @if ($konfirmasi->diterimaBy)
                                 <small class="text-muted">
@@ -142,7 +154,7 @@ $isSupervisor = in_array($userRoleNorm, ['supervisor', 'head of dapartement', 'h
                             <div class="d-flex align-items-center gap-2">
                                 <span class="badge bg-warning-subtle text-warning border border-warning-subtle fs-6">
                                     <i class="ri-time-line me-1"></i>
-                                    Jam Sampling: Belum Dikonfirmasi
+                                    Sampling 1 (Awal): Belum Dikonfirmasi
                                 </span>
                                 @if ($isQcField || $isSupervisor)
                                 <a href="javascript:void(0)" class="text-warning small fw-semibold text-decoration-underline ms-1 btn-trigger-sampling" title="Konfirmasi Jam Sampling">
@@ -152,12 +164,33 @@ $isSupervisor = in_array($userRoleNorm, ['supervisor', 'head of dapartement', 'h
                             </div>
                             @endif
 
-                            {{-- Status Jam Selesai Analisa (Analis) --}}
+                            {{-- Status Jam Sampling ke-2 (STA / Akhir / Resampling - Opsional) --}}
+                            @if ($konfirmasi && $konfirmasi->waktu_sampling_2)
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="badge bg-teal-subtle text-success border border-success-subtle fs-6" style="background-color:#e6f9f3 !important; color:#0f766e !important;">
+                                    <i class="ri-time-line me-1"></i>
+                                    Sampling ke-2: {{ \Carbon\Carbon::parse($konfirmasi->waktu_sampling_2)->format('d M Y, H:i') }} WIB
+                                </span>
+                                @if ($konfirmasi->sampling2By)
+                                <small class="text-muted">
+                                    <i class="ri-user-follow-line me-1"></i> {{ $konfirmasi->sampling2By->name }}
+                                </small>
+                                @endif
+                            </div>
+                            @elseif ($konfirmasi && $konfirmasi->waktu_kedatangan && ($isQcField || $isSupervisor))
+                            <div class="d-flex align-items-center gap-1">
+                                <a href="javascript:void(0)" class="badge bg-light text-dark border text-decoration-none py-1.5 px-2 btn-trigger-sampling-2" title="Isi Jam Sampling ke-2 (STA / Valve Akhir / Resampling - Opsional)">
+                                    <i class="ri-add-circle-line text-warning me-1"></i> Sampling ke-2 <span class="text-muted fw-normal">(Opsional)</span>
+                                </a>
+                            </div>
+                            @endif
+
+                            {{-- Status Jam Selesai Analisa 1 (Analis) --}}
                             @if ($konfirmasi && $konfirmasi->waktu_analisa)
                             <div class="d-flex align-items-center gap-2">
                                 <span class="badge bg-info-subtle text-info fs-6">
                                     <i class="ri-flask-line me-1"></i>
-                                    Jam Selesai Analisa: {{ \Carbon\Carbon::parse($konfirmasi->waktu_analisa)->format('d M Y, H:i') }} WIB
+                                    Selesai Analisa 1: {{ \Carbon\Carbon::parse($konfirmasi->waktu_analisa)->format('d M Y, H:i') }} WIB
                                 </span>
                                 @if ($konfirmasi->dianalisaBy)
                                 <small class="text-muted">
@@ -169,13 +202,34 @@ $isSupervisor = in_array($userRoleNorm, ['supervisor', 'head of dapartement', 'h
                             <div class="d-flex align-items-center gap-2">
                                 <span class="badge bg-secondary-subtle text-secondary border fs-6">
                                     <i class="ri-flask-line me-1"></i>
-                                    Jam Selesai Analisa: Belum Dikonfirmasi
+                                    Selesai Analisa 1: Belum Dikonfirmasi
                                 </span>
                                 @if ($isAnalisLab || $isSupervisor)
                                 <a href="javascript:void(0)" class="text-info small fw-semibold text-decoration-underline ms-1 btn-trigger-analisa" title="Konfirmasi Jam Selesai Analisa">
                                     <i class="ri-checkbox-circle-line"></i> Konfirmasi Sekarang
                                 </a>
                                 @endif
+                            </div>
+                            @endif
+
+                            {{-- Status Jam Selesai Analisa ke-2 (Opsional) --}}
+                            @if ($konfirmasi && $konfirmasi->waktu_analisa_2)
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle fs-6">
+                                    <i class="ri-flask-line me-1"></i>
+                                    Selesai Analisa ke-2: {{ \Carbon\Carbon::parse($konfirmasi->waktu_analisa_2)->format('d M Y, H:i') }} WIB
+                                </span>
+                                @if ($konfirmasi->analisa2By)
+                                <small class="text-muted">
+                                    <i class="ri-user-star-line me-1"></i> {{ $konfirmasi->analisa2By->name }}
+                                </small>
+                                @endif
+                            </div>
+                            @elseif ($konfirmasi && $konfirmasi->waktu_analisa && ($isAnalisLab || $isSupervisor))
+                            <div class="d-flex align-items-center gap-1">
+                                <a href="javascript:void(0)" class="badge bg-light text-dark border text-decoration-none py-1.5 px-2 btn-trigger-analisa-2" title="Isi Jam Selesai Analisa ke-2 (Opsional)">
+                                    <i class="ri-add-circle-line text-info me-1"></i> Selesai Analisa ke-2 <span class="text-muted fw-normal">(Opsional)</span>
+                                </a>
                             </div>
                             @endif
                         </div>
@@ -227,6 +281,12 @@ $isSupervisor = in_array($userRoleNorm, ['supervisor', 'head of dapartement', 'h
                                         <div class="border rounded p-2 bg-light">
                                             <div class="text-muted small">Truck</div>
                                             <div class="fw-semibold">{{ $identitas->no_plat }}</div>
+                                        </div>
+                                    </div>
+                                    <div class="col-6 col-lg">
+                                        <div class="border rounded p-2 bg-light">
+                                            <div class="text-muted small">Nomor Kontainer</div>
+                                            <div class="fw-semibold">{{ $identitas->no_kontainer ?: '-' }}</div>
                                         </div>
                                     </div>
                                     <div class="col-6 col-lg">
@@ -2527,6 +2587,17 @@ $isSupervisor = in_array($userRoleNorm, ['supervisor', 'head of dapartement', 'h
                             </div>
 
                             <div class="col-md-6">
+                                <label for="edit_identitas_no_kontainer" class="form-label fw-semibold">
+                                    Nomor Kontainer
+                                </label>
+                                <input type="text" class="form-control" id="edit_identitas_no_kontainer"
+                                    name="no_kontainer"
+                                    value="{{ $identitas->no_kontainer }}"
+                                    placeholder="Contoh: MSKU1234567">
+                                <div class="invalid-feedback" id="err_edit_no_kontainer"></div>
+                            </div>
+
+                            <div class="col-md-6">
                                 <label for="edit_identitas_jenis" class="form-label fw-semibold">
                                     Jenis Bahan <span class="text-danger">*</span>
                                 </label>
@@ -2670,17 +2741,45 @@ $isSupervisor = in_array($userRoleNorm, ['supervisor', 'head of dapartement', 'h
                         </div>
                     </div>
 
-                    <div class="mb-3">
-                        <label for="jamSamplingInput" class="form-label fw-semibold small text-muted">Tanggal & Jam Sampling</label>
-                        <input type="datetime-local" class="form-control" id="jamSamplingInput">
+                    {{-- Bagian 1: Sampling 1 (Sampling Awal) --}}
+                    <div id="sectionSampling1" class="border rounded p-3 mb-0 bg-white">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <label for="jamSamplingInput" class="form-label fw-bold small text-dark mb-0">
+                                <i class="ri-number-1 text-warning me-1"></i> Sampling 1 (Sampling Awal)
+                            </label>
+                            <span class="badge bg-warning-subtle text-warning">Utama</span>
+                        </div>
+                        <div class="input-group input-group-sm">
+                            <input type="datetime-local" class="form-control" id="jamSamplingInput">
+                            <button type="button" class="btn btn-warning fw-semibold" id="btnSimpanSampling">
+                                <i class="ri-save-line me-1"></i> Simpan Sampling 1
+                            </button>
+                        </div>
                         <div class="mt-2 small" id="jamSamplingStatus"></div>
+                    </div>
+
+                    {{-- Bagian 2: Sampling ke-2 (STA / Valve Akhir / Resampling - Opsional) --}}
+                    <div id="sectionSampling2" class="border rounded p-3 mb-0 bg-light bg-opacity-50" style="display:none;">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <label for="jamSampling2Input" class="form-label fw-bold small text-dark mb-0">
+                                <i class="ri-number-2 text-success me-1"></i> Sampling ke-2 (STA / Akhir / Resampling)
+                            </label>
+                            <span class="badge bg-light text-muted border">Opsional</span>
+                        </div>
+                        <div class="input-group input-group-sm">
+                            <input type="datetime-local" class="form-control" id="jamSampling2Input">
+                            <button type="button" class="btn btn-outline-secondary btn-set-now" data-target="#jamSampling2Input" title="Isi waktu saat ini">
+                                <i class="ri-time-line"></i>
+                            </button>
+                            <button type="button" class="btn btn-success fw-semibold" id="btnSimpanSampling2">
+                                <i class="ri-save-line me-1"></i> Simpan Sampling ke-2
+                            </button>
+                        </div>
+                        <div class="mt-2 small" id="jamSampling2Status"></div>
                     </div>
                 </div>
                 <div class="modal-footer bg-light py-2">
-                    <button type="button" class="btn btn-sm btn-light" data-bs-dismiss="modal">Tutup</button>
-                    <button type="button" class="btn btn-sm btn-warning fw-semibold" id="btnSimpanSampling">
-                        <i class="ri-save-line me-1"></i> Simpan Jam Sampling
-                    </button>
+                    <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Tutup</button>
                 </div>
             </div>
         </div>
@@ -2717,17 +2816,45 @@ $isSupervisor = in_array($userRoleNorm, ['supervisor', 'head of dapartement', 'h
                         </div>
                     </div>
 
-                    <div class="mb-3">
-                        <label for="jamAnalisaInput" class="form-label fw-semibold small text-muted">Tanggal & Jam Selesai Analisa</label>
-                        <input type="datetime-local" class="form-control" id="jamAnalisaInput">
+                    {{-- Bagian 1: Selesai Analisa 1 --}}
+                    <div id="sectionAnalisa1" class="border rounded p-3 mb-0 bg-white">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <label for="jamAnalisaInput" class="form-label fw-bold small text-dark mb-0">
+                                <i class="ri-number-1 text-info me-1"></i> Selesai Analisa 1 (Sampling Awal)
+                            </label>
+                            <span class="badge bg-info-subtle text-info">Utama</span>
+                        </div>
+                        <div class="input-group input-group-sm">
+                            <input type="datetime-local" class="form-control" id="jamAnalisaInput">
+                            <button type="button" class="btn btn-info text-white fw-semibold" id="btnSimpanAnalisa">
+                                <i class="ri-save-line me-1"></i> Simpan Analisa 1
+                            </button>
+                        </div>
                         <div class="mt-2 small" id="jamAnalisaStatus"></div>
+                    </div>
+
+                    {{-- Bagian 2: Selesai Analisa ke-2 (Opsional) --}}
+                    <div id="sectionAnalisa2" class="border rounded p-3 mb-0 bg-light bg-opacity-50" style="display:none;">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <label for="jamAnalisa2Input" class="form-label fw-bold small text-dark mb-0">
+                                <i class="ri-number-2 text-primary me-1"></i> Selesai Analisa ke-2 (STA / Akhir / Resampling)
+                            </label>
+                            <span class="badge bg-light text-muted border">Opsional</span>
+                        </div>
+                        <div class="input-group input-group-sm">
+                            <input type="datetime-local" class="form-control" id="jamAnalisa2Input">
+                            <button type="button" class="btn btn-outline-secondary btn-set-now" data-target="#jamAnalisa2Input" title="Isi waktu saat ini">
+                                <i class="ri-time-line"></i>
+                            </button>
+                            <button type="button" class="btn btn-primary fw-semibold" id="btnSimpanAnalisa2">
+                                <i class="ri-save-line me-1"></i> Simpan Analisa ke-2
+                            </button>
+                        </div>
+                        <div class="mt-2 small" id="jamAnalisa2Status"></div>
                     </div>
                 </div>
                 <div class="modal-footer bg-light py-2">
-                    <button type="button" class="btn btn-sm btn-light" data-bs-dismiss="modal">Tutup</button>
-                    <button type="button" class="btn btn-sm btn-info text-white fw-semibold" id="btnSimpanAnalisa">
-                        <i class="ri-save-line me-1"></i> Simpan Jam Selesai Analisa
-                    </button>
+                    <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Tutup</button>
                 </div>
             </div>
         </div>
@@ -3119,7 +3246,7 @@ $isSupervisor = in_array($userRoleNorm, ['supervisor', 'head of dapartement', 'h
                     type: 'GET',
                     dataType: 'json',
                     success: function(r) {
-                        // Populate Jam Sampling
+                        // Populate Jam Sampling 1 (Awal)
                         if ($('#jamSamplingInput').length) {
                             $('#jamSamplingInput').val(r.jam_sampling || defaultNow);
                             if (r.jam_sampling_exists) {
@@ -3138,7 +3265,28 @@ $isSupervisor = in_array($userRoleNorm, ['supervisor', 'head of dapartement', 'h
                             }
                         }
 
-                        // Populate Jam Selesai Analisa
+                        // Populate Jam Sampling ke-2 (Opsional: STA / Akhir / Resampling)
+                        if ($('#jamSampling2Input').length) {
+                            $('#jamSampling2Input').val(r.jam_sampling_2 || '');
+                            if (r.jam_sampling_2_exists) {
+                                $('#jamSampling2Input').prop('disabled', true);
+                                $('#btnSimpanSampling2').hide();
+                                $('.btn-set-now[data-target="#jamSampling2Input"]').hide();
+                            } else {
+                                $('#jamSampling2Input').prop('disabled', false);
+                                $('#btnSimpanSampling2').show();
+                                $('.btn-set-now[data-target="#jamSampling2Input"]').show();
+                            }
+                        }
+                        if ($('#jamSampling2Status').length) {
+                            if (r.jam_sampling_2_exists) {
+                                $('#jamSampling2Status').html(`<span class="text-success"><i class="ri-checkbox-circle-fill me-1"></i> Dikonfirmasi oleh: <strong>${r.sampling_2_by || 'QC Field'}</strong> (${r.jam_sampling_2_formatted || r.jam_sampling_2})</span> <span class="badge bg-secondary-subtle text-secondary ms-1">Terkunci</span>`);
+                            } else {
+                                $('#jamSampling2Status').html(`<span class="text-muted"><i class="ri-information-line me-1"></i> Opsional — isi jika ada sampling STA / valve akhir / resampling.</span>`);
+                            }
+                        }
+
+                        // Populate Jam Selesai Analisa 1
                         if ($('#jamAnalisaInput').length) {
                             $('#jamAnalisaInput').val(r.jam_analisa || defaultNow);
                             if (r.jam_analisa_exists) {
@@ -3157,10 +3305,35 @@ $isSupervisor = in_array($userRoleNorm, ['supervisor', 'head of dapartement', 'h
                             }
                         }
 
+                        // Populate Jam Selesai Analisa ke-2 (Opsional)
+                        if ($('#jamAnalisa2Input').length) {
+                            $('#jamAnalisa2Input').val(r.jam_analisa_2 || '');
+                            if (r.jam_analisa_2_exists) {
+                                $('#jamAnalisa2Input').prop('disabled', true);
+                                $('#btnSimpanAnalisa2').hide();
+                                $('.btn-set-now[data-target="#jamAnalisa2Input"]').hide();
+                            } else {
+                                $('#jamAnalisa2Input').prop('disabled', false);
+                                $('#btnSimpanAnalisa2').show();
+                                $('.btn-set-now[data-target="#jamAnalisa2Input"]').show();
+                            }
+                        }
+                        if ($('#jamAnalisa2Status').length) {
+                            if (r.jam_analisa_2_exists) {
+                                $('#jamAnalisa2Status').html(`<span class="text-success"><i class="ri-checkbox-circle-fill me-1"></i> Dikonfirmasi oleh: <strong>${r.analisa_2_by || 'Analis Lab'}</strong> (${r.jam_analisa_2_formatted || r.jam_analisa_2})</span> <span class="badge bg-secondary-subtle text-secondary ms-1">Terkunci</span>`);
+                            } else {
+                                $('#jamAnalisa2Status').html(`<span class="text-muted"><i class="ri-information-line me-1"></i> Opsional — isi jika ada selesai analisa tahap ke-2.</span>`);
+                            }
+                        }
+
                         // Info Referensi Jam Sampling QC di Modal Analisa
                         if ($('#infoSamplingQCReference').length) {
                             if (r.jam_sampling) {
-                                $('#infoSamplingQCReference').html(`<span class="text-success"><i class="ri-checkbox-circle-fill me-1"></i> ${r.jam_sampling_formatted || r.jam_sampling} WIB ${r.sampling_by ? '(' + r.sampling_by + ')' : ''}</span>`);
+                                let refHtml = `<span class="text-success"><i class="ri-checkbox-circle-fill me-1"></i> ${r.jam_sampling_formatted || r.jam_sampling} WIB ${r.sampling_by ? '(' + r.sampling_by + ')' : ''}</span>`;
+                                if (r.jam_sampling_2) {
+                                    refHtml += `<br><span class="text-primary small">Sampling 2: ${r.jam_sampling_2_formatted || r.jam_sampling_2} WIB</span>`;
+                                }
+                                $('#infoSamplingQCReference').html(refHtml);
                             } else {
                                 $('#infoSamplingQCReference').html(`<span class="text-warning"><i class="ri-time-line me-1"></i> Belum dikonfirmasi oleh QC Field</span>`);
                             }
@@ -3180,7 +3353,15 @@ $isSupervisor = in_array($userRoleNorm, ['supervisor', 'head of dapartement', 'h
                 });
             }
 
-            // Buka Modal Konfirmasi Jam Sampling (QC Field & Supervisor)
+            // Helper tombol cepat "Set Waktu Sekarang"
+            $(document).on('click', '.btn-set-now', function() {
+                const targetSel = $(this).data('target');
+                if (targetSel) {
+                    $(targetSel).val(getCurrentDateTimeLocal());
+                }
+            });
+
+            // Buka Modal Konfirmasi Jam Sampling 1 (Awal)
             $(document).on('click', '#btnBukaModalKonfirmasiSampling, .btn-trigger-sampling', function() {
                 const btn = $(this);
                 btn.prop('disabled', true);
@@ -3190,15 +3371,40 @@ $isSupervisor = in_array($userRoleNorm, ['supervisor', 'head of dapartement', 'h
                         Swal.fire({
                             icon: 'info',
                             title: 'Terkunci',
-                            text: 'Jam Sampling sudah dikonfirmasi dan tidak dapat diubah lagi.'
+                            text: 'Jam Sampling 1 (Awal) sudah dikonfirmasi.'
                         });
                         return;
                     }
+                    $('#sectionSampling1').show();
+                    $('#sectionSampling2').hide();
                     $('#modalKonfirmasiSampling').modal('show');
                 });
             });
 
-            // Buka Modal Konfirmasi Jam Selesai Analisa (Analis Lab & Supervisor)
+            // Buka Modal Konfirmasi Jam Sampling ke-2 (STA / Akhir / Resampling - Opsional)
+            $(document).on('click', '#btnBukaModalKonfirmasiSampling2, .btn-trigger-sampling-2', function() {
+                const btn = $(this);
+                btn.prop('disabled', true);
+                fetchKonfirmasiData(function(r) {
+                    btn.prop('disabled', false);
+                    if (r && r.jam_sampling_2_exists) {
+                        Swal.fire({
+                            icon: 'info',
+                            title: 'Terkunci',
+                            text: 'Jam Sampling ke-2 sudah dikonfirmasi.'
+                        });
+                        return;
+                    }
+                    if (!$('#jamSampling2Input').val()) {
+                        $('#jamSampling2Input').val(getCurrentDateTimeLocal());
+                    }
+                    $('#sectionSampling1').hide();
+                    $('#sectionSampling2').show();
+                    $('#modalKonfirmasiSampling').modal('show');
+                });
+            });
+
+            // Buka Modal Konfirmasi Jam Selesai Analisa 1
             $(document).on('click', '#btnBukaModalKonfirmasiAnalisa, .btn-trigger-analisa', function() {
                 const btn = $(this);
                 btn.prop('disabled', true);
@@ -3208,79 +3414,52 @@ $isSupervisor = in_array($userRoleNorm, ['supervisor', 'head of dapartement', 'h
                         Swal.fire({
                             icon: 'info',
                             title: 'Terkunci',
-                            text: 'Jam Selesai Analisa sudah dikonfirmasi dan tidak dapat diubah lagi.'
+                            text: 'Jam Selesai Analisa 1 sudah dikonfirmasi.'
                         });
                         return;
                     }
+                    $('#sectionAnalisa1').show();
+                    $('#sectionAnalisa2').hide();
                     $('#modalKonfirmasiAnalisa').modal('show');
                 });
             });
 
-            // Simpan Jam Sampling (QC Field & Supervisor)
-            $(document).on('click', '#btnSimpanSampling', function() {
+            // Buka Modal Konfirmasi Jam Selesai Analisa ke-2 (Opsional)
+            $(document).on('click', '#btnBukaModalKonfirmasiAnalisa2, .btn-trigger-analisa-2', function() {
                 const btn = $(this);
-                if (btn.prop('disabled')) return false;
-
-                const jamVal = $('#jamSamplingInput').val();
-                if (!jamVal) {
-                    return Swal.fire({
-                        icon: 'warning',
-                        text: 'Silakan isi tanggal & jam sampling terlebih dahulu.'
-                    });
-                }
-
                 btn.prop('disabled', true);
-                Swal.fire({
-                    title: 'Menyimpan Jam Sampling...',
-                    allowOutsideClick: false,
-                    didOpen: () => Swal.showLoading()
-                });
-
-                $.ajax({
-                    url: "{{ route('rmpm.konfirmasi.update') }}",
-                    type: 'POST',
-                    dataType: 'json',
-                    data: {
-                        _token: "{{ csrf_token() }}",
-                        id: "{{ $identitas->id }}",
-                        tipe: 'sampling',
-                        jam: jamVal,
-                    },
-                    success: function(r) {
-                        $('#modalKonfirmasiSampling').modal('hide');
+                fetchKonfirmasiData(function(r) {
+                    btn.prop('disabled', false);
+                    if (r && r.jam_analisa_2_exists) {
                         Swal.fire({
-                            icon: 'success',
-                            title: 'Berhasil',
-                            text: r.message || 'Jam Sampling berhasil dikonfirmasi!'
-                        }).then(() => location.reload());
-                    },
-                    error: function(xhr) {
-                        btn.prop('disabled', false);
-                        Swal.fire({
-                            icon: 'error',
-                            title: 'Gagal',
-                            text: xhr.responseJSON?.message || 'Gagal menyimpan konfirmasi sampling.'
+                            icon: 'info',
+                            title: 'Terkunci',
+                            text: 'Jam Selesai Analisa ke-2 sudah dikonfirmasi.'
                         });
+                        return;
                     }
+                    if (!$('#jamAnalisa2Input').val()) {
+                        $('#jamAnalisa2Input').val(getCurrentDateTimeLocal());
+                    }
+                    $('#sectionAnalisa1').hide();
+                    $('#sectionAnalisa2').show();
+                    $('#modalKonfirmasiAnalisa').modal('show');
                 });
             });
 
-            // Simpan Jam Selesai Analisa (Analis Lab & Supervisor)
-            $(document).on('click', '#btnSimpanAnalisa', function() {
-                const btn = $(this);
+            function submitKonfirmasiWaktu(btn, tipe, inputSelector, modalSelector, labelText) {
                 if (btn.prop('disabled')) return false;
-
-                const jamVal = $('#jamAnalisaInput').val();
+                const jamVal = $(inputSelector).val();
                 if (!jamVal) {
                     return Swal.fire({
                         icon: 'warning',
-                        text: 'Silakan isi tanggal & jam selesai analisa terlebih dahulu.'
+                        text: `Silakan isi tanggal & jam ${labelText} terlebih dahulu.`
                     });
                 }
 
                 btn.prop('disabled', true);
                 Swal.fire({
-                    title: 'Menyimpan Jam Selesai Analisa...',
+                    title: `Menyimpan ${labelText}...`,
                     allowOutsideClick: false,
                     didOpen: () => Swal.showLoading()
                 });
@@ -3292,15 +3471,15 @@ $isSupervisor = in_array($userRoleNorm, ['supervisor', 'head of dapartement', 'h
                     data: {
                         _token: "{{ csrf_token() }}",
                         id: "{{ $identitas->id }}",
-                        tipe: 'analisa',
+                        tipe: tipe,
                         jam: jamVal,
                     },
                     success: function(r) {
-                        $('#modalKonfirmasiAnalisa').modal('hide');
+                        $(modalSelector).modal('hide');
                         Swal.fire({
                             icon: 'success',
                             title: 'Berhasil',
-                            text: r.message || 'Jam Selesai Analisa berhasil dikonfirmasi!'
+                            text: r.message || `${labelText} berhasil dikonfirmasi!`
                         }).then(() => location.reload());
                     },
                     error: function(xhr) {
@@ -3308,10 +3487,26 @@ $isSupervisor = in_array($userRoleNorm, ['supervisor', 'head of dapartement', 'h
                         Swal.fire({
                             icon: 'error',
                             title: 'Gagal',
-                            text: xhr.responseJSON?.message || 'Gagal menyimpan konfirmasi analisa.'
+                            text: xhr.responseJSON?.message || `Gagal menyimpan konfirmasi ${labelText}.`
                         });
                     }
                 });
+            }
+
+            // Simpan Jam Sampling 1 & 2 (QC Field & Supervisor)
+            $(document).on('click', '#btnSimpanSampling', function() {
+                submitKonfirmasiWaktu($(this), 'sampling', '#jamSamplingInput', '#modalKonfirmasiSampling', 'Sampling 1 (Awal)');
+            });
+            $(document).on('click', '#btnSimpanSampling2', function() {
+                submitKonfirmasiWaktu($(this), 'sampling_2', '#jamSampling2Input', '#modalKonfirmasiSampling', 'Sampling ke-2 (STA / Akhir)');
+            });
+
+            // Simpan Jam Selesai Analisa 1 & 2 (Analis Lab & Supervisor)
+            $(document).on('click', '#btnSimpanAnalisa', function() {
+                submitKonfirmasiWaktu($(this), 'analisa', '#jamAnalisaInput', '#modalKonfirmasiAnalisa', 'Selesai Analisa 1');
+            });
+            $(document).on('click', '#btnSimpanAnalisa2', function() {
+                submitKonfirmasiWaktu($(this), 'analisa_2', '#jamAnalisa2Input', '#modalKonfirmasiAnalisa', 'Selesai Analisa ke-2');
             });
 
             // ── Universal Image Lightbox Preview ──

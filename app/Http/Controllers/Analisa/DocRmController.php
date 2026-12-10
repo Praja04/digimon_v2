@@ -59,6 +59,8 @@ class DocRmController extends Controller
             'samplingFisikRaw',
             'KonfirmasiKedatangan.diterimaBy',
             'KonfirmasiKedatangan.dianalisaBy',
+            'KonfirmasiKedatangan.sampling2By',
+            'KonfirmasiKedatangan.analisa2By',
             'analisaSampel',
             'analisaShortTerm',
             'analisaGaramGula',
@@ -216,6 +218,8 @@ class DocRmController extends Controller
             'samplingFisikRaw',
             'KonfirmasiKedatangan.diterimaBy',
             'KonfirmasiKedatangan.dianalisaBy',
+            'KonfirmasiKedatangan.sampling2By',
+            'KonfirmasiKedatangan.analisa2By',
             'analisaSampel',
             'analisaShortTerm',
             'analisaGaramGula',
@@ -369,6 +373,8 @@ class DocRmController extends Controller
 
         // Serah terima & Disposisi
         $jamSampling = $konfirmasi?->waktu_kedatangan ? Carbon::parse($konfirmasi->waktu_kedatangan)->format('H:i') : '-';
+        $jamSampling2 = $konfirmasi?->waktu_sampling_2 ? Carbon::parse($konfirmasi->waktu_sampling_2)->format('H:i') : '-';
+        $ttdSampling2 = $konfirmasi?->waktu_sampling_2 ? ($konfirmasi?->sampling2By?->name ?? 'QC Field') : '-';
         $latestLongTerm = $identitas->analisaLongTerm->last();
         $disposisiVal = $identitas->disposisi
             ?: ($latestLongTerm?->disposisi
@@ -383,8 +389,10 @@ class DocRmController extends Controller
             'jam_sampling'    => $jamSampling,
             'ttd_sampling'    => $konfirmasi?->diterimaBy?->name ?? 'QC Field',
             'jumlah_sampling' => $sampleCount > 0 ? $sampleCount . ' Sampel' : '-',
-            'jam_resampling'  => '-',
-            'ttd_resampling'  => '-',
+            'jam_sampling_2'  => $jamSampling2,
+            'ttd_sampling_2'  => $ttdSampling2,
+            'jam_resampling'  => $jamSampling2,
+            'ttd_resampling'  => $ttdSampling2,
             'jumlah_resampling' => '-',
             'disposisi'       => $disposisiVal,
             'group'           => $groupVal,
@@ -495,23 +503,25 @@ class DocRmController extends Controller
         // Organo Stats
         $totalOrgano = $organoVals->count() ?: 1;
 
+        $jenisRasaLower = $jenisUpper !== '' ? strtolower($jenisUpper) : ($isGulaTebu ? 'gula tebu' : 'gula kelapa');
+        $teksDominan = 'Terasa/dominan rasa ' . $jenisRasaLower;
+        $teksTidakDominan = 'Tidak terasa/tidak dominan rasa ' . $jenisRasaLower;
+
         if ($isGulaKelapa) {
             $organoDefinitions = [
-                ['key' => 'ok',          'label' => '1, OK', 'ket' => 'Terasa/dominan rasa gula kelapa'],
-                ['key' => 'agak_asam',   'label' => '2, Agak asam', 'ket' => 'Terasa/dominan rasa gula kelapa'],
-                ['key' => 'asam',        'label' => '3, Asam', 'ket' => 'Terasa/dominan rasa gula kelapa'],
-                ['key' => 'agak_pahit',  'label' => '4, Agak pahit', 'ket' => 'Terasa/dominan rasa gula kelapa'],
-                ['key' => 'pahit',       'label' => '5, Pahit', 'ket' => 'Terasa/dominan rasa gula kelapa'],
-                ['key' => 'sagu',        'label' => '6, Sagu', 'ket' => 'Terasa/dominan rasa gula kelapa'],
-                ['key' => 'kapur',       'label' => '7, Kapur', 'ket' => 'Terasa/dominan rasa gula kelapa'],
-                ['key' => 'lain',        'label' => '8, Lain-lain (tengik, kapur, endapan putih dll)', 'ket' => 'Terasa/dominan rasa gula kelapa'],
-                ['key' => 'campuran',    'label' => '9, Campuran', 'ket' => 'Tidak terasa/tidak dominan rasa gula kelapa'],
+                ['key' => 'ok',          'label' => '1, OK', 'ket' => $teksDominan],
+                ['key' => 'agak_asam',   'label' => '2, Agak asam', 'ket' => $teksDominan],
+                ['key' => 'asam',        'label' => '3, Asam', 'ket' => $teksDominan],
+                ['key' => 'agak_pahit',  'label' => '4, Agak pahit', 'ket' => $teksDominan],
+                ['key' => 'pahit',       'label' => '5, Pahit', 'ket' => $teksDominan],
+                ['key' => 'sagu',        'label' => '6, Sagu', 'ket' => $teksDominan],
+                ['key' => 'kapur',       'label' => '7, Kapur', 'ket' => $teksDominan],
+                ['key' => 'lain',        'label' => '8, Lain-lain (tengik, kapur, endapan putih dll)', 'ket' => $teksDominan],
+                ['key' => 'campuran',    'label' => '9, Campuran', 'ket' => $teksTidakDominan],
             ];
             $ketMurni = 'Total poin organo dari no 1--4 dan 6-8';
         } else {
             // Default / Gula Tebu
-            $teksDominan = 'Terasa/dominan rasa ' . ($isGulaTebu ? 'gula tebu' : 'gula kelapa');
-            $teksTidakDominan = 'Tidak terasa/tidak dominan rasa ' . ($isGulaTebu ? 'gula tebu' : 'gula kelapa');
             $organoDefinitions = [
                 ['key' => 'ok',         'label' => '1, OK', 'ket' => $teksDominan],
                 ['key' => 'pahit',      'label' => '2, Pahit', 'ket' => $teksDominan],
@@ -613,7 +623,7 @@ class DocRmController extends Controller
             'id'              => $identitas->id,
             'jenis'           => $jenisUpper,
             'nama_bahan'      => $identitas->nama_bahan ?: $identitas->jenis,
-            'title'           => $templateMeta['title'],
+            'title'           => $jenisUpper !== '' ? ('HASIL PENGECEKAN FISIK DAN ANALISIS ' . $jenisUpper) : $templateMeta['title'],
             'doc_no'          => $templateMeta['doc_no'],
             'template_type'   => $templateType,
             'template_meta'   => $templateMeta,
@@ -628,7 +638,10 @@ class DocRmController extends Controller
             'spb'             => $identitas->no_spb ?? '-',
             'asal_bahan'      => $identitas->asal_bahan ?? '-',
             'lot_batch'       => $identitas->lot_batch ?: ($identitas->no_lot ?? '-'),
-            'nopol'           => $identitas->no_plat ?? '-',
+            'no_kontainer'    => $identitas->no_kontainer ?: '-',
+            'nopol'           => !empty($identitas->no_kontainer)
+                ? trim(($identitas->no_plat ?? '-') . ' / ' . $identitas->no_kontainer)
+                : ($identitas->no_plat ?? '-'),
             'qty'             => $identitas->jumlah_kedatangan ? number_format((float)$identitas->jumlah_kedatangan, 0, ',', '.') : '-',
             'exp_date'        => $identitas->exp_date ? Carbon::parse($identitas->exp_date)->format('d-M-Y') : '-',
             'standart_bps'    => $identitas->standart_bps ?? '',

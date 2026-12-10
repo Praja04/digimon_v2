@@ -5,7 +5,7 @@
 <style>
     .lembar-sheet-card {
         background: #ffffff;
-        border: 2px solid #1e293b;
+        border: 2px solid #000000;
         box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
         border-radius: 4px;
         padding: 20px 24px;
@@ -15,6 +15,11 @@
         box-sizing: border-box;
         font-family: Calibri, 'Segoe UI', Arial, sans-serif;
         color: #000000;
+    }
+
+    .lembar-sheet-card .text-muted,
+    .lembar-sheet-card small {
+        color: #000000 !important;
     }
 
     /* Top Logo & Title Header */
@@ -44,7 +49,7 @@
 
     .doc-title-cell {
         text-align: center;
-        font-size: 1.35rem;
+        font-size: 1.45rem;
         font-weight: 800;
         letter-spacing: 0.5px;
         color: #000000;
@@ -57,8 +62,9 @@
         width: 100%;
         margin-bottom: 14px;
         border-collapse: collapse;
-        font-size: 0.85rem;
+        font-size: 0.92rem;
         font-family: Calibri, 'Segoe UI', Arial, sans-serif;
+        color: #000000;
     }
 
     .doc-meta-table td {
@@ -107,7 +113,7 @@
     .table-doc-excel {
         width: 100%;
         border-collapse: collapse;
-        font-size: 0.72rem;
+        font-size: 0.82rem;
         background: #ffffff;
         margin-bottom: 8px;
         font-family: Calibri, 'Segoe UI', Arial, sans-serif;
@@ -116,9 +122,10 @@
 
     .table-doc-excel th, .table-doc-excel td {
         border: 1px solid #000000;
-        padding: 2px 4px;
+        padding: 3px 5px;
         vertical-align: middle;
-        line-height: 1.15;
+        line-height: 1.2;
+        color: #000000;
     }
 
     .table-doc-excel .th-header {
