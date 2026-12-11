@@ -74,8 +74,8 @@
                                 </div>
 
                                 <div class="w-100 pt-2 border-top border-light">
-                                    <!-- Counter Badge (Klik untuk Lihat List ID Kempu Pending) -->
-                                    @if (is_numeric($card['count'] ?? null))
+                                    <!-- Counter Badge (Hanya != Operator yang bisa lihat list ID Kempu Pending) -->
+                                    @if (!empty($canManualInput) && is_numeric($card['count'] ?? null))
                                         <button type="button"
                                             class="btn btn-sm badge bg-soft-{{ $themeColor }} text-{{ $themeColor }} rounded-pill px-3 py-2 fs-12 mb-2 border-0"
                                             onclick="event.preventDefault(); event.stopPropagation(); window.openPendingStationModal(@js($card['title']), @js($card['route']), @js($card['pending_items'] ?? []));"
@@ -108,5 +108,7 @@
         </div>
     </div>
 
-    @include('app.scan_kempu.partials.pending_station_modal')
+    @if (!empty($canManualInput))
+        @include('app.scan_kempu.partials.pending_station_modal')
+    @endif
 @endsection

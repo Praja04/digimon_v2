@@ -128,7 +128,8 @@ class ScanKempuController extends Controller
             ]);
         }
 
-        return view('app.scan_kempu.pm.index', compact('cards', 'totalQcPmPending', 'totalSpbPending'));
+        $canManualInput = $this->canManualInput();
+        return view('app.scan_kempu.pm.index', compact('cards', 'totalQcPmPending', 'totalSpbPending', 'canManualInput'));
     }
 
     /**
@@ -178,7 +179,8 @@ class ScanKempuController extends Controller
             ]);
         }
 
-        return view('app.scan_kempu.proses.index', compact('cards', 'totalPreCuciPending', 'totalAfterFillingPending', 'totalReturPending'));
+        $canManualInput = $this->canManualInput();
+        return view('app.scan_kempu.proses.index', compact('cards', 'totalPreCuciPending', 'totalAfterFillingPending', 'totalReturPending', 'canManualInput'));
     }
 
     /**
