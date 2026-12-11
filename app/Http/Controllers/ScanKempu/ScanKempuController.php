@@ -199,8 +199,19 @@ class ScanKempuController extends Controller
         }
 
         $card = $configs[$type];
+        $pendingItems = [];
+        if (!in_array($type, ['qc-force', 'qc-pm-force', 'qc-proses-force'])) {
+            try {
+                $pendingRes = Http::timeout(5)->get("{$this->warehouseApi}/kempu/qc/pending/{$type}");
+                if ($pendingRes->successful()) {
+                    $pendingItems = $pendingRes->json('data.pending_items') ?? [];
+                }
+            } catch (\Throwable $e) {
+                // Abaikan jika API timeout, halaman scanner tetap bisa dibuka
+            }
+        }
         $canManualInput = $this->canManualInput();
-        return view('app.scan_kempu.proses.scan', compact('card', 'canManualInput'));
+        return view('app.scan_kempu.proses.scan', compact('card', 'canManualInput', 'pendingItems'));
     }
 
     /**
