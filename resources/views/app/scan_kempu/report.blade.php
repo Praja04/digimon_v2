@@ -178,6 +178,32 @@
         .btn-photo-preview {
             padding: 2px 7px;
             font-size: 11px;
+        }
+
+        .sortable-th {
+            cursor: pointer;
+            user-select: none;
+            white-space: nowrap;
+            transition: background-color 0.15s ease;
+        }
+        .sortable-th:hover {
+            background-color: #eef2ff !important;
+            color: #2563eb !important;
+        }
+        .sortable-th .sort-icon {
+            font-size: 13px;
+            opacity: 0.45;
+            margin-left: 4px;
+            vertical-align: middle;
+        }
+        .sortable-th.active-sort {
+            color: #2563eb !important;
+            background-color: #eff6ff !important;
+        }
+        .sortable-th.active-sort .sort-icon {
+            opacity: 1;
+            color: #2563eb;
+        }
             font-weight: 600;
             display: inline-flex;
             align-items: center;
@@ -242,10 +268,15 @@
                 </div>
             </div>
 
-            <!-- KPI Metric Cards -->
-            <div class="row g-3 mb-4">
+            <!-- KPI Metric Cards (5 Tiles + Summary PO Dinamis) -->
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="badge bg-info-subtle text-info fs-11">
+                    <i class="ri-filter-3-line me-1"></i>Summary Dinamis (Mengikuti Filter Aktif): <strong id="summaryFilterTag">Hari Ini</strong>
+                </span>
+            </div>
+            <div class="row row-cols-1 row-cols-sm-2 row-cols-xl-5 g-3 mb-4">
                 <!-- Card 1: Total Scan QC -->
-                <div class="col-xl-3 col-md-6">
+                <div class="col">
                     <div class="card card-animate border-0 shadow-sm h-100"
                         style="border-left: 4px solid #2563eb !important;">
                         <div class="card-body p-3">
@@ -270,7 +301,7 @@
                 </div>
 
                 <!-- Card 2: QC Packaging Material (PM) -->
-                <div class="col-xl-3 col-md-6">
+                <div class="col">
                     <div class="card card-animate border-0 shadow-sm h-100"
                         style="border-left: 4px solid #16a34a !important;">
                         <div class="card-body p-3">
@@ -295,7 +326,7 @@
                 </div>
 
                 <!-- Card 3: QC Proses (Pre Cuci & After Filling) -->
-                <div class="col-xl-3 col-md-6">
+                <div class="col">
                     <div class="card card-animate border-0 shadow-sm h-100"
                         style="border-left: 4px solid #0d9488 !important;">
                         <div class="card-body p-3">
@@ -321,7 +352,7 @@
                 </div>
 
                 <!-- Card 4: Masalah / Reject & Hold -->
-                <div class="col-xl-3 col-md-6">
+                <div class="col">
                     <div class="card card-animate border-0 shadow-sm h-100"
                         style="border-left: 4px solid #ef4444 !important;">
                         <div class="card-body p-3">
@@ -341,6 +372,29 @@
                                     <span class="avatar-title rounded-circle fs-20"
                                         style="background: #fee2e2; color: #dc2626;">
                                         <i class="ri-error-warning-line"></i>
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card 5: Summary PO (Dinamis mengikuti Filter) -->
+                <div class="col">
+                    <div class="card card-animate border-0 shadow-sm h-100"
+                        style="border-left: 4px solid #0284c7 !important; cursor: pointer;"
+                        id="cardPoSummaryTrigger" title="Klik untuk melihat rincian count kempu per PO">
+                        <div class="card-body p-3">
+                            <div class="d-flex align-items-center justify-content-between">
+                                <div>
+                                    <p class="text-uppercase fw-semibold fs-12 text-muted mb-1">Summary PO (Filter)</p>
+                                    <h3 class="fw-bold mb-0 text-info" id="kpiValPo">0 PO</h3>
+                                    <span class="text-muted fs-11 mt-1 d-block" id="kpiSubPo">0 Kempu Unik (klik rincian)</span>
+                                </div>
+                                <div class="avatar-sm flex-shrink-0">
+                                    <span class="avatar-title rounded-circle fs-20"
+                                        style="background: #e0f2fe; color: #0284c7;">
+                                        <i class="ri-shopping-bag-3-line"></i>
                                     </span>
                                 </div>
                             </div>
@@ -430,7 +484,7 @@
 
                             <!-- Filter 4: Reset Button -->
                             <div class="col-lg-2 col-md-4 text-lg-end">
-                                <button type="button" class="btn btn-outline-secondary btn-sm w-100"
+                                <button type="button" class="btn btn-outline-danger btn-sm w-100"
                                     id="btnResetFilter">
                                     <i class="ri-refresh-line me-1"></i> Reset Filter
                                 </button>
@@ -487,15 +541,15 @@
                                     <thead class="table-light">
                                         <tr class="fs-12 text-uppercase text-muted">
                                             <th class="text-center" style="width: 45px;">No</th>
-                                            <th style="width: 130px;">Waktu Scan</th>
-                                            <th>ID Kempu &amp; RFID</th>
+                                            <th class="sortable-th" data-table="history" data-sort="created_at" style="width: 130px;">Waktu Scan <i class="ri-arrow-up-down-line sort-icon"></i></th>
+                                            <th class="sortable-th" data-table="history" data-sort="id_kempu">ID Kempu &amp; RFID <i class="ri-arrow-up-down-line sort-icon"></i></th>
                                             <th>Klasifikasi QC</th>
-                                            <th>Aksi Pemeriksaan</th>
-                                            <th>No. PO</th>
+                                            <th class="sortable-th" data-table="history" data-sort="action">Aksi Pemeriksaan <i class="ri-arrow-up-down-line sort-icon"></i></th>
+                                            <th class="sortable-th" data-table="history" data-sort="no_po">No. PO <i class="ri-arrow-up-down-line sort-icon"></i></th>
                                             <th class="text-center">Foto Filling</th>
                                             <th>Perpindahan Lokasi</th>
-                                            <th class="text-center">Siklus Reused</th>
-                                            <th class="text-center">Hasil</th>
+                                            <th class="text-center sortable-th" data-table="history" data-sort="reused_count">Siklus Reused <i class="ri-arrow-up-down-line sort-icon"></i></th>
+                                            <th class="text-center sortable-th" data-table="history" data-sort="action_result">Hasil <i class="ri-arrow-up-down-line sort-icon"></i></th>
                                             <th>Catatan</th>
                                             <th>Petugas QC</th>
                                             <th class="text-center" style="width: 70px;">Aksi</th>
@@ -529,14 +583,14 @@
                                     <thead class="table-light">
                                         <tr class="fs-12 text-uppercase text-muted">
                                             <th class="text-center" style="width: 45px;">No</th>
-                                            <th>ID Kempu</th>
+                                            <th class="sortable-th" data-table="current" data-sort="id_kempu">ID Kempu <i class="ri-arrow-up-down-line sort-icon"></i></th>
                                             <th>RFID</th>
-                                            <th>Lokasi Fisik</th>
-                                            <th>Status Saat Ini</th>
-                                            <th>No. PO Filling</th>
+                                            <th class="sortable-th" data-table="current" data-sort="current_location">Lokasi Fisik <i class="ri-arrow-up-down-line sort-icon"></i></th>
+                                            <th class="sortable-th" data-table="current" data-sort="current_status">Status Saat Ini <i class="ri-arrow-up-down-line sort-icon"></i></th>
+                                            <th class="sortable-th" data-table="current" data-sort="no_po">No. PO Filling <i class="ri-arrow-up-down-line sort-icon"></i></th>
                                             <th class="text-center">Foto Filling</th>
-                                            <th class="text-center">Siklus Reused</th>
-                                            <th>Terakhir Diperiksa</th>
+                                            <th class="text-center sortable-th" data-table="current" data-sort="reused_count">Siklus Reused <i class="ri-arrow-up-down-line sort-icon"></i></th>
+                                            <th class="sortable-th" data-table="current" data-sort="last_scanned_at">Terakhir Diperiksa <i class="ri-arrow-up-down-line sort-icon"></i></th>
                                             <th>Keterangan / SPB</th>
                                             <th class="text-center" style="width: 70px;">Aksi</th>
                                         </tr>
@@ -566,6 +620,46 @@
                 </div>
             </div>
 
+        </div>
+    </div>
+
+    <!-- MODAL RINCIAN SUMMARY PO (DINAMIS MENGIKUTI FILTER) -->
+    <div class="modal fade" id="modalPoSummary" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-md modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow-lg">
+                <div class="modal-header bg-light border-bottom py-3">
+                    <h5 class="modal-title fs-15 fw-bold mb-0">
+                        <i class="ri-shopping-bag-3-line text-info me-1"></i> Rincian Jumlah Kempu per No. PO
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover align-middle mb-0">
+                            <thead class="table-light fs-12">
+                                <tr>
+                                    <th class="ps-3" style="width: 45px;">No</th>
+                                    <th>No. PO / SPB</th>
+                                    <th class="text-end pe-3">Jumlah Kempu Unik</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbodyPoSummary">
+                                <tr><td colspan="3" class="text-center py-3 text-muted fs-12">Memuat data...</td></tr>
+                            </tbody>
+                            <tfoot class="table-light fw-bold fs-12">
+                                <tr>
+                                    <td colspan="2" class="ps-3">Total Kempu Unik (Filter Aktif)</td>
+                                    <td class="text-end pe-3 text-info" id="poSummaryGrandTotal">0</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light border-top py-2">
+                    <span class="text-muted fs-11 me-auto">Klik baris PO untuk filter tabel</span>
+                    <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Tutup</button>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -731,7 +825,103 @@
             let currentViewMode = 'history'; // 'history' | 'current'
             let currentPageHistory = 1;
             let currentPageCurrent = 1;
+            let historySortBy = 'created_at';
+            let historySortOrder = 'desc';
+            let currentSortBy = 'last_scanned_at';
+            let currentSortOrder = 'desc';
             let searchDebounceTimer = null;
+
+            function escHtml(str) {
+                return String(str ?? '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#039;');
+            }
+
+            function renderPoSummary(poSum) {
+                const rows = (poSum && poSum.rows) ? poSum.rows : [];
+                const totalPo = (poSum && poSum.total_po !== undefined) ? poSum.total_po : 0;
+                const grandTotal = (poSum && poSum.grand_total !== undefined) ? poSum.grand_total : 0;
+                $('#kpiValPo').text(`${Number(totalPo).toLocaleString('id-ID')} PO`);
+                $('#kpiSubPo').text(`${Number(grandTotal).toLocaleString('id-ID')} Kempu Unik (klik rincian)`);
+                $('#poSummaryGrandTotal').text(Number(grandTotal).toLocaleString('id-ID'));
+
+                const tbody = $('#tbodyPoSummary');
+                if (!rows.length) {
+                    tbody.html('<tr><td colspan="3" class="text-center py-3 text-muted fs-12">Tidak ada data PO pada filter aktif.</td></tr>');
+                    return;
+                }
+
+                tbody.html(rows.map((r, idx) => {
+                    const poText = r.po_number || 'Tanpa PO';
+                    const isEmptyPo = (poText === 'Tanpa PO');
+                    return `<tr class="${isEmptyPo ? '' : 'po-summary-row'}" data-po="${escHtml(poText)}" style="${isEmptyPo ? '' : 'cursor:pointer;'}">
+                        <td class="ps-3 text-muted fs-12">${idx + 1}</td>
+                        <td class="fs-12 fw-semibold ${isEmptyPo ? 'text-muted fst-italic' : 'font-monospace text-primary'}">${escHtml(poText)}</td>
+                        <td class="text-end pe-3 fw-bold fs-12">${Number(r.kempu_count || 0).toLocaleString('id-ID')}</td>
+                    </tr>`;
+                }).join(''));
+            }
+
+            function updateSortIcons(tableType, sortBy, sortOrder) {
+                $(`.sortable-th[data-table="${tableType}"]`).each(function() {
+                    const col = $(this).data('sort');
+                    const icon = $(this).find('i.sort-icon');
+                    if (col === sortBy) {
+                        $(this).addClass('active-sort');
+                        icon.removeClass('ri-arrow-up-down-line ri-arrow-up-s-fill ri-arrow-down-s-fill')
+                            .addClass(sortOrder === 'asc' ? 'ri-arrow-up-s-fill' : 'ri-arrow-down-s-fill');
+                    } else {
+                        $(this).removeClass('active-sort');
+                        icon.removeClass('ri-arrow-up-s-fill ri-arrow-down-s-fill')
+                            .addClass('ri-arrow-up-down-line');
+                    }
+                });
+            }
+
+            $(document).on('click', '.sortable-th', function() {
+                const tableType = $(this).data('table');
+                const field = $(this).data('sort');
+                const descDefaults = ['created_at', 'reused_count', 'last_scanned_at'];
+                if (tableType === 'history') {
+                    if (historySortBy === field) {
+                        historySortOrder = (historySortOrder === 'asc') ? 'desc' : 'asc';
+                    } else {
+                        historySortBy = field;
+                        historySortOrder = descDefaults.includes(field) ? 'desc' : 'asc';
+                    }
+                    updateSortIcons('history', historySortBy, historySortOrder);
+                    currentPageHistory = 1;
+                } else {
+                    if (currentSortBy === field) {
+                        currentSortOrder = (currentSortOrder === 'asc') ? 'desc' : 'asc';
+                    } else {
+                        currentSortBy = field;
+                        currentSortOrder = descDefaults.includes(field) ? 'desc' : 'asc';
+                    }
+                    updateSortIcons('current', currentSortBy, currentSortOrder);
+                    currentPageCurrent = 1;
+                }
+                loadReportData();
+            });
+
+            $('#cardPoSummaryTrigger').on('click', function() {
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('modalPoSummary')).show();
+            });
+
+            $(document).on('click', '.po-summary-row', function() {
+                const po = $(this).data('po');
+                if (!po || po === 'Tanpa PO') return;
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('modalPoSummary')).hide();
+                $('#filterSearch').val(po);
+                resetPage();
+                loadReportData();
+            });
+
+            updateSortIcons('history', historySortBy, historySortOrder);
+            updateSortIcons('current', currentSortBy, currentSortOrder);
 
             const timelineModal = new bootstrap.Modal(document.getElementById('modalTimelineHistory'));
 
@@ -844,6 +1034,8 @@
                     has_photo: $('#filterHasPhoto').val(),
                     search: $('#filterSearch').val().trim(),
                     per_page: $('#filterPerPage').val(),
+                    sort_by: (currentViewMode === 'history' ? historySortBy : currentSortBy),
+                    sort_order: (currentViewMode === 'history' ? historySortOrder : currentSortOrder),
                     page: (currentViewMode === 'history' ? currentPageHistory : currentPageCurrent)
                 };
             }
@@ -885,20 +1077,30 @@
                 const tbody = currentViewMode === 'history' ? $('#tbodyHistory') : $('#tbodyCurrent');
                 const colSpan = currentViewMode === 'history' ? 13 : 11;
 
-                tbody.html(`
-                    <tr>
-                        <td colspan="${colSpan}" class="text-center py-5 text-muted">
-                            <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
-                            Memuat data laporan...
-                        </td>
-                    </tr>
-                `);
+                if (tbody.find('tr').length === 0) {
+                    tbody.html(`
+                        <tr>
+                            <td colspan="${colSpan}" class="text-center py-5 text-muted">
+                                <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
+                                Memuat data laporan...
+                            </td>
+                        </tr>
+                    `);
+                } else {
+                    tbody.css('opacity', '0.55');
+                }
 
                 $.ajax({
                     url: ROUTE_REPORT_DATA,
                     method: 'GET',
                     data: params,
                     success: function(res) {
+                        if (res && res.summary && res.summary.po_summary) {
+                            renderPoSummary(res.summary.po_summary);
+                        } else {
+                            renderPoSummary({ rows: [], total_po: 0, grand_total: 0 });
+                        }
+
                         if (res.status && res.data) {
                             if (currentViewMode === 'history') {
                                 renderHistoryTable(res.data, res.pagination);
@@ -925,6 +1127,9 @@
                                 </td>
                             </tr>
                         `);
+                    },
+                    complete: function() {
+                        tbody.css('opacity', '1');
                     }
                 });
             }
