@@ -87,14 +87,8 @@ $isSupervisor = in_array($userRoleNorm, ['supervisor', 'head of dapartement', 'h
                                 @endif
 
                                 @if (($isAnalisLab || $isSupervisor) && empty($konfirmasi?->waktu_analisa))
-                                <button type="button" class="btn btn-info text-white" id="btnBukaModalKonfirmasiAnalisa" title="Konfirmasi Jam Selesai Analisa 1 (Analis Lab)">
-                                    <i class="ri-flask-line align-bottom me-1"></i> Konfirmasi Selesai Analisa 1
-                                </button>
-                                @endif
-
-                                @if (($isAnalisLab || $isSupervisor) && empty($konfirmasi?->waktu_analisa_2))
-                                <button type="button" class="btn btn-outline-info" id="btnBukaModalKonfirmasiAnalisa2" title="Konfirmasi Jam Selesai Analisa ke-2: STA / Akhir / Resampling (Opsional)">
-                                    <i class="ri-flask-line align-bottom me-1"></i> Konfirmasi Selesai Analisa ke-2
+                                <button type="button" class="btn btn-info text-white" id="btnBukaModalKonfirmasiAnalisa" title="Konfirmasi Jam Selesai Analisa (Analis Lab)">
+                                    <i class="ri-flask-line align-bottom me-1"></i> Konfirmasi Selesai Analisa
                                 </button>
                                 @endif
 
@@ -185,12 +179,12 @@ $isSupervisor = in_array($userRoleNorm, ['supervisor', 'head of dapartement', 'h
                             </div>
                             @endif
 
-                            {{-- Status Jam Selesai Analisa 1 (Analis) --}}
+                            {{-- Status Jam Selesai Analisa (Analis) --}}
                             @if ($konfirmasi && $konfirmasi->waktu_analisa)
                             <div class="d-flex align-items-center gap-2">
                                 <span class="badge bg-info-subtle text-info fs-6">
                                     <i class="ri-flask-line me-1"></i>
-                                    Selesai Analisa 1: {{ \Carbon\Carbon::parse($konfirmasi->waktu_analisa)->format('d M Y, H:i') }} WIB
+                                    Jam Selesai Analisa: {{ \Carbon\Carbon::parse($konfirmasi->waktu_analisa)->format('d M Y, H:i') }} WIB
                                 </span>
                                 @if ($konfirmasi->dianalisaBy)
                                 <small class="text-muted">
@@ -202,34 +196,13 @@ $isSupervisor = in_array($userRoleNorm, ['supervisor', 'head of dapartement', 'h
                             <div class="d-flex align-items-center gap-2">
                                 <span class="badge bg-secondary-subtle text-secondary border fs-6">
                                     <i class="ri-flask-line me-1"></i>
-                                    Selesai Analisa 1: Belum Dikonfirmasi
+                                    Jam Selesai Analisa: Belum Dikonfirmasi
                                 </span>
                                 @if ($isAnalisLab || $isSupervisor)
                                 <a href="javascript:void(0)" class="text-info small fw-semibold text-decoration-underline ms-1 btn-trigger-analisa" title="Konfirmasi Jam Selesai Analisa">
                                     <i class="ri-checkbox-circle-line"></i> Konfirmasi Sekarang
                                 </a>
                                 @endif
-                            </div>
-                            @endif
-
-                            {{-- Status Jam Selesai Analisa ke-2 (Opsional) --}}
-                            @if ($konfirmasi && $konfirmasi->waktu_analisa_2)
-                            <div class="d-flex align-items-center gap-2">
-                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle fs-6">
-                                    <i class="ri-flask-line me-1"></i>
-                                    Selesai Analisa ke-2: {{ \Carbon\Carbon::parse($konfirmasi->waktu_analisa_2)->format('d M Y, H:i') }} WIB
-                                </span>
-                                @if ($konfirmasi->analisa2By)
-                                <small class="text-muted">
-                                    <i class="ri-user-star-line me-1"></i> {{ $konfirmasi->analisa2By->name }}
-                                </small>
-                                @endif
-                            </div>
-                            @elseif ($konfirmasi && $konfirmasi->waktu_analisa && ($isAnalisLab || $isSupervisor))
-                            <div class="d-flex align-items-center gap-1">
-                                <a href="javascript:void(0)" class="badge bg-light text-dark border text-decoration-none py-1.5 px-2 btn-trigger-analisa-2" title="Isi Jam Selesai Analisa ke-2 (Opsional)">
-                                    <i class="ri-add-circle-line text-info me-1"></i> Selesai Analisa ke-2 <span class="text-muted fw-normal">(Opsional)</span>
-                                </a>
                             </div>
                             @endif
                         </div>
@@ -2816,45 +2789,17 @@ $isSupervisor = in_array($userRoleNorm, ['supervisor', 'head of dapartement', 'h
                         </div>
                     </div>
 
-                    {{-- Bagian 1: Selesai Analisa 1 --}}
-                    <div id="sectionAnalisa1" class="border rounded p-3 mb-0 bg-white">
-                        <div class="d-flex align-items-center justify-content-between mb-2">
-                            <label for="jamAnalisaInput" class="form-label fw-bold small text-dark mb-0">
-                                <i class="ri-number-1 text-info me-1"></i> Selesai Analisa 1 (Sampling Awal)
-                            </label>
-                            <span class="badge bg-info-subtle text-info">Utama</span>
-                        </div>
-                        <div class="input-group input-group-sm">
-                            <input type="datetime-local" class="form-control" id="jamAnalisaInput">
-                            <button type="button" class="btn btn-info text-white fw-semibold" id="btnSimpanAnalisa">
-                                <i class="ri-save-line me-1"></i> Simpan Analisa 1
-                            </button>
-                        </div>
+                    <div class="mb-3">
+                        <label for="jamAnalisaInput" class="form-label fw-semibold small text-muted">Tanggal & Jam Selesai Analisa</label>
+                        <input type="datetime-local" class="form-control" id="jamAnalisaInput">
                         <div class="mt-2 small" id="jamAnalisaStatus"></div>
-                    </div>
-
-                    {{-- Bagian 2: Selesai Analisa ke-2 (Opsional) --}}
-                    <div id="sectionAnalisa2" class="border rounded p-3 mb-0 bg-light bg-opacity-50" style="display:none;">
-                        <div class="d-flex align-items-center justify-content-between mb-2">
-                            <label for="jamAnalisa2Input" class="form-label fw-bold small text-dark mb-0">
-                                <i class="ri-number-2 text-primary me-1"></i> Selesai Analisa ke-2 (STA / Akhir / Resampling)
-                            </label>
-                            <span class="badge bg-light text-muted border">Opsional</span>
-                        </div>
-                        <div class="input-group input-group-sm">
-                            <input type="datetime-local" class="form-control" id="jamAnalisa2Input">
-                            <button type="button" class="btn btn-outline-secondary btn-set-now" data-target="#jamAnalisa2Input" title="Isi waktu saat ini">
-                                <i class="ri-time-line"></i>
-                            </button>
-                            <button type="button" class="btn btn-primary fw-semibold" id="btnSimpanAnalisa2">
-                                <i class="ri-save-line me-1"></i> Simpan Analisa ke-2
-                            </button>
-                        </div>
-                        <div class="mt-2 small" id="jamAnalisa2Status"></div>
                     </div>
                 </div>
                 <div class="modal-footer bg-light py-2">
-                    <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Tutup</button>
+                    <button type="button" class="btn btn-sm btn-light" data-bs-dismiss="modal">Tutup</button>
+                    <button type="button" class="btn btn-sm btn-info text-white fw-semibold" id="btnSimpanAnalisa">
+                        <i class="ri-save-line me-1"></i> Simpan Jam Selesai Analisa
+                    </button>
                 </div>
             </div>
         </div>
@@ -3404,7 +3349,7 @@ $isSupervisor = in_array($userRoleNorm, ['supervisor', 'head of dapartement', 'h
                 });
             });
 
-            // Buka Modal Konfirmasi Jam Selesai Analisa 1
+            // Buka Modal Konfirmasi Jam Selesai Analisa (Analis Lab & Supervisor)
             $(document).on('click', '#btnBukaModalKonfirmasiAnalisa, .btn-trigger-analisa', function() {
                 const btn = $(this);
                 btn.prop('disabled', true);
@@ -3414,35 +3359,10 @@ $isSupervisor = in_array($userRoleNorm, ['supervisor', 'head of dapartement', 'h
                         Swal.fire({
                             icon: 'info',
                             title: 'Terkunci',
-                            text: 'Jam Selesai Analisa 1 sudah dikonfirmasi.'
+                            text: 'Jam Selesai Analisa sudah dikonfirmasi.'
                         });
                         return;
                     }
-                    $('#sectionAnalisa1').show();
-                    $('#sectionAnalisa2').hide();
-                    $('#modalKonfirmasiAnalisa').modal('show');
-                });
-            });
-
-            // Buka Modal Konfirmasi Jam Selesai Analisa ke-2 (Opsional)
-            $(document).on('click', '#btnBukaModalKonfirmasiAnalisa2, .btn-trigger-analisa-2', function() {
-                const btn = $(this);
-                btn.prop('disabled', true);
-                fetchKonfirmasiData(function(r) {
-                    btn.prop('disabled', false);
-                    if (r && r.jam_analisa_2_exists) {
-                        Swal.fire({
-                            icon: 'info',
-                            title: 'Terkunci',
-                            text: 'Jam Selesai Analisa ke-2 sudah dikonfirmasi.'
-                        });
-                        return;
-                    }
-                    if (!$('#jamAnalisa2Input').val()) {
-                        $('#jamAnalisa2Input').val(getCurrentDateTimeLocal());
-                    }
-                    $('#sectionAnalisa1').hide();
-                    $('#sectionAnalisa2').show();
                     $('#modalKonfirmasiAnalisa').modal('show');
                 });
             });
@@ -3501,12 +3421,9 @@ $isSupervisor = in_array($userRoleNorm, ['supervisor', 'head of dapartement', 'h
                 submitKonfirmasiWaktu($(this), 'sampling_2', '#jamSampling2Input', '#modalKonfirmasiSampling', 'Sampling ke-2 (STA / Akhir)');
             });
 
-            // Simpan Jam Selesai Analisa 1 & 2 (Analis Lab & Supervisor)
+            // Simpan Jam Selesai Analisa (Analis Lab & Supervisor)
             $(document).on('click', '#btnSimpanAnalisa', function() {
-                submitKonfirmasiWaktu($(this), 'analisa', '#jamAnalisaInput', '#modalKonfirmasiAnalisa', 'Selesai Analisa 1');
-            });
-            $(document).on('click', '#btnSimpanAnalisa2', function() {
-                submitKonfirmasiWaktu($(this), 'analisa_2', '#jamAnalisa2Input', '#modalKonfirmasiAnalisa', 'Selesai Analisa ke-2');
+                submitKonfirmasiWaktu($(this), 'analisa', '#jamAnalisaInput', '#modalKonfirmasiAnalisa', 'Jam Selesai Analisa');
             });
 
             // ── Universal Image Lightbox Preview ──
