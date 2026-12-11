@@ -550,9 +550,8 @@
                                             <th>Perpindahan Lokasi</th>
                                             <th class="text-center sortable-th" data-table="history" data-sort="reused_count">Siklus Reused <i class="ri-arrow-up-down-line sort-icon"></i></th>
                                             <th class="text-center sortable-th" data-table="history" data-sort="action_result">Hasil <i class="ri-arrow-up-down-line sort-icon"></i></th>
-                                            <th>Catatan</th>
-                                            <th>Petugas QC</th>
-                                            <th class="text-center" style="width: 70px;">Aksi</th>
+                                            <th>Petugas &amp; Catatan</th>
+                                            <th class="text-center" style="width: 90px;">Aksi</th>
                                         </tr>
                                     </thead>
                                     <tbody id="tbodyHistory">
@@ -592,7 +591,7 @@
                                             <th class="text-center sortable-th" data-table="current" data-sort="reused_count">Siklus Reused <i class="ri-arrow-up-down-line sort-icon"></i></th>
                                             <th class="sortable-th" data-table="current" data-sort="last_scanned_at">Terakhir Diperiksa <i class="ri-arrow-up-down-line sort-icon"></i></th>
                                             <th>Keterangan / SPB</th>
-                                            <th class="text-center" style="width: 70px;">Aksi</th>
+                                            <th class="text-center" style="width: 90px;">Aksi</th>
                                         </tr>
                                     </thead>
                                     <tbody id="tbodyCurrent">
@@ -1248,15 +1247,13 @@
                                 </div>
                             </td>
                             <td class="text-center">${resultBadge}</td>
-                            <td class="fs-12 text-muted" style="max-width: 220px; white-space: normal;">
-                                ${item.notes ? `<em>"${item.notes}"</em>` : '-'}
-                            </td>
-                            <td class="fs-12">
-                                <span class="fw-semibold text-body"><i class="ri-user-line text-muted me-1"></i>${actor}</span>
+                            <td>
+                                <div class="fw-semibold fs-12 text-body">${escHtml(actor)}</div>
+                                <small class="text-muted text-truncate d-block" style="max-width: 170px;" title="${escHtml(item.notes || '')}">${escHtml(item.notes || '-')}</small>
                             </td>
                             <td class="text-center">
-                                <button type="button" class="btn btn-soft-primary btn-sm btn-timeline" data-id="${item.id_kempu}" title="Lihat Riwayat Pelacakan">
-                                    <i class="ri-timeline-view"></i>
+                                <button type="button" class="btn btn-sm btn-light border shadow-sm btn-timeline" data-id="${item.id_kempu}" title="Lihat Riwayat Pelacakan">
+                                    <i class="ri-history-line me-1"></i> Detail
                                 </button>
                             </td>
                         </tr>
@@ -1352,12 +1349,12 @@
                             </td>
                             <td class="fs-12 text-muted font-monospace">${lastScanned}</td>
                             <td class="fs-12 text-muted">
-                                ${item.no_spb ? `<span class="badge bg-light text-muted border me-1">SPB: ${item.no_spb}</span>` : ''}
-                                ${item.keterangan || '-'}
+                                ${item.no_spb ? `<span class="badge bg-light text-muted border me-1">SPB: ${escHtml(item.no_spb)}</span>` : ''}
+                                <small class="text-muted text-truncate d-block" style="max-width: 170px;" title="${escHtml(item.keterangan || '')}">${escHtml(item.keterangan || '-')}</small>
                             </td>
                             <td class="text-center">
-                                <button type="button" class="btn btn-soft-primary btn-sm btn-timeline" data-id="${item.id_kempu}" title="Lihat Riwayat Pelacakan">
-                                    <i class="ri-timeline-view"></i>
+                                <button type="button" class="btn btn-sm btn-light border shadow-sm btn-timeline" data-id="${item.id_kempu}" title="Lihat Riwayat Pelacakan">
+                                    <i class="ri-history-line me-1"></i> Detail
                                 </button>
                             </td>
                         </tr>
