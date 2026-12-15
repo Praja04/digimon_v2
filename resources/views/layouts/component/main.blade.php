@@ -150,11 +150,14 @@
                             item.className =
                                 'text-reset notification-item d-block dropdown-item position-relative';
 
+                            const isInfoAutoReport = n.status_disposition === 'Info Auto Report';
+                            const statusClass = isInfoAutoReport ? 'text-info fw-semibold' : 'text-danger';
+
                             item.innerHTML = `
                     <div class="d-flex">
                         <div class="avatar-xs me-3">
                             <span class="avatar-title bg-soft-info text-info rounded-circle fs-16">
-                                <i class="bx bx-badge-check"></i>
+                                <i class="${isInfoAutoReport ? 'ri-information-line' : 'bx bx-badge-check'}"></i>
                             </span>
                         </div>
 
@@ -167,7 +170,7 @@
 
                             <div class="fs-13 text-muted">
                                 <p class="mb-1">
-                                    Status: <span class="text-danger">${n.status_disposition}</span>
+                                    Status: <span class="${statusClass}">${n.status_disposition}</span>
                                 </p>
                             </div>
 
@@ -264,7 +267,33 @@
 
                             loadNotifications();
                         });
+
+                    @if (auth()->user()->role === 'Foreman')
+                        window.Echo.channel('foreman-notifications')
+                            .listen('.ForemanAutoReport', (e) => {
+                                const Toast = Swal.mixin({
+                                    toast: true,
+                                    position: "top-end",
+                                    showConfirmButton: false,
+                                    timer: 6500,
+                                    timerProgressBar: true
+                                });
+
+                                Toast.fire({
+                                    icon: "info",
+                                    title: e.title || "Info Auto Report Monitoring Storage",
+                                    text: (e.message || '').split('\n')[0] || ''
+                                });
+
+                                loadNotifications();
+                            });
+                    @endif
                 }
+
+                @if (auth()->user()->role === 'Foreman')
+                    // Polling ringan setiap 60 detik khusus Foreman untuk memastikan notif Auto Report selalu ter-update
+                    setInterval(() => loadNotifications(), 60000);
+                @endif
             @endif
         });
     </script>

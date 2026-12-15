@@ -122,7 +122,7 @@
                                                         <table class="table mb-0">
                                                             <thead>
                                                                 <tr>
-                                                                    <th>Batch Range</th>
+                                                                    <th>Master Batch / Sampel</th>
                                                                     <th>Jenis Sampel</th>
                                                                     <th>QR Code (URL)</th>
                                                                     <th>Storage</th>
@@ -132,180 +132,178 @@
                                                                 </tr>
                                                             </thead>
                                                             <tbody>
-                                                                @forelse ($productionBatch->MonitoringStorageKimia as $storageKimia)
+                                                                @forelse ($productionBatch->monitoringStorageMasters as $master)
                                                                     @php
-                                                                        // Tentukan class berdasarkan disposition
-                                                                        $dispositionUpper = strtoupper(
-                                                                            $storageKimia->status ?? '',
-                                                                        );
-                                                                        $rowClass = match ($dispositionUpper) {
-                                                                            'NOT OK' => 'table-danger',
-                                                                            'ADJUSTMENT' => 'table-warning',
-                                                                            default => '',
-                                                                        };
-
-                                                                        $badgeClass = match ($dispositionUpper) {
-                                                                            'NOT OK' => 'bg-danger',
-                                                                            'ADJUSTMENT' => 'bg-warning text-dark',
-                                                                            'OK' => 'bg-success',
-                                                                            default => 'bg-secondary',
-                                                                        };
-
                                                                         $po = $productionBatch->po_number;
                                                                         $poCompact =
                                                                             strlen($po) === 7
-                                                                                ? substr($po, 0, 4) .
-                                                                                    sprintf(
-                                                                                        '%02d',
-                                                                                        (int) substr($po, 4),
-                                                                                    )
+                                                                                ? substr($po, 0, 4) . sprintf('%02d', (int) substr($po, 4))
                                                                                 : $po;
-
-                                                                        $qrStringSK =
-                                                                            'MONITORING-STORAGE-KIMIA/' .
-                                                                            $po .
-                                                                            '/' .
-                                                                            $productionBatch->date .
-                                                                            '/' .
-                                                                            $storageKimia->id;
-                                                                        $barcodeStringSK =
-                                                                            'SK' . $poCompact . $storageKimia->id;
+                                                                        $masterOptKey = $masterOptionKeyMap[$master->id] ?? null;
+                                                                        $hasSplitSibling = $productionBatch->monitoringStorageMasters->where('batch_range', $master->batch_range)->count() > 1 || ((int) ($master->split_ke ?? 1)) > 1;
                                                                     @endphp
-                                                                    <tr class="{{ $rowClass }}">
-                                                                        <td>
-                                                                            @if ($storageKimia->revisi != null)
-                                                                                {{ $storageKimia->batch_range }}
-
-                                                                                <span class="badge {{ $badgeClass }} ms-1"
-                                                                                    title="Revisi ke-{{ $storageKimia->revisi }}">
-                                                                                    Rev. {{ $storageKimia->revisi }}
-                                                                                </span>
-                                                                            @else
-                                                                                {{ $storageKimia->batch_range }}
-                                                                            @endif
-
-                                                                            @if ($storageKimia->additional_batch_info)
-                                                                                @foreach ($storageKimia->additional_batch_info as $relasi)
-                                                                                    <span
-                                                                                        class="badge bg-info">{{ $relasi->batch }}</span>
-                                                                                @endforeach
-                                                                            @endif
+                                                                    <tr class="table-light border-top border-2">
+                                                                        <td colspan="7" class="py-2">
+                                                                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                                                                <div class="d-flex flex-wrap align-items-center gap-2">
+                                                                                    <span class="fw-bold text-primary">
+                                                                                        <i class="ri-stack-line me-1"></i>Batch {{ $master->batch_range }}
+                                                                                    </span>
+                                                                                    @if ($hasSplitSibling)
+                                                                                        <span class="badge {{ (int) ($master->split_ke ?? 1) === 2 ? 'bg-info' : 'bg-primary' }}">
+                                                                                            STK {{ (int) ($master->split_ke ?? 1) }}
+                                                                                        </span>
+                                                                                    @endif
+                                                                                    <span class="badge bg-dark-subtle text-dark">
+                                                                                        Storage: {{ $master->storage ?? '-' }}
+                                                                                    </span>
+                                                                                    <span class="badge bg-secondary-subtle text-secondary">
+                                                                                        Blending: {{ $master->nomor_blending ?? '-' }}
+                                                                                    </span>
+                                                                                    @if (!is_null($master->volume))
+                                                                                        <span class="badge bg-success-subtle text-success">
+                                                                                            Vol: {{ number_format((float) $master->volume, 0, ',', '.') }} L
+                                                                                        </span>
+                                                                                    @endif
+                                                                                    <span class="badge bg-info-subtle text-info">
+                                                                                        {{ $master->samples->count() }} Sampel
+                                                                                    </span>
+                                                                                </div>
+                                                                                @if ($masterOptKey && isset($batchDetailsMap[$masterOptKey]))
+                                                                                    <button type="button"
+                                                                                        class="btn btn-sm btn-outline-primary btnAddSampleForMaster"
+                                                                                        data-option-key="{{ $masterOptKey }}">
+                                                                                        <i class="ri-add-line"></i> Tambah Sampel
+                                                                                    </button>
+                                                                                @endif
+                                                                            </div>
                                                                         </td>
-                                                                        <td>
-                                                                            <span class="badge bg-info">{{ $storageKimia->jenis_sampel ?? '-' }}</span>
-                                                                        </td>
-                                                                        <td>
-                                                                            <button type="button"
-                                                                                class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1"
-                                                                                data-bs-toggle="modal"
-                                                                                data-bs-target="#qrModalKimia{{ $storageKimia->id }}">
-                                                                                <i class="ri-printer-line"></i> Cetak Kode
-                                                                            </button>
+                                                                    </tr>
+                                                                    @foreach ($master->samples as $sample)
+                                                                        @php
+                                                                            $kimia = $sample->kimiaAnalysis;
+                                                                            $dispositionUpper = strtoupper($kimia->status ?? '');
+                                                                            $rowClass = match ($dispositionUpper) {
+                                                                                'NOT OK' => 'table-danger',
+                                                                                'ADJUSTMENT' => 'table-warning',
+                                                                                default => '',
+                                                                            };
+                                                                            $badgeClass = match ($dispositionUpper) {
+                                                                                'NOT OK' => 'bg-danger',
+                                                                                'ADJUSTMENT' => 'bg-warning text-dark',
+                                                                                'OK' => 'bg-success',
+                                                                                default => 'bg-secondary',
+                                                                            };
+                                                                            $qrStringSK = 'MONITORING-STORAGE-KIMIA/' . $po . '/' . $productionBatch->date . '/' . $sample->id;
+                                                                            $barcodeStringSK = 'SK' . $poCompact . $sample->id;
+                                                                        @endphp
+                                                                        <tr class="{{ $rowClass }}">
+                                                                            <td class="ps-4">
+                                                                                <span class="text-muted me-1">&lfloor;</span>
+                                                                                #{{ $sample->id }}
+                                                                                @if ($sample->revisi != null)
+                                                                                    <span class="badge {{ $badgeClass }} ms-1" title="Revisi ke-{{ $sample->revisi }}">
+                                                                                        Rev. {{ $sample->revisi }}
+                                                                                    </span>
+                                                                                @endif
+                                                                                @if ($sample->additionalBatches && $sample->additionalBatches->isNotEmpty())
+                                                                                    @foreach ($sample->additionalBatches as $relasi)
+                                                                                        <span class="badge bg-info">{{ $relasi->batch }}</span>
+                                                                                    @endforeach
+                                                                                @endif
+                                                                            </td>
+                                                                            <td>
+                                                                                <span class="badge bg-info">{{ $sample->jenis_sampel ?? '-' }}</span>
+                                                                            </td>
+                                                                            <td>
+                                                                                <button type="button"
+                                                                                    class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1"
+                                                                                    data-bs-toggle="modal"
+                                                                                    data-bs-target="#qrModalKimia{{ $sample->id }}">
+                                                                                    <i class="ri-printer-line"></i> Cetak Kode
+                                                                                </button>
 
-                                                                            <div class="modal fade"
-                                                                                id="qrModalKimia{{ $storageKimia->id }}"
-                                                                                tabindex="-1" aria-hidden="true">
-                                                                                <div
-                                                                                    class="modal-dialog modal-dialog-centered">
-                                                                                    <div class="modal-content shadow-sm">
-                                                                                        <div
-                                                                                            class="modal-header bg-light py-2">
-                                                                                            <h6 class="modal-title">Storage
-                                                                                                Kimia
-                                                                                                #{{ $storageKimia->id }}
-                                                                                            </h6>
-                                                                                            <button type="button"
-                                                                                                class="btn-close"
-                                                                                                data-bs-dismiss="modal"></button>
-                                                                                        </div>
-                                                                                        <div class="px-3 pt-3">
-                                                                                            <div class="btn-group w-100"
-                                                                                                role="group">
-                                                                                                <button type="button"
-                                                                                                    class="btn btn-sm btn-primary aidc-toggle"
-                                                                                                    data-target="qr-sk-{{ $storageKimia->id }}">
-                                                                                                    <i
-                                                                                                        class="ri-qr-code-line me-1"></i>
-                                                                                                    QR Code
-                                                                                                </button>
-                                                                                                <button type="button"
-                                                                                                    class="btn btn-sm btn-outline-primary aidc-toggle"
-                                                                                                    data-target="barcode-sk-{{ $storageKimia->id }}">
-                                                                                                    <i
-                                                                                                        class="ri-barcode-line me-1"></i>
-                                                                                                    Barcode
-                                                                                                </button>
+                                                                                <div class="modal fade" id="qrModalKimia{{ $sample->id }}" tabindex="-1" aria-hidden="true">
+                                                                                    <div class="modal-dialog modal-dialog-centered">
+                                                                                        <div class="modal-content shadow-sm">
+                                                                                            <div class="modal-header bg-light py-2">
+                                                                                                <h6 class="modal-title">Storage Kimia #{{ $sample->id }} ({{ $sample->jenis_sampel ?? '-' }})</h6>
+                                                                                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                                                                                             </div>
-                                                                                        </div>
-                                                                                        <div
-                                                                                            class="modal-body text-center p-3">
-                                                                                            <div id="qr-sk-{{ $storageKimia->id }}"
-                                                                                                class="aidc-panel">
-                                                                                                <div
-                                                                                                    id="qrPrintKimiaArea{{ $storageKimia->id }}">
-                                                                                                    <img src="data:image/png;base64,{{ DNS2D::getBarcodePNG($qrStringSK, 'QRCODE') }}"
-                                                                                                        class="img-fluid mb-2"
-                                                                                                        style="max-width:180px;">
-                                                                                                    <div
-                                                                                                        class="small text-muted">
-                                                                                                        {{ $qrStringSK }}
+                                                                                            <div class="px-3 pt-3">
+                                                                                                <div class="btn-group w-100" role="group">
+                                                                                                    <button type="button" class="btn btn-sm btn-primary aidc-toggle" data-target="qr-sk-{{ $sample->id }}">
+                                                                                                        <i class="ri-qr-code-line me-1"></i> QR Code
+                                                                                                    </button>
+                                                                                                    <button type="button" class="btn btn-sm btn-outline-primary aidc-toggle" data-target="barcode-sk-{{ $sample->id }}">
+                                                                                                        <i class="ri-barcode-line me-1"></i> Barcode
+                                                                                                    </button>
+                                                                                                </div>
+                                                                                            </div>
+                                                                                            <div class="modal-body text-center p-3">
+                                                                                                <div id="qr-sk-{{ $sample->id }}" class="aidc-panel">
+                                                                                                    <div id="qrPrintKimiaArea{{ $sample->id }}">
+                                                                                                        <img src="data:image/png;base64,{{ DNS2D::getBarcodePNG($qrStringSK, 'QRCODE') }}" class="img-fluid mb-2" style="max-width:180px;">
+                                                                                                        <div class="small text-muted">{{ $qrStringSK }}</div>
+                                                                                                    </div>
+                                                                                                </div>
+                                                                                                <div id="barcode-sk-{{ $sample->id }}" class="aidc-panel" style="display:none;">
+                                                                                                    <div id="barcodePrintKimiaArea{{ $sample->id }}">
+                                                                                                        <img src="data:image/png;base64,{{ DNS1D::getBarcodePNG($barcodeStringSK, 'C128') }}" class="img-fluid mb-2" style="max-width:280px; height:80px;">
+                                                                                                        <div class="small text-muted">{{ $barcodeStringSK }}</div>
                                                                                                     </div>
                                                                                                 </div>
                                                                                             </div>
-                                                                                            <div id="barcode-sk-{{ $storageKimia->id }}"
-                                                                                                class="aidc-panel"
-                                                                                                style="display:none;">
-                                                                                                <div
-                                                                                                    id="barcodePrintKimiaArea{{ $storageKimia->id }}">
-                                                                                                    <img src="data:image/png;base64,{{ DNS1D::getBarcodePNG($barcodeStringSK, 'C128') }}"
-                                                                                                        class="img-fluid mb-2"
-                                                                                                        style="max-width:280px; height:80px;">
-                                                                                                    <div
-                                                                                                        class="small text-muted">
-                                                                                                        {{ $barcodeStringSK }}
-                                                                                                    </div>
-                                                                                                </div>
+                                                                                            <div class="modal-footer bg-light py-2">
+                                                                                                <button type="button" class="btn btn-sm btn-light" data-bs-dismiss="modal">Tutup</button>
+                                                                                                <button class="btn btn-sm btn-primary" onclick="printActiveAidc('sk-{{ $sample->id }}')">Cetak</button>
                                                                                             </div>
-                                                                                        </div>
-                                                                                        <div
-                                                                                            class="modal-footer bg-light py-2">
-                                                                                            <button type="button"
-                                                                                                class="btn btn-sm btn-light"
-                                                                                                data-bs-dismiss="modal">Tutup</button>
-                                                                                            <button
-                                                                                                class="btn btn-sm btn-primary"
-                                                                                                onclick="printActiveAidc('sk-{{ $storageKimia->id }}')">
-                                                                                                Cetak
-                                                                                            </button>
                                                                                         </div>
                                                                                     </div>
                                                                                 </div>
-                                                                            </div>
-                                                                        </td>
-                                                                        <td>{{ $storageKimia->storage ?? '-' }}</td>
-                                                                        <td>{{ $storageKimia->status ?? '-' }}</td>
-                                                                        <td>
-                                                                            {{ $storageKimia->disposition }}
-                                                                            @if (in_array($storageKimia->disposition, ['Adjustment', 'Resampling', 'Leveling', 'Jalan Bareng', 'Drain']) &&
-                                                                                    $storageKimia->not_standard == true)
-                                                                                <button class="btn btn-sm btn-warning btnRevisi"
-                                                                                    id="btnRevisi"
-                                                                                    data-id="{{ $storageKimia->id }}"
-                                                                                    data-batch="{{ $storageKimia->batch_range }}"
-                                                                                    data-po="{{ $storageKimia->production_batch_id }}"
-                                                                                    data-disposition="{{ $storageKimia->disposition }}">
-                                                                                    ❗
-                                                                                </button>
-                                                                            @endif
-                                                                        </td>
-                                                                        <td>
-                                                                            @if ($storageKimia->revisi != null)
-                                                                                Revisi Ke-{{ $storageKimia->revisi }}
-                                                                            @else
-                                                                                -
-                                                                            @endif
-                                                                        </td>
-                                                                    </tr>
+                                                                            </td>
+                                                                            <td>{{ $master->storage ?? '-' }}</td>
+                                                                            <td>{{ $kimia->status ?? '-' }}</td>
+                                                                            <td>
+                                                                                {{ $kimia->disposition ?? '-' }}
+                                                                                @if (($kimia->disposition ?? null) === 'Drain')
+                                                                                    @if ($sample->not_standard == true)
+                                                                                        <div class="mt-1">
+                                                                                            <span class="badge bg-warning text-dark">
+                                                                                                <i class="ri-time-line"></i> Menunggu Input Volume Drain oleh OP PRD
+                                                                                            </span>
+                                                                                        </div>
+                                                                                    @else
+                                                                                        <div class="mt-1">
+                                                                                            <span class="badge bg-info">
+                                                                                                <i class="ri-check-line"></i> Sudah Drain
+                                                                                                @if (!is_null($sample->volume_drain))
+                                                                                                    ({{ number_format($sample->volume_drain, 0, ',', '.') }} L)
+                                                                                                @endif
+                                                                                                &mdash; Siap Kirim Sampel After Drain
+                                                                                            </span>
+                                                                                        </div>
+                                                                                    @endif
+                                                                                @elseif (in_array($kimia->disposition ?? null, ['Adjustment', 'Resampling', 'Leveling', 'Jalan Bareng']) && $sample->not_standard == true)
+                                                                                    <button class="btn btn-sm btn-warning btnRevisi"
+                                                                                        id="btnRevisi"
+                                                                                        data-id="{{ $sample->id }}"
+                                                                                        data-batch="{{ $master->batch_range }}"
+                                                                                        data-po="{{ $master->production_batch_id }}"
+                                                                                        data-disposition="{{ $kimia->disposition }}">
+                                                                                        ❗
+                                                                                    </button>
+                                                                                @endif
+                                                                            </td>
+                                                                            <td>
+                                                                                @if ($sample->revisi != null)
+                                                                                    Revisi Ke-{{ $sample->revisi }}
+                                                                                @else
+                                                                                    -
+                                                                                @endif
+                                                                            </td>
+                                                                        </tr>
+                                                                    @endforeach
                                                                 @empty
                                                                     <tr class="text-center">
                                                                         <td colspan="7">Tidak ada data tersedia.</td>
@@ -322,7 +320,7 @@
                                                         <table class="table mb-0">
                                                             <thead>
                                                                 <tr>
-                                                                    <th>Batch Range</th>
+                                                                    <th>Master Batch / Sampel</th>
                                                                     <th>Jenis Sampel</th>
                                                                     <th>QR Code (URL)</th>
                                                                     <th>Storage</th>
@@ -330,163 +328,106 @@
                                                                 </tr>
                                                             </thead>
                                                             <tbody>
-                                                                @forelse ($productionBatch->monitoringStorageMikro as $storageMikro)
+                                                                @forelse ($productionBatch->monitoringStorageMasters as $master)
                                                                     @php
-                                                                        // Tentukan class berdasarkan disposition
-                                                                        $dispositionUpper = strtoupper(
-                                                                            $storageMikro->status ?? '',
-                                                                        );
-                                                                        $rowClass = match ($dispositionUpper) {
-                                                                            'NOT OK' => 'table-danger',
-                                                                            'ADJUSTMENT' => 'table-warning',
-                                                                            default => '',
-                                                                        };
-
-                                                                        $badgeClass = match ($dispositionUpper) {
-                                                                            'NOT OK' => 'bg-danger',
-                                                                            'ADJUSTMENT' => 'bg-warning text-dark',
-                                                                            'OK' => 'bg-success',
-                                                                            default => 'bg-secondary',
-                                                                        };
-
                                                                         $po = $productionBatch->po_number;
                                                                         $poCompact =
                                                                             strlen($po) === 7
-                                                                                ? substr($po, 0, 4) .
-                                                                                    sprintf(
-                                                                                        '%02d',
-                                                                                        (int) substr($po, 4),
-                                                                                    )
+                                                                                ? substr($po, 0, 4) . sprintf('%02d', (int) substr($po, 4))
                                                                                 : $po;
-
-                                                                        $qrStringSM =
-                                                                            'MONITORING-STORAGE-MIKRO/' .
-                                                                            $po .
-                                                                            '/' .
-                                                                            $productionBatch->date .
-                                                                            '/' .
-                                                                            $storageMikro->id;
-                                                                        $barcodeStringSM =
-                                                                            'SM' . $poCompact . $storageMikro->id;
+                                                                        $hasSplitSibling = $productionBatch->monitoringStorageMasters->where('batch_range', $master->batch_range)->count() > 1 || ((int) ($master->split_ke ?? 1)) > 1;
                                                                     @endphp
-                                                                    <tr class="{{ $rowClass }}">
-                                                                        <td>
-                                                                            @if ($storageMikro->revisi != null)
-                                                                                {{ $storageMikro->batch_range }}
-
-                                                                                <span
-                                                                                    class="badge {{ $badgeClass }} ms-1"
-                                                                                    title="Revisi ke-{{ $storageMikro->revisi }}">
-                                                                                    Rev. {{ $storageMikro->revisi }}
+                                                                    <tr class="table-light border-top border-2">
+                                                                        <td colspan="5" class="py-2">
+                                                                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                                                                <span class="fw-bold text-primary">
+                                                                                    <i class="ri-stack-line me-1"></i>Batch {{ $master->batch_range }}
                                                                                 </span>
-                                                                            @else
-                                                                                {{ $storageMikro->batch_range }}
-                                                                            @endif
-
-                                                                            @if ($storageMikro->additional_batch_info)
-                                                                                @foreach ($storageMikro->additional_batch_info as $relasi)
-                                                                                    <span
-                                                                                        class="badge bg-info">{{ $relasi->batch }}</span>
-                                                                                @endforeach
-                                                                            @endif
+                                                                                @if ($hasSplitSibling)
+                                                                                    <span class="badge {{ (int) ($master->split_ke ?? 1) === 2 ? 'bg-info' : 'bg-primary' }}">
+                                                                                        STK {{ (int) ($master->split_ke ?? 1) }}
+                                                                                    </span>
+                                                                                @endif
+                                                                                <span class="badge bg-dark-subtle text-dark">
+                                                                                    Storage: {{ $master->storage ?? '-' }}
+                                                                                </span>
+                                                                                <span class="badge bg-info-subtle text-info">
+                                                                                    {{ $master->samples->count() }} Sampel
+                                                                                </span>
+                                                                            </div>
                                                                         </td>
-                                                                        <td>
-                                                                            <span class="badge bg-info">{{ $storageMikro->jenis_sampel ?? '-' }}</span>
-                                                                        </td>
-                                                                        <td>
-                                                                            <button type="button"
-                                                                                class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1"
-                                                                                data-bs-toggle="modal"
-                                                                                data-bs-target="#qrModalMikro{{ $storageMikro->id }}">
-                                                                                <i class="ri-printer-line"></i> Cetak Kode
-                                                                            </button>
+                                                                    </tr>
+                                                                    @foreach ($master->samples as $sample)
+                                                                        @php
+                                                                            $mikro = $sample->mikroAnalysis;
+                                                                            $qrStringSM = 'MONITORING-STORAGE-MIKRO/' . $po . '/' . $productionBatch->date . '/' . $sample->id;
+                                                                            $barcodeStringSM = 'SM' . $poCompact . $sample->id;
+                                                                        @endphp
+                                                                        <tr>
+                                                                            <td class="ps-4">
+                                                                                <span class="text-muted me-1">&lfloor;</span>
+                                                                                #{{ $sample->id }}
+                                                                                @if ($sample->revisi != null)
+                                                                                    <span class="badge bg-secondary ms-1">Rev. {{ $sample->revisi }}</span>
+                                                                                @endif
+                                                                            </td>
+                                                                            <td>
+                                                                                <span class="badge bg-info">{{ $sample->jenis_sampel ?? '-' }}</span>
+                                                                            </td>
+                                                                            <td>
+                                                                                <button type="button"
+                                                                                    class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1"
+                                                                                    data-bs-toggle="modal"
+                                                                                    data-bs-target="#qrModalMikro{{ $sample->id }}">
+                                                                                    <i class="ri-printer-line"></i> Cetak Kode
+                                                                                </button>
 
-                                                                            <div class="modal fade"
-                                                                                id="qrModalMikro{{ $storageMikro->id }}"
-                                                                                tabindex="-1" aria-hidden="true">
-                                                                                <div
-                                                                                    class="modal-dialog modal-dialog-centered">
-                                                                                    <div class="modal-content shadow-sm">
-                                                                                        <div
-                                                                                            class="modal-header bg-light py-2">
-                                                                                            <h6 class="modal-title">Storage
-                                                                                                Mikro
-                                                                                                #{{ $storageMikro->id }}
-                                                                                            </h6>
-                                                                                            <button type="button"
-                                                                                                class="btn-close"
-                                                                                                data-bs-dismiss="modal"></button>
-                                                                                        </div>
-                                                                                        <div class="px-3 pt-3">
-                                                                                            <div class="btn-group w-100"
-                                                                                                role="group">
-                                                                                                <button type="button"
-                                                                                                    class="btn btn-sm btn-primary aidc-toggle"
-                                                                                                    data-target="qr-sm-{{ $storageMikro->id }}">
-                                                                                                    <i
-                                                                                                        class="ri-qr-code-line me-1"></i>
-                                                                                                    QR Code
-                                                                                                </button>
-                                                                                                <button type="button"
-                                                                                                    class="btn btn-sm btn-outline-primary aidc-toggle"
-                                                                                                    data-target="barcode-sm-{{ $storageMikro->id }}">
-                                                                                                    <i
-                                                                                                        class="ri-barcode-line me-1"></i>
-                                                                                                    Barcode
-                                                                                                </button>
+                                                                                <div class="modal fade" id="qrModalMikro{{ $sample->id }}" tabindex="-1" aria-hidden="true">
+                                                                                    <div class="modal-dialog modal-dialog-centered">
+                                                                                        <div class="modal-content shadow-sm">
+                                                                                            <div class="modal-header bg-light py-2">
+                                                                                                <h6 class="modal-title">Storage Mikro #{{ $sample->id }} ({{ $sample->jenis_sampel ?? '-' }})</h6>
+                                                                                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                                                                                             </div>
-                                                                                        </div>
-                                                                                        <div
-                                                                                            class="modal-body text-center p-3">
-                                                                                            <div id="qr-sm-{{ $storageMikro->id }}"
-                                                                                                class="aidc-panel">
-                                                                                                <div
-                                                                                                    id="qrPrintMikroArea{{ $storageMikro->id }}">
-                                                                                                    <img src="data:image/png;base64,{{ DNS2D::getBarcodePNG($qrStringSM, 'QRCODE') }}"
-                                                                                                        class="img-fluid mb-2"
-                                                                                                        style="max-width:180px;">
-                                                                                                    <div
-                                                                                                        class="small text-muted">
-                                                                                                        {{ $qrStringSM }}
+                                                                                            <div class="px-3 pt-3">
+                                                                                                <div class="btn-group w-100" role="group">
+                                                                                                    <button type="button" class="btn btn-sm btn-primary aidc-toggle" data-target="qr-sm-{{ $sample->id }}">
+                                                                                                        <i class="ri-qr-code-line me-1"></i> QR Code
+                                                                                                    </button>
+                                                                                                    <button type="button" class="btn btn-sm btn-outline-primary aidc-toggle" data-target="barcode-sm-{{ $sample->id }}">
+                                                                                                        <i class="ri-barcode-line me-1"></i> Barcode
+                                                                                                    </button>
+                                                                                                </div>
+                                                                                            </div>
+                                                                                            <div class="modal-body text-center p-3">
+                                                                                                <div id="qr-sm-{{ $sample->id }}" class="aidc-panel">
+                                                                                                    <div id="qrPrintMikroArea{{ $sample->id }}">
+                                                                                                        <img src="data:image/png;base64,{{ DNS2D::getBarcodePNG($qrStringSM, 'QRCODE') }}" class="img-fluid mb-2" style="max-width:180px;">
+                                                                                                        <div class="small text-muted">{{ $qrStringSM }}</div>
+                                                                                                    </div>
+                                                                                                </div>
+                                                                                                <div id="barcode-sm-{{ $sample->id }}" class="aidc-panel" style="display:none;">
+                                                                                                    <div id="barcodePrintMikroArea{{ $sample->id }}">
+                                                                                                        <img src="data:image/png;base64,{{ DNS1D::getBarcodePNG($barcodeStringSM, 'C128') }}" class="img-fluid mb-2" style="max-width:280px; height:80px;">
+                                                                                                        <div class="small text-muted">{{ $barcodeStringSM }}</div>
                                                                                                     </div>
                                                                                                 </div>
                                                                                             </div>
-                                                                                            <div id="barcode-sm-{{ $storageMikro->id }}"
-                                                                                                class="aidc-panel"
-                                                                                                style="display:none;">
-                                                                                                <div
-                                                                                                    id="barcodePrintMikroArea{{ $storageMikro->id }}">
-                                                                                                    <img src="data:image/png;base64,{{ DNS1D::getBarcodePNG($barcodeStringSM, 'C128') }}"
-                                                                                                        class="img-fluid mb-2"
-                                                                                                        style="max-width:280px; height:80px;">
-                                                                                                    <div
-                                                                                                        class="small text-muted">
-                                                                                                        {{ $barcodeStringSM }}
-                                                                                                    </div>
-                                                                                                </div>
+                                                                                            <div class="modal-footer bg-light py-2">
+                                                                                                <button type="button" class="btn btn-sm btn-light" data-bs-dismiss="modal">Tutup</button>
+                                                                                                <button class="btn btn-sm btn-primary" onclick="printActiveAidc('sm-{{ $sample->id }}')">Cetak</button>
                                                                                             </div>
-                                                                                        </div>
-                                                                                        <div
-                                                                                            class="modal-footer bg-light py-2">
-                                                                                            <button type="button"
-                                                                                                class="btn btn-sm btn-light"
-                                                                                                data-bs-dismiss="modal">Tutup</button>
-                                                                                            <button
-                                                                                                class="btn btn-sm btn-primary"
-                                                                                                onclick="printActiveAidc('sm-{{ $storageMikro->id }}')">
-                                                                                                Cetak
-                                                                                            </button>
                                                                                         </div>
                                                                                     </div>
                                                                                 </div>
-                                                                            </div>
-                                                                        </td>
-                                                                        <td>{{ $storageMikro->storage ?? '-' }}</td>
-                                                                        <td>{{ $storageMikro->hasil ?? '-' }}</td>
-                                                                    </tr>
+                                                                            </td>
+                                                                            <td>{{ $master->storage ?? '-' }}</td>
+                                                                            <td>{{ $mikro->hasil ?? '-' }}</td>
+                                                                        </tr>
+                                                                    @endforeach
                                                                 @empty
                                                                     <tr class="text-center">
-                                                                        <td colspan="7">Tidak ada data tersedia.</td>
+                                                                        <td colspan="5">Tidak ada data tersedia.</td>
                                                                     </tr>
                                                                 @endforelse
                                                             </tbody>
@@ -516,10 +457,12 @@
                     </div>
                     <div class="modal-body">
                         <input type="hidden" name="production_batch_id" value="{{ $productionBatch->id }}">
+                        <input type="hidden" name="batch_range" id="batch_range">
+                        <input type="hidden" name="monitoring_pasteurisasi_id" id="monitoring_pasteurisasi_id">
 
                         <div class="mb-3">
-                            <label for="batch_range" class="form-label">Batch <span style="color: red">*</span></label>
-                            <select class="form-control" name="batch_range" id="batch_range"></select>
+                            <label for="batch_selector" class="form-label">Batch <span style="color: red">*</span></label>
+                            <select class="form-control" id="batch_selector"></select>
                             <small class="text-danger errorBatchRange"></small>
                         </div>
 
@@ -708,23 +651,48 @@
         }
 
         const allBatches = @json($filteredBatchGroups);
-        const validBatches = @json($filteredBatchGroups);
+        const validBatches = @json($newMasterBatchGroups ?? []);
         const batchDetailsMap = @json($batchDetailsMap ?? []);
 
-        function populateBatchOptions() {
-            const $start = $('#batch_range');
+        function populateBatchOptions(lockedOptionKey = null) {
+            const $start = $('#batch_selector');
             $start.empty();
 
-            if (!validBatches || validBatches.length === 0) {
-                $start.append('<option disabled>Belum ada Batch yang lolos Monitoring Pasteurisasi(Release)</option>');
+            // Mode Tambah Sampel dari baris Master: kunci khusus ke Master tersebut
+            if (lockedOptionKey && batchDetailsMap[lockedOptionKey]) {
+                const detail = batchDetailsMap[lockedOptionKey];
+                const label = detail.label || detail.batch_range || lockedOptionKey;
+                $start.append(`<option value="${lockedOptionKey}" selected>${label}</option>`);
+                $start.prop('disabled', true).css({ 'background-color': '#f3f3f9', 'cursor': 'not-allowed' });
+                $('#inputModal .modal-title').text(`Tambah Sampel — Batch ${label}`);
+                $('#save').prop('disabled', false);
                 return;
             }
 
-            validBatches.forEach(batch => {
-                $start.append(`<option value="${batch}">${batch}</option>`);
-            });
+            // Mode Input Master Baru (dari tombol atas "Input Monitoring Storage")
+            $start.prop('disabled', false).css({ 'background-color': '', 'cursor': '' });
+            $('#inputModal .modal-title').text('Input Monitoring Storage Kimia (Batch Baru)');
 
-            console.log('Options added:', $start.find('option').length);
+            if (!validBatches || validBatches.length === 0) {
+                const emptyMsg = (allBatches && allBatches.length > 0)
+                    ? 'Semua batch sudah dibuat Master-nya — gunakan tombol "+ Tambah Sampel" pada baris Master di tabel'
+                    : 'Belum ada Batch yang diinput di Monitoring Pasteurisasi (PRD)';
+                $start.append(`<option value="" disabled selected>${emptyMsg}</option>`);
+                $('#batch_range').val('');
+                $('#monitoring_pasteurisasi_id').val('');
+                $('#nomor_blending').val('');
+                $('#volume').val('');
+                $('#storage').val('');
+                $('#save').prop('disabled', true);
+                return;
+            }
+
+            $('#save').prop('disabled', false);
+            validBatches.forEach(optKey => {
+                const detail = (typeof batchDetailsMap !== 'undefined' && batchDetailsMap[optKey]) ? batchDetailsMap[optKey] : null;
+                const label = detail && detail.label ? detail.label : optKey;
+                $start.append(`<option value="${optKey}">${label}</option>`);
+            });
         }
 
         $('body').on('click', '.btnRevisi, #btnRevisi', function() {
@@ -1192,10 +1160,12 @@
             $('#jenis_sampel').html(optionsHtml);
         }
 
-        $('#batch_range').on('change', function() {
-            const selectedBatch = $(this).val();
+        $('#batch_selector').on('change', function() {
+            const selectedKey = $(this).val();
 
-            if (!selectedBatch) {
+            if (!selectedKey) {
+                $('#batch_range').val('');
+                $('#monitoring_pasteurisasi_id').val('');
                 $('#nomor_blending').val('');
                 $('#volume').val('');
                 $('#storage').val('');
@@ -1204,14 +1174,23 @@
             }
 
             // Langsung update seketika dari batchDetailsMap (0 ms, cepat tanpa delay)
-            if (typeof batchDetailsMap !== 'undefined' && batchDetailsMap[selectedBatch]) {
-                const instantData = batchDetailsMap[selectedBatch];
+            if (typeof batchDetailsMap !== 'undefined' && batchDetailsMap[selectedKey]) {
+                const instantData = batchDetailsMap[selectedKey];
+                $('#batch_range').val(instantData.batch_range || selectedKey);
+                $('#monitoring_pasteurisasi_id').val(instantData.monitoring_pasteurisasi_id || '');
                 $('#nomor_blending').val(instantData.nomor_blending || '');
                 $('#volume').val(instantData.volume || '');
                 $('#storage').val(instantData.storage || '');
                 resetJenisSampel(instantData.used_samples || []);
+                if (instantData.needs_after_drain) {
+                    $('#jenis_sampel').val('After Drain');
+                }
                 return;
             }
+
+            const selectedBatch = selectedKey.split('|')[0];
+            $('#batch_range').val(selectedBatch);
+            $('#monitoring_pasteurisasi_id').val('');
 
             $.ajax({
                 type: "GET",
@@ -1297,19 +1276,27 @@
             populateBatchOptions();
             resetJenisSampel([]);
 
-            if ($('#batch_range').val()) {
-                $('#batch_range').trigger('change');
+            if ($('#batch_selector').val()) {
+                $('#batch_selector').trigger('change');
             }
 
             $('#inputModal').on('show.bs.modal', function() {
                 $('#form')[0].reset();
                 $('.form-control').removeClass('is-invalid');
                 $('.text-danger').html('');
-                populateBatchOptions();
+                const preselect = $(this).data('preselect-option') || null;
+                $(this).removeData('preselect-option');
+                populateBatchOptions(preselect);
                 resetJenisSampel([]);
-                if ($('#batch_range').val()) {
-                    $('#batch_range').trigger('change');
+                if ($('#batch_selector').val()) {
+                    $('#batch_selector').trigger('change');
                 }
+            });
+
+            $('body').on('click', '.btnAddSampleForMaster', function() {
+                const optKey = $(this).data('option-key');
+                $('#inputModal').data('preselect-option', optKey);
+                $('#inputModal').modal('show');
             });
 
             $('#form').submit(function(e) {

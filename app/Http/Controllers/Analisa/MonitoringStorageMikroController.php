@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Analisa;
 
 use App\Http\Controllers\Controller;
 use App\Models\MonitoringStorageMikro;
+use App\Models\MonitoringStorageMikroAnalysis;
+use App\Models\MonitoringStorageSample;
 use App\Models\ProductionBatch;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
@@ -144,14 +146,19 @@ class MonitoringStorageMikroController extends Controller
 
             $request->merge($mergeData);
 
-            $monitoringStorageMikro = MonitoringStorageMikro::find($request->id);
+            $sample = MonitoringStorageSample::with(['master', 'mikroAnalysis'])->find($request->id);
 
-            if (!$monitoringStorageMikro) {
+            if (!$sample) {
                 return response()->json([
                     'status' => 'error',
                     'message' => 'Data tidak ditemukan'
                 ], 404);
             }
+
+            $master = $sample->master;
+            $mikroAnalysis = $sample->mikroAnalysis ?: MonitoringStorageMikroAnalysis::firstOrCreate([
+                'monitoring_storage_sample_id' => $sample->id,
+            ]);
 
             $rules = [];
             $updateData = [];
@@ -165,7 +172,7 @@ class MonitoringStorageMikroController extends Controller
             }
 
             if ($request->filled('eb')) {
-                if (empty($monitoringStorageMikro->shift) || empty($monitoringStorageMikro->nama_analis)) {
+                if (empty($mikroAnalysis->shift) || empty($mikroAnalysis->nama_analis)) {
                     return response()->json([
                         'status' => 'error',
                         'message' => 'Shift dan Nama Analis harus diisi terlebih dahulu sebelum input EB.'
@@ -176,7 +183,7 @@ class MonitoringStorageMikroController extends Controller
             }
 
             if ($request->filled('tpc')) {
-                if (empty($monitoringStorageMikro->shift) || empty($monitoringStorageMikro->nama_analis)) {
+                if (empty($mikroAnalysis->shift) || empty($mikroAnalysis->nama_analis)) {
                     return response()->json([
                         'status' => 'error',
                         'message' => 'Shift dan Nama Analis harus diisi terlebih dahulu sebelum input TPC.'
@@ -187,7 +194,7 @@ class MonitoringStorageMikroController extends Controller
             }
 
             if ($request->filled('ym')) {
-                if (empty($monitoringStorageMikro->shift) || empty($monitoringStorageMikro->nama_analis)) {
+                if (empty($mikroAnalysis->shift) || empty($mikroAnalysis->nama_analis)) {
                     return response()->json([
                         'status' => 'error',
                         'message' => 'Shift dan Nama Analis harus diisi terlebih dahulu sebelum input YM.'
@@ -234,19 +241,23 @@ class MonitoringStorageMikroController extends Controller
                 ], 409);
             }
 
-            // Update data
-            $monitoringStorageMikro->update($updateData);
+            if (auth()->check() && empty($mikroAnalysis->created_by)) {
+                $updateData['created_by'] = auth()->id();
+            }
+
+            // Update data analisa mikro
+            $mikroAnalysis->update($updateData);
 
             // ✅ Refresh data dari database
-            $monitoringStorageMikro->refresh();
+            $mikroAnalysis->refresh();
 
             // ✅ Tentukan hasil berdasarkan kelengkapan dan kriteria
             $hasil = 'PENDING';
             $shouldCallApi = false; // Flag untuk menentukan kapan panggil API
 
-            if ($monitoringStorageMikro->eb !== null && $monitoringStorageMikro->tpc !== null && $monitoringStorageMikro->ym !== null) {
+            if ($mikroAnalysis->eb !== null && $mikroAnalysis->tpc !== null && $mikroAnalysis->ym !== null) {
                 // ✅ EB = 0, TPC = 30, YM = 0 → OK
-                if ($monitoringStorageMikro->eb == 0 && $monitoringStorageMikro->tpc == 30 && $monitoringStorageMikro->ym == 0) {
+                if ($mikroAnalysis->eb == 0 && $mikroAnalysis->tpc == 30 && $mikroAnalysis->ym == 0) {
                     $hasil = 'OK';
                 } else {
                     $hasil = 'NOT OK';
@@ -257,19 +268,19 @@ class MonitoringStorageMikroController extends Controller
             }
 
             // Update hasil
-            $monitoringStorageMikro->update(['hasil' => $hasil]);
+            $mikroAnalysis->update(['hasil' => $hasil]);
 
             // Panggil API hanya jika hasil sudah final (bukan PENDING)
-            if ($shouldCallApi) {
+            if ($shouldCallApi && $master) {
                 try {
                     Http::post(env('PRODUCTION_URL') . 'api/monitoring-storage-mikro', [
-                        'id' => $monitoringStorageMikro->id,
-                        'production_batch_id' => $monitoringStorageMikro->production_batch_id,
-                        'batch_range' => $monitoringStorageMikro->batch_range,
-                        'nomor_blending' => $monitoringStorageMikro->nomor_blending,
-                        'volume' => $monitoringStorageMikro->volume,
+                        'id' => $sample->id,
+                        'production_batch_id' => $master->production_batch_id,
+                        'batch_range' => $master->batch_range,
+                        'nomor_blending' => $master->nomor_blending,
+                        'volume' => $master->volume,
                         'hasil' => $hasil,
-                        'storage' => $monitoringStorageMikro->storage,
+                        'storage' => $master->storage,
                     ]);
                 } catch (\Exception $apiException) {
                     Log::error('API Monitoring Storage Mikro Error: ' . $apiException->getMessage());
@@ -289,9 +300,9 @@ class MonitoringStorageMikroController extends Controller
                 'message' => $message,
                 'hasil' => $hasil,
                 'data' => [
-                    'eb' => $monitoringStorageMikro->eb,
-                    'tpc' => $monitoringStorageMikro->tpc,
-                    'ym' => $monitoringStorageMikro->ym,
+                    'eb' => $mikroAnalysis->eb,
+                    'tpc' => $mikroAnalysis->tpc,
+                    'ym' => $mikroAnalysis->ym,
                 ]
             ], 200);
         } catch (\Exception $e) {

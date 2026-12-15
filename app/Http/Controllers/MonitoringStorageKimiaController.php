@@ -7,8 +7,12 @@ use App\Http\Requests\MonitoringStorageKimiaUpdateRequest;
 use App\Http\Requests\ProductionBatchRequest;
 use App\Models\MonitoringPasteurisasi;
 use App\Models\MonitoringStorageKimia;
+use App\Models\MonitoringStorageKimiaAnalysis;
 use App\Models\MonitoringStorageKimiaRelation;
+use App\Models\MonitoringStorageMaster;
 use App\Models\MonitoringStorageMikro;
+use App\Models\MonitoringStorageMikroAnalysis;
+use App\Models\MonitoringStorageSample;
 use App\Models\ProductionBatch;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -191,17 +195,14 @@ class MonitoringStorageKimiaController extends Controller
     public function show($id)
     {
         $productionBatch = ProductionBatch::with([
+            'monitoringStorageMasters.samples.kimiaAnalysis',
+            'monitoringStorageMasters.samples.mikroAnalysis',
+            'monitoringStorageMasters.samples.additionalBatches',
             'MonitoringStorageKimia' => fn($query) => $query->with('additionalBatches'),
             'monitoringStorageMikro',
         ])->findOrFail($id);
 
-        $validDispositions = ['Release', 'Release Bersyarat'];
-
-        $monitoringPasteurisasi = MonitoringPasteurisasi::where('production_batch_id', $id)
-            ->whereIn('disposition', $validDispositions)
-            ->get();
-
-        $all = $monitoringPasteurisasi;
+        $all = $this->getPasteurisasiBatchesForProductionBatches([$productionBatch->id], $productionBatch->po_number);
 
         $expandToNumbers = function (?string $str) {
             $str = trim((string)$str);
@@ -218,10 +219,13 @@ class MonitoringStorageKimiaController extends Controller
             return [(int) filter_var($str, FILTER_SANITIZE_NUMBER_INT)];
         };
 
-        $grouped = $all->groupBy('batch_range');
+        $grouped = $all->groupBy(function ($item) {
+            $splitKe = (int) ($item->split_ke ?? 1);
+            return trim((string) $item->batch_range) . '|' . $splitKe;
+        });
         $rawBatchGroups = [];
 
-        foreach ($grouped as $batchRange => $items) {
+        foreach ($grouped as $groupKey => $items) {
             $chosen = $items->sortByDesc(
                 fn($item) =>
                 is_numeric($item->revisi) ? (int)$item->revisi : 0
@@ -236,10 +240,12 @@ class MonitoringStorageKimiaController extends Controller
             $numbers = array_merge($numbers, $mainNums);
             $fullStringParts[] = $chosen->batch_range;
 
-            $relatedBatches = DB::table('monitoring_pasteurisasi_relations')
-                ->where('monitoring_pasteurisasi_id', $chosen->id)
-                ->pluck('batch')
-                ->toArray();
+            $relatedBatches = is_array($chosen->additional_batches ?? null)
+                ? $chosen->additional_batches
+                : DB::table('monitoring_pasteurisasi_relations')
+                    ->where('monitoring_pasteurisasi_id', $chosen->id)
+                    ->pluck('batch')
+                    ->toArray();
 
             foreach ($relatedBatches as $relRange) {
                 $relRange = trim((string)$relRange);
@@ -252,64 +258,94 @@ class MonitoringStorageKimiaController extends Controller
             $numbers = array_values(array_unique($numbers));
             sort($numbers, SORT_NUMERIC);
 
+            $effectiveVolume = $chosen->volume_after_cooling ?? $chosen->volume;
+            $splitKe = (int) ($chosen->split_ke ?? 1);
+            $bStr = implode('-', $fullStringParts);
+            $optKey = $bStr . '|' . $splitKe . '|' . ($chosen->id ?? 0);
+
             $rawBatchGroups[] = [
-                'string' => implode('-', $fullStringParts),
+                'option_key' => $optKey,
+                'string' => $bStr,
+                'split_ke' => $splitKe,
+                'monitoring_pasteurisasi_id' => $chosen->id ?? null,
                 'numbers' => $numbers,
                 'nomor_blending' => $chosen->nomor_blending,
-                'volume' => $chosen->volume,
+                'volume' => $effectiveVolume,
                 'storage' => $chosen->storage,
             ];
         }
 
+        $splitCountByBatchString = [];
+        foreach ($rawBatchGroups as $grp) {
+            $splitCountByBatchString[$grp['string']] = ($splitCountByBatchString[$grp['string']] ?? 0) + 1;
+        }
+
         $allSampleTypes = ['Awal', 'Outlet', 'Tengah', 'Akhir', 'Inlet', 'After Drain'];
 
-        $numberSamplesMap = [];
-        foreach ($productionBatch->MonitoringStorageKimia as $mEntry) {
-            $mNums = $expandToNumbers($mEntry->batch_range);
-            $sample = $mEntry->jenis_sampel;
+        $getMatchingStorageEntries = function (array $grp) use ($productionBatch, $splitCountByBatchString) {
+            $bStr = $grp['string'];
+            $mpId = $grp['monitoring_pasteurisasi_id'] ?? null;
+            $storage = $grp['storage'] ?? null;
+            $splitKe = (int) ($grp['split_ke'] ?? 1);
+            $isSplitBatch = ($splitCountByBatchString[$bStr] ?? 1) > 1 || $splitKe > 1;
 
-            $mRelated = DB::table('monitoring_storage_kimia_relations')
-                ->where('monitoring_storage_kimia_id', $mEntry->id)
-                ->pluck('batch')
+            return $productionBatch->MonitoringStorageKimia->filter(function ($entry) use ($bStr, $mpId, $storage, $splitKe, $isSplitBatch) {
+                if (!empty($entry->monitoring_pasteurisasi_id) && !empty($mpId)) {
+                    return (int) $entry->monitoring_pasteurisasi_id === (int) $mpId;
+                }
+                if (trim((string) $entry->batch_range) !== trim((string) $bStr)) {
+                    return false;
+                }
+                if ($isSplitBatch) {
+                    if (!empty($entry->storage) && !empty($storage)) {
+                        return trim((string) $entry->storage) === trim((string) $storage);
+                    }
+                    return $splitKe === 1;
+                }
+                return true;
+            });
+        };
+
+        $candidates = [];
+        foreach ($rawBatchGroups as $grp) {
+            if (empty($grp['numbers'])) {
+                continue;
+            }
+
+            $matchingEntries = $getMatchingStorageEntries($grp);
+            $latestForGroup = $matchingEntries->sortByDesc('id')->first();
+            $needsAfterDrain = $latestForGroup
+                && $latestForGroup->disposition === 'Drain'
+                && !(bool) $latestForGroup->not_standard;
+
+            $usedSamples = $matchingEntries
+                ->pluck('jenis_sampel')
+                ->filter()
+                ->unique()
+                ->values()
                 ->toArray();
 
-            foreach ($mRelated as $mr) {
-                $mNums = array_merge($mNums, $expandToNumbers($mr));
+            if ($needsAfterDrain) {
+                $usedSamples = array_values(array_filter($usedSamples, fn($s) => $s !== 'After Drain'));
             }
 
-            $mNums = array_unique($mNums);
-            foreach ($mNums as $num) {
-                if (!isset($numberSamplesMap[$num])) {
-                    $numberSamplesMap[$num] = [];
-                }
-                if ($sample) {
-                    $numberSamplesMap[$num][] = $sample;
-                } else {
-                    $numberSamplesMap[$num] = $allSampleTypes;
-                }
+            if ($needsAfterDrain || count($usedSamples) < count($allSampleTypes)) {
+                $grp['used_samples'] = $usedSamples;
+                $grp['needs_after_drain'] = $needsAfterDrain;
+                $candidates[] = $grp;
             }
         }
-
-        $usedMonitoringNumbers = [];
-        foreach ($numberSamplesMap as $num => $samples) {
-            $uniqueSamples = array_unique($samples);
-            if (count($uniqueSamples) >= count($allSampleTypes)) {
-                $usedMonitoringNumbers[] = $num;
-            }
-        }
-        $usedMonitoringNumbers = array_values(array_unique($usedMonitoringNumbers));
-
-        $candidates = array_filter($rawBatchGroups, function ($grp) use ($usedMonitoringNumbers) {
-            if (empty($grp['numbers'])) return false;
-            return !empty(array_diff($grp['numbers'], $usedMonitoringNumbers));
-        });
 
         $finalCandidates = [];
         foreach ($candidates as $i => $cand) {
             $isSubset = false;
             foreach ($candidates as $j => $other) {
                 if ($i === $j) continue;
-                if (empty(array_diff($cand['numbers'], $other['numbers']))) {
+                if ((int) $cand['split_ke'] !== (int) $other['split_ke']) continue;
+                if (
+                    empty(array_diff($cand['numbers'], $other['numbers']))
+                    && count($cand['numbers']) < count($other['numbers'])
+                ) {
                     $isSubset = true;
                     break;
                 }
@@ -319,25 +355,107 @@ class MonitoringStorageKimiaController extends Controller
             }
         }
 
-        $filteredBatchGroups = array_map(fn($g) => $g['string'], $finalCandidates);
+        $filteredBatchGroups = array_map(fn($g) => $g['option_key'], $finalCandidates);
+
+        $findMasterForCandidate = function (array $cand) use ($productionBatch) {
+            $bStr = trim((string) $cand['string']);
+            $mpId = $cand['monitoring_pasteurisasi_id'] ?? null;
+            $splitKe = (int) ($cand['split_ke'] ?? 1);
+            $storage = trim((string) ($cand['storage'] ?? ''));
+
+            if (!empty($mpId)) {
+                $byMp = $productionBatch->monitoringStorageMasters
+                    ->first(fn($m) => (int) ($m->monitoring_pasteurisasi_id ?? 0) === (int) $mpId);
+                if ($byMp) return $byMp;
+            }
+
+            return $productionBatch->monitoringStorageMasters->first(function ($m) use ($bStr, $splitKe, $storage) {
+                if (trim((string) $m->batch_range) !== $bStr) return false;
+                if ((int) ($m->split_ke ?? 1) !== $splitKe) return false;
+                if ($storage !== '' && !empty($m->storage) && trim((string) $m->storage) !== $storage) return false;
+                return true;
+            });
+        };
 
         $batchDetailsMap = [];
-        foreach ($finalCandidates as $cand) {
-            $bStr = $cand['string'];
-            $usedSamples = MonitoringStorageKimia::where('production_batch_id', $id)
-                ->where('batch_range', $bStr)
-                ->pluck('jenis_sampel')
-                ->filter()
-                ->unique()
-                ->values()
-                ->toArray();
+        $newMasterBatchGroups = [];
+        $masterOptionKeyMap = [];
 
-            $batchDetailsMap[$bStr] = [
+        foreach ($finalCandidates as $cand) {
+            $optKey = $cand['option_key'];
+            $bStr = $cand['string'];
+            $splitKe = (int) ($cand['split_ke'] ?? 1);
+            $isSplitBatch = ($splitCountByBatchString[$bStr] ?? 1) > 1 || $splitKe > 1;
+            $label = $isSplitBatch
+                ? ($bStr . ' — STK ' . $splitKe . (!empty($cand['storage']) ? ' (' . $cand['storage'] . ')' : ''))
+                : $bStr;
+
+            $existingMaster = $findMasterForCandidate($cand);
+            $hasMaster = $existingMaster !== null;
+
+            if ($hasMaster) {
+                $masterOptionKeyMap[$existingMaster->id] = $optKey;
+            } else {
+                $newMasterBatchGroups[] = $optKey;
+            }
+
+            $batchDetailsMap[$optKey] = [
+                'option_key' => $optKey,
+                'batch_range' => $bStr,
+                'label' => $label,
+                'split_ke' => $splitKe,
+                'has_master' => $hasMaster,
+                'master_id' => $existingMaster?->id,
+                'monitoring_pasteurisasi_id' => $cand['monitoring_pasteurisasi_id'],
                 'nomor_blending' => $cand['nomor_blending'] ?? null,
                 'volume' => $cand['volume'] ? number_format((float)$cand['volume'], 2, ',', '') : null,
                 'storage' => $cand['storage'] ?? null,
-                'used_samples' => $usedSamples,
+                'used_samples' => $cand['used_samples'] ?? [],
+                'needs_after_drain' => (bool) ($cand['needs_after_drain'] ?? false),
             ];
+        }
+
+        // Pastikan Master yang sudah ada (mis. data lama yang belum match PRD API) tetap punya tombol "+ Tambah Sampel" selama masih ada slot jenis sampel
+        foreach ($productionBatch->monitoringStorageMasters as $master) {
+            if (isset($masterOptionKeyMap[$master->id])) {
+                continue;
+            }
+
+            $samples = $master->samples;
+            $latest = $samples->sortByDesc('id')->first();
+            $needsAfterDrain = $latest
+                && $latest->kimiaAnalysis?->disposition === 'Drain'
+                && !(bool) $latest->not_standard;
+
+            $usedSamples = $samples->pluck('jenis_sampel')->filter()->unique()->values()->toArray();
+            if ($needsAfterDrain) {
+                $usedSamples = array_values(array_filter($usedSamples, fn($s) => $s !== 'After Drain'));
+            }
+
+            if ($needsAfterDrain || count($usedSamples) < count($allSampleTypes)) {
+                $splitKe = (int) ($master->split_ke ?? 1);
+                $optKey = 'master|' . $master->id;
+                $hasSplitSibling = $productionBatch->monitoringStorageMasters->where('batch_range', $master->batch_range)->count() > 1 || $splitKe > 1;
+                $label = $hasSplitSibling
+                    ? ($master->batch_range . ' — STK ' . $splitKe . (!empty($master->storage) ? ' (' . $master->storage . ')' : ''))
+                    : $master->batch_range;
+
+                $masterOptionKeyMap[$master->id] = $optKey;
+                $batchDetailsMap[$optKey] = [
+                    'option_key' => $optKey,
+                    'batch_range' => $master->batch_range,
+                    'label' => $label,
+                    'split_ke' => $splitKe,
+                    'has_master' => true,
+                    'master_id' => $master->id,
+                    'monitoring_pasteurisasi_id' => $master->monitoring_pasteurisasi_id,
+                    'nomor_blending' => $master->nomor_blending,
+                    'volume' => $master->volume ? number_format((float)$master->volume, 2, ',', '') : null,
+                    'storage' => $master->storage,
+                    'used_samples' => $usedSamples,
+                    'needs_after_drain' => $needsAfterDrain,
+                ];
+            }
         }
 
         foreach ($productionBatch->MonitoringStorageKimia as $data) {
@@ -355,6 +473,8 @@ class MonitoringStorageKimiaController extends Controller
         return view('app.monitoring_storage_kimia.show', compact(
             'productionBatch',
             'filteredBatchGroups',
+            'newMasterBatchGroups',
+            'masterOptionKeyMap',
             'batchDetailsMap'
         ));
     }
@@ -374,15 +494,13 @@ class MonitoringStorageKimiaController extends Controller
             $parts = array_filter(explode('-', $batchRangeRaw), 'is_numeric');
             $batchRange = implode('-', array_slice($parts, 0, 2));
 
-            $validDispositions = ['Release', 'Release Bersyarat'];
+            $productionBatch = ProductionBatch::find($productionBatchId);
+            $pasteurisasiList = $this->getPasteurisasiBatchesForProductionBatches(
+                [$productionBatchId],
+                $productionBatch?->po_number
+            );
 
-            // Jika hasilnya lebih dari 1 record, ambil yang paling baru berdasarkan revisi & id
-            $monitoringPasteurisasi = MonitoringPasteurisasi::where('production_batch_id', $productionBatchId)
-                ->where('batch_range', $batchRange)
-                ->whereIn('disposition', $validDispositions)
-                ->orderByDesc('revisi')
-                ->orderByDesc('id')
-                ->first();
+            $monitoringPasteurisasi = $this->findMatchingPasteurisasiItem($pasteurisasiList, $batchRangeRaw, $batchRange);
 
             if (!$monitoringPasteurisasi) {
                 return response()->json([
@@ -390,6 +508,15 @@ class MonitoringStorageKimiaController extends Controller
                     'message' => 'Data monitoring pasteurisasi tidak ditemukan untuk batch ini.',
                 ], 404);
             }
+
+            $latestForBatch = MonitoringStorageKimia::where('production_batch_id', $productionBatchId)
+                ->where('batch_range', $batchRangeRaw)
+                ->orderByDesc('id')
+                ->first();
+
+            $needsAfterDrain = $latestForBatch
+                && $latestForBatch->disposition === 'Drain'
+                && !(bool) $latestForBatch->not_standard;
 
             $usedSamples = MonitoringStorageKimia::where('production_batch_id', $productionBatchId)
                 ->where('batch_range', $batchRangeRaw)
@@ -399,55 +526,22 @@ class MonitoringStorageKimiaController extends Controller
                 ->values()
                 ->toArray();
 
-            try {
-                $response = Http::timeout(2)->get(rtrim(env('PRODUCTION_URL', 'http://127.0.0.1:8001/'), '/') . "/api/monitoring-pasteurisasi/{$monitoringPasteurisasi->id}");
-
-                if ($response->successful()) {
-                    $apiData = $response->json();
-
-                    if (isset($apiData['status']) && $apiData['status'] === 'success' && isset($apiData['data'])) {
-                        $data = $apiData['data'];
-
-                        return response()->json([
-                            'status' => 'success',
-                            'message' => 'Data berhasil dimuat.',
-                            'data' => [
-                                'nomor_blending' => $data['nomor_blending'] ?? $monitoringPasteurisasi->nomor_blending ?? null,
-                                'volume_after_cooling' => $data['volume_after_cooling'] ?? $monitoringPasteurisasi->volume ?? null,
-                                'storage' => $data['storage'] ?? $monitoringPasteurisasi->storage ?? null,
-                                'batch_range' => $data['batch_range'] ?? $batchRange,
-                                'used_samples' => $usedSamples,
-                            ]
-                        ], 200);
-                    }
-                }
-
-                // Jika API tidak mengembalikan volume atau gagal, fallback ke data pasteurisasi lokal
-                return response()->json([
-                    'status' => 'success',
-                    'message' => 'Data berhasil dimuat dari data pasteurisasi.',
-                    'data' => [
-                        'nomor_blending' => $monitoringPasteurisasi->nomor_blending ?? null,
-                        'volume_after_cooling' => $monitoringPasteurisasi->volume ?? null,
-                        'storage' => $monitoringPasteurisasi->storage ?? null,
-                        'batch_range' => $batchRange,
-                        'used_samples' => $usedSamples,
-                    ]
-                ], 200);
-            } catch (\Throwable $e) {
-                // Jika koneksi API gagal, fallback ke data pasteurisasi lokal
-                return response()->json([
-                    'status' => 'success',
-                    'message' => 'Data berhasil dimuat dari data pasteurisasi.',
-                    'data' => [
-                        'nomor_blending' => $monitoringPasteurisasi->nomor_blending ?? null,
-                        'volume_after_cooling' => $monitoringPasteurisasi->volume ?? null,
-                        'storage' => $monitoringPasteurisasi->storage ?? null,
-                        'batch_range' => $batchRange,
-                        'used_samples' => $usedSamples,
-                    ]
-                ], 200);
+            if ($needsAfterDrain) {
+                $usedSamples = array_values(array_filter($usedSamples, fn($s) => $s !== 'After Drain'));
             }
+
+            return response()->json([
+                'status' => 'success',
+                'message' => 'Data berhasil dimuat.',
+                'data' => [
+                    'nomor_blending' => $monitoringPasteurisasi->nomor_blending ?? null,
+                    'volume_after_cooling' => $monitoringPasteurisasi->volume_after_cooling ?? $monitoringPasteurisasi->volume ?? null,
+                    'storage' => $monitoringPasteurisasi->storage ?? null,
+                    'batch_range' => $monitoringPasteurisasi->batch_range ?? $batchRange,
+                    'used_samples' => $usedSamples,
+                    'needs_after_drain' => $needsAfterDrain,
+                ]
+            ], 200);
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json([
                 'status' => 'error',
@@ -464,71 +558,180 @@ class MonitoringStorageKimiaController extends Controller
 
     public function store(MonitoringStorageKimiaStoreRequest $request)
     {
+        DB::beginTransaction();
         try {
-            $exists = MonitoringStorageKimia::where('production_batch_id', $request->production_batch_id)
-                ->where('batch_range', $request->batch_range)
-                ->where('jenis_sampel', $request->jenis_sampel)
-                ->exists();
+            $mpId = $request->filled('monitoring_pasteurisasi_id')
+                ? (int) $request->monitoring_pasteurisasi_id
+                : null;
 
-            if ($exists) {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => 'Batch ' . $request->batch_range . ' dengan Jenis Sampel "' . $request->jenis_sampel . '" sudah digunakan untuk Production Batch ini.',
-                ], 409);
+            // 1. Ambil volume dari request, atau fallback otomatis dari Monitoring Pasteurisasi (PRD/lokal)
+            $volume = $request->volume;
+            $splitKe = 1;
+            $pasteurisasi = null;
+
+            $parts = array_filter(explode('-', $request->batch_range), 'is_numeric');
+            $batchRange = implode('-', array_slice($parts, 0, 2));
+
+            $productionBatch = ProductionBatch::find($request->production_batch_id);
+            $pasteurisasiList = $this->getPasteurisasiBatchesForProductionBatches(
+                [$request->production_batch_id],
+                $productionBatch?->po_number
+            );
+            $pasteurisasi = $mpId
+                ? $pasteurisasiList->first(fn($item) => (int) ($item->id ?? 0) === $mpId)
+                : null;
+            if (!$pasteurisasi) {
+                $pasteurisasi = $this->findMatchingPasteurisasiItem($pasteurisasiList, $request->batch_range, $batchRange);
             }
 
-            // Ambil volume dari request (hidden input), atau fallback otomatis dari volume Monitoring Pasteurisasi
-            $volume = $request->volume;
-            if (empty($volume)) {
-                $parts = array_filter(explode('-', $request->batch_range), 'is_numeric');
-                $batchRange = implode('-', array_slice($parts, 0, 2));
-
-                $pasteurisasi = MonitoringPasteurisasi::where('production_batch_id', $request->production_batch_id)
-                    ->where('batch_range', $batchRange)
-                    ->whereIn('disposition', ['Release', 'Release Bersyarat'])
-                    ->orderByDesc('revisi')
-                    ->orderByDesc('id')
-                    ->first();
-
-                if ($pasteurisasi) {
-                    $volume = $pasteurisasi->volume;
-                    if (empty($volume)) {
-                        try {
-                            $res = Http::timeout(2)->get(rtrim(env('PRODUCTION_URL', 'http://127.0.0.1:8001/'), '/') . "/api/monitoring-pasteurisasi/{$pasteurisasi->id}");
-                            if ($res->successful()) {
-                                $apiData = $res->json();
-                                $volume = $apiData['data']['volume_after_cooling'] ?? null;
-                            }
-                        } catch (\Throwable $e) {
-                            // ignore network issues
-                        }
-                    }
+            if ($pasteurisasi) {
+                $splitKe = (int) ($pasteurisasi->split_ke ?? 1);
+                if (empty($volume)) {
+                    $volume = $pasteurisasi->volume_after_cooling ?? $pasteurisasi->volume ?? null;
+                }
+                if (!$mpId && !empty($pasteurisasi->id)) {
+                    $mpId = (int) $pasteurisasi->id;
                 }
             }
 
-            MonitoringStorageKimia::create([
-                'production_batch_id' => $request->production_batch_id,
-                'batch_range' => $request->batch_range,
-                'nomor_blending' => $request->nomor_blending,
-                'volume' => $volume,
-                'storage' => $request->storage,
+            // 2. Cari atau buat 1 Master Batch Storage (1 baris per batch / per STK)
+            $masterQuery = MonitoringStorageMaster::where('production_batch_id', $request->production_batch_id);
+            if ($mpId) {
+                $master = (clone $masterQuery)
+                    ->where('monitoring_pasteurisasi_id', $mpId)
+                    ->first();
+
+                if (!$master) {
+                    $master = (clone $masterQuery)
+                        ->whereNull('monitoring_pasteurisasi_id')
+                        ->where('batch_range', $request->batch_range)
+                        ->when($request->filled('storage'), fn($q) => $q->where('storage', $request->storage))
+                        ->first();
+                }
+            } else {
+                $master = (clone $masterQuery)
+                    ->where('batch_range', $request->batch_range)
+                    ->where('split_ke', $splitKe)
+                    ->when($request->filled('storage'), fn($q) => $q->where('storage', $request->storage))
+                    ->first();
+            }
+
+            if (!$master) {
+                $master = MonitoringStorageMaster::create([
+                    'production_batch_id' => $request->production_batch_id,
+                    'monitoring_pasteurisasi_id' => $mpId,
+                    'batch_range' => $request->batch_range,
+                    'split_ke' => $splitKe,
+                    'nomor_blending' => $request->nomor_blending,
+                    'storage' => $request->storage,
+                    'volume' => $volume,
+                ]);
+            } else {
+                $master->update([
+                    'monitoring_pasteurisasi_id' => $master->monitoring_pasteurisasi_id ?: $mpId,
+                    'nomor_blending' => $request->nomor_blending ?: $master->nomor_blending,
+                    'storage' => $request->storage ?: $master->storage,
+                    'volume' => $volume !== null && $volume !== '' ? $volume : $master->volume,
+                    'split_ke' => $splitKe ?: $master->split_ke,
+                ]);
+            }
+
+            // 3. Cek duplikasi jenis sampel & resampling After Drain pada Master ini
+            $latestSampleForMaster = MonitoringStorageSample::with('kimiaAnalysis')
+                ->where('monitoring_storage_master_id', $master->id)
+                ->orderByDesc('id')
+                ->first();
+
+            $isAfterDrainResampling = $request->jenis_sampel === 'After Drain'
+                && $latestSampleForMaster
+                && $latestSampleForMaster->kimiaAnalysis?->disposition === 'Drain'
+                && !(bool) $latestSampleForMaster->not_standard;
+
+            $exists = MonitoringStorageSample::where('monitoring_storage_master_id', $master->id)
+                ->where('jenis_sampel', $request->jenis_sampel)
+                ->exists();
+
+            if ($exists && !$isAfterDrainResampling) {
+                DB::rollBack();
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Batch ' . $request->batch_range . ($master->storage ? ' (' . $master->storage . ')' : '') . ' dengan Jenis Sampel "' . $request->jenis_sampel . '" sudah digunakan untuk Production Batch ini.',
+                ], 409);
+            }
+
+            $revisiNumber = null;
+            if ($isAfterDrainResampling) {
+                $lastRev = MonitoringStorageSample::where('monitoring_storage_master_id', $master->id)->max('revisi');
+                $revisiNumber = is_null($lastRev) ? 1 : ((int) $lastRev + 1);
+            }
+
+            // 4. Buat 1 Sampel baru merujuk ke Master
+            $sample = MonitoringStorageSample::create([
+                'monitoring_storage_master_id' => $master->id,
                 'jenis_sampel' => $request->jenis_sampel,
+                'revisi' => $revisiNumber,
+                'is_adjustment' => false,
+                'not_standard' => false,
             ]);
 
-            MonitoringStorageMikro::create([
-                'production_batch_id' => $request->production_batch_id,
-                'batch_range' => $request->batch_range,
-                'nomor_blending' => $request->nomor_blending,
-                'volume' => $volume,
-                'storage' => $request->storage,
-                'jenis_sampel' => $request->jenis_sampel,
+            // 5. Buat record Analisa Kimia & Analisa Mikro awal (kosong) yang merujuk ke Sampel ini
+            MonitoringStorageKimiaAnalysis::create([
+                'monitoring_storage_sample_id' => $sample->id,
             ]);
+
+            MonitoringStorageMikroAnalysis::create([
+                'monitoring_storage_sample_id' => $sample->id,
+            ]);
+
+            DB::commit();
+
+            // 6. Sync segera ke PRD agar OP PRD langsung mendapat trigger Input Volume Masuk STK / Drain Wajib
+            $syncPayload = [
+                'id' => $sample->id,
+                'production_batch_id' => $master->production_batch_id,
+                'monitoring_pasteurisasi_id' => $master->monitoring_pasteurisasi_id,
+                'batch_range' => $master->batch_range,
+                'nomor_blending' => $master->nomor_blending,
+                'volume' => $master->volume,
+                'storage' => $master->storage,
+                'jenis_sampel' => $sample->jenis_sampel,
+                'revisi' => $sample->revisi,
+                'status' => null,
+                'disposition' => null,
+                'disposition_remark' => null,
+                'is_adjustment' => false,
+                'not_standard' => false,
+            ];
+
+            $prdSynced = false;
+            try {
+                $prodUrl = rtrim(env('PRODUCTION_URL', 'http://127.0.0.1:8001/'), '/');
+                $syncRes = Http::timeout(3)->post("{$prodUrl}/api/monitoring-storage-kimia", $syncPayload);
+                $prdSynced = $syncRes->successful();
+                if (!$prdSynced) {
+                    Log::warning('Sync Monitoring Storage Kimia ke PRD gagal: ' . $syncRes->body());
+                }
+            } catch (\Throwable $syncEx) {
+                Log::warning('Gagal menghubungi API PRD saat store Monitoring Storage Kimia: ' . $syncEx->getMessage());
+            }
+
+            if (!$prdSynced) {
+                try {
+                    DB::table('production.monitoring_storage_kimia')->updateOrInsert(
+                        ['id' => $sample->id],
+                        $syncPayload + ['created_at' => now(), 'updated_at' => now()]
+                    );
+                } catch (\Throwable $dbEx) {
+                    // abaikan jika DB PRD terpisah server
+                }
+            }
 
             return response()->json([
                 'status'  => 'success',
                 'message' => 'Data berhasil disimpan.',
             ], 201);
         } catch (\Exception $e) {
+            DB::rollBack();
             return response()->json([
                 'status' => 'error',
                 'message' => 'Terjadi kesalahan, silakan coba lagi.',
@@ -581,16 +784,12 @@ class MonitoringStorageKimiaController extends Controller
 
         $exclude = array_map('intval', explode('-', $request->exclude_batch));
 
-        $validDispositions = ['Release', 'Release Bersyarat', 'Adjustment', 'Resampling'];
-
         $currentPo = ProductionBatch::findOrFail($request->production_batch_id);
         $poNumber = $currentPo->po_number;
 
         // helper: proses kandidat untuk daftar production_batch_id tertentu
-        $processCandidates = function (array $productionBatchIds) use ($validDispositions, $exclude) {
-            $all = MonitoringPasteurisasi::whereIn('production_batch_id', $productionBatchIds)
-                ->whereIn('disposition', $validDispositions)
-                ->get();
+        $processCandidates = function (array $productionBatchIds) use ($exclude) {
+            $all = $this->getPasteurisasiBatchesForProductionBatches($productionBatchIds);
 
             // group by composite key production_batch_id|batch_range to avoid mixing across PO
             $grouped = $all->groupBy(function ($item) {
@@ -616,10 +815,12 @@ class MonitoringStorageKimiaController extends Controller
                 }
 
                 // ambil relasi tambahan dan expand tiap entry (bisa "5" atau "7-8")
-                $related = DB::table('monitoring_pasteurisasi_relations')
-                    ->where('monitoring_pasteurisasi_id', $chosen->id)
-                    ->pluck('batch')
-                    ->toArray();
+                $related = is_array($chosen->additional_batches ?? null)
+                    ? $chosen->additional_batches
+                    : DB::table('monitoring_pasteurisasi_relations')
+                        ->where('monitoring_pasteurisasi_id', $chosen->id)
+                        ->pluck('batch')
+                        ->toArray();
 
                 foreach ($related as $rel) {
                     $rel = trim($rel);
@@ -788,9 +989,11 @@ class MonitoringStorageKimiaController extends Controller
 
     public function storeRevisi(MonitoringStorageKimiaUpdateRequest $request)
     {
+        DB::beginTransaction();
         try {
-            $blending = MonitoringStorageKimia::findOrFail($request->id_revisi_blending);
-            $disposition_revisi = $blending->disposition;
+            $oldSample = MonitoringStorageSample::with(['master', 'kimiaAnalysis'])->findOrFail($request->id_revisi_blending);
+            $master = $oldSample->master;
+            $disposition_revisi = $oldSample->kimiaAnalysis?->disposition;
 
             // ✅ Konversi ke array terlebih dahulu jika berupa string
             $additionalBatchesRaw = $request->additional_batch;
@@ -805,40 +1008,33 @@ class MonitoringStorageKimiaController extends Controller
             // Validasi batch tambahan
             if ($disposition_revisi === 'Leveling') {
                 if (count($additionalBatches) < 1) {
-                    return response()->json(
-                        [
-                            'status' => 'error',
-                            'message' => 'Minimal 1 batch tambahan wajib diisi untuk disposisi "Leveling".'
-                        ],
-                        409
-                    );
+                    DB::rollBack();
+                    return response()->json([
+                        'status' => 'error',
+                        'message' => 'Minimal 1 batch tambahan wajib diisi untuk disposisi "Leveling".'
+                    ], 409);
                 }
             } elseif ($disposition_revisi === 'Jalan Bareng') {
                 if (count($additionalBatches) < 1) {
-                    return response()->json(
-                        [
-                            'status' => 'error',
-                            'message' => 'Batch tambahan wajib diisi untuk disposisi "Jalan Bareng".'
-                        ],
-                        409
-                    );
+                    DB::rollBack();
+                    return response()->json([
+                        'status' => 'error',
+                        'message' => 'Batch tambahan wajib diisi untuk disposisi "Jalan Bareng".'
+                    ], 409);
                 }
             }
 
-            // Cek duplikasi revisi
-            $exists = MonitoringStorageKimia::where('production_batch_id', $request->id_productbatch_revisi_blending)
-                ->where('batch_range', $request->batch_number_blending)
+            // Cek duplikasi revisi pada Master ini
+            $exists = MonitoringStorageSample::where('monitoring_storage_master_id', $master->id)
                 ->where('revisi', $request->revisi_blending)
                 ->exists();
 
             if ($exists) {
-                return response()->json(
-                    [
-                        'status' => 'error',
-                        'message' => 'Data revisi sudah ada, coba generate ulang.'
-                    ],
-                    409
-                );
+                DB::rollBack();
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Data revisi sudah ada, coba generate ulang.'
+                ], 409);
             }
 
             // ✅ Pastikan production_batch_id_leveling juga di-handle dengan benar
@@ -854,6 +1050,7 @@ class MonitoringStorageKimiaController extends Controller
             if ($disposition_revisi === 'Drain') {
                 $rawVolumeDrain = $request->volume_revisi;
                 if ($rawVolumeDrain === null || $rawVolumeDrain === '' || (float) str_replace(',', '.', $rawVolumeDrain) <= 0) {
+                    DB::rollBack();
                     return response()->json([
                         'status' => 'error',
                         'errors' => [
@@ -863,10 +1060,11 @@ class MonitoringStorageKimiaController extends Controller
                     ], 422);
                 }
 
-                $prevVolume = (float) ($blending->volume ?? 0);
+                $prevVolume = (float) ($master->volume ?? 0);
                 $drainAmount = (float) str_replace(',', '.', $rawVolumeDrain);
 
                 if ($drainAmount > $prevVolume) {
+                    DB::rollBack();
                     return response()->json([
                         'status' => 'error',
                         'errors' => [
@@ -878,60 +1076,62 @@ class MonitoringStorageKimiaController extends Controller
 
                 $volume = max(0, $prevVolume - $drainAmount);
             } else {
-                $volume = !empty($request->volume_revisi) ? $request->volume_revisi : $blending->volume;
+                $volume = !empty($request->volume_revisi) ? $request->volume_revisi : $master->volume;
             }
 
-            $base = [
-                'production_batch_id' => $request->id_productbatch_revisi_blending,
-                'batch_range' => $request->batch_number_blending,
-                'nomor_blending' => $request->no_blending_revisi,
-                'volume' => $volume,
-                'revisi' => $request->revisi_blending,
-                'storage' => !empty($request->storage_revisi) ? $request->storage_revisi : ($blending->storage ?? null),
-                'jenis_sampel' => ($disposition_revisi === 'Drain') ? 'After Drain' : $blending->jenis_sampel,
-                'not_standard' => false,
-            ];
+            $targetStorage = !empty($request->storage_revisi) ? $request->storage_revisi : ($master->storage ?? null);
+            $targetMaster = $master;
 
-            if ($disposition_revisi === 'Leveling') {
+            if (in_array($disposition_revisi, ['Leveling', 'Jalan Bareng'], true)) {
                 $allBatches = $this->mergeBatchRanges($request->batch_number_blending, $additionalBatches);
-
-                $new = MonitoringStorageKimia::create($base + [
+                $targetMaster = MonitoringStorageMaster::create([
+                    'production_batch_id' => $request->id_productbatch_revisi_blending,
+                    'monitoring_pasteurisasi_id' => $master->monitoring_pasteurisasi_id,
                     'batch_range' => $allBatches,
-                    'storage' => $request->storage_revisi ?? null,
-                    'is_adjustment' => true
+                    'split_ke' => $master->split_ke ?? 1,
+                    'nomor_blending' => $request->no_blending_revisi,
+                    'storage' => $disposition_revisi === 'Leveling' ? ($request->storage_revisi ?? $targetStorage) : $targetStorage,
+                    'volume' => $volume,
                 ]);
-
-                foreach ($additionalBatches as $i => $batch) {
-                    DB::table('monitoring_storage_kimia_relations')->insert([
-                        'monitoring_storage_kimia_id' => $new->id,
-                        'batch' => $batch,
-                        'production_batch_id' => $poLevelings[$i] ?? $request->id_productbatch_revisi_blending,
-                        'created_at' => now(),
-                        'updated_at' => now(),
-                    ]);
-                }
-            } elseif ($disposition_revisi === 'Jalan Bareng') {
-                $allBatches = $this->mergeBatchRanges($request->batch_number_blending, $additionalBatches);
-
-                $new = MonitoringStorageKimia::create($base + [
-                    'batch_range' => $allBatches,
-                    'is_adjustment' => false
-                ]);
-
-                foreach ($additionalBatches as $i => $batch) {
-                    DB::table('monitoring_storage_kimia_relations')->insert([
-                        'monitoring_storage_kimia_id' => $new->id,
-                        'batch' => $batch,
-                        'production_batch_id' => $poLevelings[$i] ?? $request->id_productbatch_revisi_blending,
-                        'created_at' => now(),
-                        'updated_at' => now(),
-                    ]);
-                }
             } else {
-                MonitoringStorageKimia::create($base + ['is_adjustment' => false]);
+                $targetMaster->update([
+                    'nomor_blending' => $request->no_blending_revisi ?: $targetMaster->nomor_blending,
+                    'storage' => $targetStorage,
+                    'volume' => $volume,
+                ]);
             }
 
-            $blending->update(['not_standard' => false]);
+            $newSample = MonitoringStorageSample::create([
+                'monitoring_storage_master_id' => $targetMaster->id,
+                'jenis_sampel' => ($disposition_revisi === 'Drain') ? 'After Drain' : $oldSample->jenis_sampel,
+                'revisi' => $request->revisi_blending,
+                'is_adjustment' => ($disposition_revisi === 'Leveling'),
+                'not_standard' => false,
+            ]);
+
+            MonitoringStorageKimiaAnalysis::create([
+                'monitoring_storage_sample_id' => $newSample->id,
+            ]);
+
+            MonitoringStorageMikroAnalysis::create([
+                'monitoring_storage_sample_id' => $newSample->id,
+            ]);
+
+            if (in_array($disposition_revisi, ['Leveling', 'Jalan Bareng'], true)) {
+                foreach ($additionalBatches as $i => $batch) {
+                    DB::table('monitoring_storage_kimia_relations')->insert([
+                        'monitoring_storage_kimia_id' => $newSample->id,
+                        'batch' => $batch,
+                        'production_batch_id' => $poLevelings[$i] ?? $request->id_productbatch_revisi_blending,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
+            }
+
+            $oldSample->update(['not_standard' => false]);
+
+            DB::commit();
 
             if ($disposition_revisi === 'Drain') {
                 $prodUrl = rtrim(env('PRODUCTION_URL', 'http://127.0.0.1:8001/'), '/');
@@ -939,7 +1139,7 @@ class MonitoringStorageKimiaController extends Controller
                     $response = Http::timeout(5)->post("{$prodUrl}/api/monitoring-storage-kimia/drain", [
                         'production_batch_id' => $request->id_productbatch_revisi_blending,
                         'batch_range' => $request->batch_number_blending,
-                        'storage' => !empty($request->storage_revisi) ? $request->storage_revisi : ($blending->storage ?? null),
+                        'storage' => $targetStorage,
                         'volume_drain' => $drainAmount,
                         'volume_after' => $volume,
                         'revisi' => $request->revisi_blending,
@@ -958,6 +1158,7 @@ class MonitoringStorageKimiaController extends Controller
                 'message' => 'Data berhasil disimpan.',
             ], 201);
         } catch (\Exception $e) {
+            DB::rollBack();
             return response()->json([
                 'status'  => 'error',
                 'message' => 'Error occurred, please try again.',
@@ -1010,5 +1211,177 @@ class MonitoringStorageKimiaController extends Controller
 
         // Gabungkan dengan strip
         return implode('-', $allNumbers);
+    }
+
+    /**
+     * Ambil daftar data Monitoring Pasteurisasi yang sudah dibuat di PRD (tanpa syarat Release/Selesai).
+     * Urutan sumber:
+     * 1. API Portal Produksi (/api/monitoring-pasteurisasi/batches)
+     * 2. Fallback DB lokal `production.monitoring_pasteurisasi` (jika server PRD tidak aktif saat dev lokal)
+     * 3. Fallback tabel lokal `monitoring_pasteurisasi` di QC (tanpa filter disposisi)
+     */
+    private function getPasteurisasiBatchesForProductionBatches(array $productionBatchIds, ?string $poNumber = null)
+    {
+        $productionBatchIds = array_values(array_unique(array_filter(array_map('intval', $productionBatchIds))));
+        if (empty($productionBatchIds) && empty($poNumber)) {
+            return collect();
+        }
+
+        // 1. Prioritas utama: API Portal Produksi
+        try {
+            $prodUrl = rtrim(env('PRODUCTION_URL', 'http://127.0.0.1:8001/'), '/');
+            $queryParams = [];
+            if (count($productionBatchIds) === 1) {
+                $queryParams['production_batch_id'] = $productionBatchIds[0];
+                if (!empty($poNumber)) {
+                    $queryParams['po_number'] = $poNumber;
+                }
+            } else {
+                $queryParams['production_batch_ids'] = implode(',', $productionBatchIds);
+            }
+
+            $response = Http::timeout(3)->get("{$prodUrl}/api/monitoring-pasteurisasi/batches", $queryParams);
+            if ($response->successful()) {
+                $payload = $response->json();
+                if (($payload['status'] ?? null) === 'success' && is_array($payload['data'] ?? null)) {
+                    return collect($payload['data'])->map(function ($row) use ($productionBatchIds) {
+                        return (object) [
+                            'id' => $row['id'] ?? null,
+                            'production_batch_id' => count($productionBatchIds) === 1
+                                ? $productionBatchIds[0]
+                                : ($row['production_batch_id'] ?? null),
+                            'batch_range' => $row['batch_range'] ?? null,
+                            'nomor_blending' => $row['nomor_blending'] ?? null,
+                            'volume' => $row['volume'] ?? null,
+                            'volume_after_cooling' => $row['volume_after_cooling'] ?? null,
+                            'storage' => $row['storage'] ?? null,
+                            'split_ke' => (int) ($row['split_ke'] ?? 1),
+                            'parent_id' => $row['parent_id'] ?? null,
+                            'revisi' => $row['revisi'] ?? null,
+                            'status_pasteurisasi' => $row['status_pasteurisasi'] ?? null,
+                            'status' => $row['status'] ?? null,
+                            'disposition' => $row['disposition'] ?? null,
+                            'additional_batches' => is_array($row['additional_batches'] ?? null)
+                                ? $row['additional_batches']
+                                : [],
+                        ];
+                    });
+                }
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Gagal mengambil data pasteurisasi dari API Production: ' . $e->getMessage());
+        }
+
+        // 2. Fallback DB lokal `production.monitoring_pasteurisasi` (untuk local dev jika server PRD tidak aktif)
+        try {
+            $prdBatchIds = $productionBatchIds;
+            if (count($productionBatchIds) === 1 && !empty($poNumber)) {
+                $matchedIds = DB::table('production.production_batches')
+                    ->where('po_number', $poNumber)
+                    ->pluck('id')
+                    ->toArray();
+                if (!empty($matchedIds)) {
+                    $prdBatchIds = $matchedIds;
+                }
+            }
+
+            $prdRows = DB::table('production.monitoring_pasteurisasi')
+                ->whereIn('production_batch_id', $prdBatchIds)
+                ->orderBy('id', 'asc')
+                ->get();
+
+            $prdIds = $prdRows->pluck('id')->all();
+            $relationsMap = !empty($prdIds)
+                ? DB::table('production.monitoring_pasteurisasi_relations')
+                    ->whereIn('monitoring_pasteurisasi_id', $prdIds)
+                    ->get()
+                    ->groupBy('monitoring_pasteurisasi_id')
+                : collect();
+
+            return $prdRows->map(function ($row) use ($relationsMap, $productionBatchIds) {
+                $relBatches = $relationsMap->get($row->id, collect())
+                    ->pluck('batch')
+                    ->filter()
+                    ->values()
+                    ->toArray();
+
+                return (object) [
+                    'id' => $row->id,
+                    'production_batch_id' => count($productionBatchIds) === 1
+                        ? $productionBatchIds[0]
+                        : $row->production_batch_id,
+                    'batch_range' => $row->batch_range,
+                    'nomor_blending' => $row->nomor_blending,
+                    'volume' => $row->volume,
+                    'volume_after_cooling' => $row->volume_after_cooling ?? null,
+                    'storage' => $row->storage,
+                    'split_ke' => (int) ($row->split_ke ?? 1),
+                    'parent_id' => $row->parent_id ?? null,
+                    'revisi' => $row->revisi,
+                    'status_pasteurisasi' => $row->status_pasteurisasi ?? null,
+                    'status' => $row->status ?? null,
+                    'disposition' => $row->disposition ?? null,
+                    'additional_batches' => $relBatches,
+                ];
+            });
+        } catch (\Throwable $e) {
+            Log::warning('Fallback DB production.monitoring_pasteurisasi tidak tersedia: ' . $e->getMessage());
+        }
+
+        // 3. Fallback terakhir: tabel lokal QC `monitoring_pasteurisasi` (tanpa filter disposisi)
+        return MonitoringPasteurisasi::with('additionalBatches')
+            ->whereIn('production_batch_id', $productionBatchIds)
+            ->orderBy('id', 'asc')
+            ->get()
+            ->map(function ($row) {
+                return (object) [
+                    'id' => $row->id,
+                    'production_batch_id' => $row->production_batch_id,
+                    'batch_range' => $row->batch_range,
+                    'nomor_blending' => $row->nomor_blending,
+                    'volume' => $row->volume,
+                    'volume_after_cooling' => null,
+                    'storage' => $row->storage,
+                    'split_ke' => (int) ($row->split_ke ?? 1),
+                    'parent_id' => null,
+                    'revisi' => $row->revisi,
+                    'status_pasteurisasi' => null,
+                    'status' => $row->status,
+                    'disposition' => $row->disposition,
+                    'additional_batches' => $row->additionalBatches
+                        ->pluck('batch')
+                        ->filter()
+                        ->values()
+                        ->toArray(),
+                ];
+            });
+    }
+
+    private function findMatchingPasteurisasiItem($items, string $batchRangeRaw, string $batchRangeShort)
+    {
+        $sortLatest = function ($collection) {
+            return $collection->sort(function ($a, $b) {
+                $revA = is_numeric($a->revisi ?? null) ? (int) $a->revisi : 0;
+                $revB = is_numeric($b->revisi ?? null) ? (int) $b->revisi : 0;
+                if ($revA !== $revB) {
+                    return $revB <=> $revA;
+                }
+                return ((int) ($b->id ?? 0)) <=> ((int) ($a->id ?? 0));
+            })->first();
+        };
+
+        $exact = $items->filter(fn($item) => trim((string) ($item->batch_range ?? '')) === trim($batchRangeRaw));
+        if ($exact->isNotEmpty()) {
+            return $sortLatest($exact);
+        }
+
+        if ($batchRangeShort !== '' && $batchRangeShort !== $batchRangeRaw) {
+            $short = $items->filter(fn($item) => trim((string) ($item->batch_range ?? '')) === trim($batchRangeShort));
+            if ($short->isNotEmpty()) {
+                return $sortLatest($short);
+            }
+        }
+
+        return null;
     }
 }

@@ -235,7 +235,7 @@ class MonitoringPasteurisasiController extends Controller
 
             'disposition' => [
                 'nullable',
-                'in:Release,Release Bersyarat,Adjustment,Resampling,Reject,Repro,Jalan Bareng,Leveling',
+                'in:Release,Release Bersyarat,Adjustment,Resampling,Reject,Repro,Jalan Bareng,Leveling,Pisah STK',
             ],
 
             'disposition_remark' => 'nullable|string|max:1000',
@@ -632,6 +632,25 @@ class MonitoringPasteurisasiController extends Controller
 
                 if ($updateData['disposition'] === 'Leveling') {
                     $updateData['not_standard'] = true;
+                }
+
+                if ($updateData['disposition'] === 'Pisah STK') {
+                    if ((int) ($pasteurisasi->split_ke ?? 1) >= 2) {
+                        DB::rollBack();
+                        return response()->json([
+                            'status' => 'error',
+                            'message' => 'Batch STK 2 tidak dapat dilakukan Pisah STK lagi (maksimal 1 kali Pisah STK).',
+                        ], 409);
+                    }
+                    if (empty(trim((string) $remark))) {
+                        DB::rollBack();
+                        return response()->json([
+                            'status' => 'error',
+                            'message' => 'Kolom catatan (Reason) wajib diisi untuk disposisi Pisah STK.',
+                        ], 409);
+                    }
+                    $updateData['not_standard'] = true;
+                    $updateData['split_reason'] = trim((string) $remark);
                 }
             }
 
