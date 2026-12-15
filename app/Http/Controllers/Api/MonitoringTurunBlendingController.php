@@ -45,6 +45,8 @@ class MonitoringTurunBlendingController extends Controller
                 'nomor_blending' => $request->nomor_blending,
                 'volume' => $request->volume,
                 'storage' => $request->storage,
+                'split_ke' => (int) ($request->split_ke ?? 1),
+                'split_reason' => $request->split_reason,
             ]
         );
 

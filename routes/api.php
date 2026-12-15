@@ -91,11 +91,16 @@ Route::get('/monitoring-pasteurisasi', [App\Http\Controllers\Api\MonitoringPaste
 Route::get('/monitoring-pasteurisasi/{id}', [App\Http\Controllers\Api\MonitoringPasteurisasiController::class, 'show'])->name('api.monitoring.pasteurisasi.show');
 Route::post('/monitoring-pasteurisasi', [App\Http\Controllers\Api\MonitoringPasteurisasiController::class, 'store'])->name('api.monitoring.pasteurisasi.store');
 Route::post('/monitoring-pasteurisasi/revisi', [App\Http\Controllers\Api\MonitoringPasteurisasiController::class, 'update_revisi'])->name('api.monitoring.pasteurisasi.update_revisi');
+Route::post('/pisah-stk/sync-volume', [App\Http\Controllers\Api\MonitoringPasteurisasiController::class, 'syncSplitVolume'])->name('api.pisah-stk.sync-volume');
 
 // Monitoring Storage Kimia
 Route::get('/monitoring-storage-kimia/{id}', [App\Http\Controllers\Api\MonitoringStorageKimiaController::class, 'show'])->name('api.monitoring.storage.kimia.show');
 Route::post('/monitoring-storage-kimia', [App\Http\Controllers\Api\MonitoringStorageKimiaController::class, 'store'])->name('api.monitoring.storage.kimia.store');
 Route::post('/monitoring-storage-kimia/revisi', [App\Http\Controllers\Api\MonitoringStorageKimiaController::class, 'update_revisi'])->name('api.monitoring.storage.kimia.update_revisi');
+Route::post('/monitoring-storage-kimia/drain-completed', [App\Http\Controllers\Api\MonitoringStorageKimiaController::class, 'drainCompleted'])->name('api.monitoring.storage.kimia.drain_completed');
+
+// Notifikasi Info Auto Report Per Jam (dari PRD -> khusus Foreman QC)
+Route::post('/notifications/auto-report-hourly', [App\Http\Controllers\Api\AutoReportNotificationController::class, 'store'])->name('api.notifications.auto-report-hourly');
 
 // Monitoring Storage Mikro
 Route::post('/monitoring-storage-mikro', [App\Http\Controllers\Api\MonitoringStorageMikroController::class, 'store'])->name('api.monitoring.storage.mikro.store');

@@ -11,7 +11,9 @@ use App\Models\BlendingAfterAdjustMikro;
 use App\Models\MonitoringTurunBlending;
 use App\Models\MonitoringPasteurisasi;
 use App\Models\MonitoringStorageKimia;
+use App\Models\MonitoringStorageMaster;
 use App\Models\MonitoringStorageMikro;
+use App\Models\MonitoringStorageSample;
 
 class ProductionBatch extends Model
 {
@@ -50,6 +52,21 @@ class ProductionBatch extends Model
     public function monitoringPasteurisasi()
     {
         return $this->hasMany(MonitoringPasteurisasi::class);
+    }
+
+    public function monitoringStorageMasters()
+    {
+        return $this->hasMany(MonitoringStorageMaster::class)->orderBy('id', 'asc');
+    }
+
+    public function monitoringStorageSamples()
+    {
+        return $this->hasManyThrough(
+            MonitoringStorageSample::class,
+            MonitoringStorageMaster::class,
+            'production_batch_id',
+            'monitoring_storage_master_id'
+        )->orderBy('monitoring_storage_samples.id', 'asc');
     }
 
     public function monitoringStorageKimia()

@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\MonitoringPasteurisasi;
+use App\Models\MonitoringStorageMaster;
+use App\Models\MonitoringTurunBlending;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -80,6 +82,8 @@ class MonitoringPasteurisasiController extends Controller
                 'nomor_blending' => $request->nomor_blending,
                 'volume' => $request->volume,
                 'storage' => $request->storage,
+                'split_ke' => (int) ($request->split_ke ?? 1),
+                'split_reason' => $request->split_reason,
             ]
         );
 
@@ -87,6 +91,56 @@ class MonitoringPasteurisasiController extends Controller
             'status'  => 'success',
             'message' => 'Data Monitoring Pasteurisasi berhasil disimpan.',
         ], Response::HTTP_CREATED);
+    }
+
+    /**
+     * Dipanggil oleh PRD setelah OP PRD mengeksekusi Pisah STK (STK 1 -> STK 2).
+     * Mengupdate sisa volume STK 1 & menutup not_standard di monitoring_pasteurisasi dan monitoring_turun_blending QC.
+     */
+    public function syncSplitVolume(Request $request): JsonResponse
+    {
+        try {
+            $volumeSisa = $request->volume_sisa_stk1;
+            $reason = $request->split_reason;
+
+            if ($request->filled('pasteurisasi_id')) {
+                $mp = MonitoringPasteurisasi::find($request->pasteurisasi_id);
+                if ($mp) {
+                    $mp->update([
+                        'volume' => $volumeSisa,
+                        'not_standard' => 0,
+                        'split_reason' => $reason ?? $mp->split_reason,
+                    ]);
+                }
+
+                // Sinkronkan juga volume pada Master Monitoring Storage jika sudah terbentuk
+                MonitoringStorageMaster::where('monitoring_pasteurisasi_id', $request->pasteurisasi_id)
+                    ->update(['volume' => $volumeSisa]);
+            }
+
+            if ($request->filled('turun_blending_id')) {
+                $tb = MonitoringTurunBlending::find($request->turun_blending_id);
+                if ($tb) {
+                    $tb->update([
+                        'volume' => $volumeSisa,
+                        'not_standard' => 0,
+                        'split_reason' => $reason ?? $tb->split_reason,
+                    ]);
+                }
+            }
+
+            return response()->json([
+                'status' => 'success',
+                'message' => 'Volume sisa STK 1 berhasil disinkronkan ke QC.',
+            ], Response::HTTP_OK);
+        } catch (\Throwable $e) {
+            Log::error('Error syncSplitVolume QC: ' . $e->getMessage());
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Gagal menyinkronkan volume Pisah STK di QC.',
+                'error' => $e->getMessage(),
+            ], Response::HTTP_INTERNAL_SERVER_ERROR);
+        }
     }
 
     public function update_revisi(Request $request): JsonResponse

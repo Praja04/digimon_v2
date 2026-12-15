@@ -32,6 +32,7 @@ class MonitoringStorageKimiaStoreRequest extends FormRequest
     {
         return [
             'production_batch_id' => 'required|exists:production_batches,id',
+            'monitoring_pasteurisasi_id' => 'nullable|integer',
             'batch_range' => 'required',
             'storage' => 'nullable|string',
             'nomor_blending' => 'required',

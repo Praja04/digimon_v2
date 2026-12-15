@@ -12,6 +12,7 @@ use App\Models\MonitoringPasteurisasi;
 use App\Models\MonitoringStorageBeforeUse;
 use App\Models\MonitoringStorageKimia;
 use App\Models\MonitoringStorageMikro;
+use App\Models\MonitoringStorageSample;
 use App\Models\MonitoringTurunBlending;
 use App\Models\Pelarutan1;
 use App\Models\Pelarutan2;
@@ -249,14 +250,24 @@ class ScanController extends Controller
                 'name'  => 'Monitoring Pasteurisasi'
             ],
             'monitoring-storage-kimia' => [
-                'model' => MonitoringStorageKimia::class,
+                'model' => MonitoringStorageSample::class,
                 'route' => 'analisa.monitoring-storage-kimia.show_batch',
-                'name'  => 'Monitoring Storage Kimia'
+                'name'  => 'Monitoring Storage Kimia',
+                'update_scanned_resolver' => function ($id, $qcData) {
+                    MonitoringStorageSample::where('id', $id)
+                        ->whereNull('scanned_kimia_at')
+                        ->update(['scanned_kimia_at' => Carbon::now()]);
+                },
             ],
             'monitoring-storage-mikro' => [
-                'model' => MonitoringStorageMikro::class,
+                'model' => MonitoringStorageSample::class,
                 'route' => 'analisa.monitoring-storage-mikro.show_batch',
-                'name'  => 'Monitoring Storage Mikro'
+                'name'  => 'Monitoring Storage Mikro',
+                'update_scanned_resolver' => function ($id, $qcData) {
+                    MonitoringStorageSample::where('id', $id)
+                        ->whereNull('scanned_mikro_at')
+                        ->update(['scanned_mikro_at' => Carbon::now()]);
+                },
             ],
             'monitoring-storage-before-use' => [
                 'model' => MonitoringStorageBeforeUse::class,
