@@ -250,10 +250,9 @@
 
         </div>
 
-        {{-- BACK --}}
+        {{-- BACK TO RMPM --}}
         <div class="row mt-4">
             <div class="col-12 text-end">
-
                 <a
                     href="{{ route('rmpm.index') }}"
                     class="btn btn-light"
@@ -261,7 +260,6 @@
                     <i class="mdi mdi-arrow-left me-1"></i>
                     Kembali ke RMPM
                 </a>
-
             </div>
         </div>
 

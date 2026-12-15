@@ -8,7 +8,9 @@ use App\Http\Controllers\JenisIncomingController;
 use App\Http\Controllers\JenisMaterialController;
 use App\Http\Controllers\MasterAsalBahanController;
 use App\Http\Controllers\MasterAromaRmController;
+use App\Http\Controllers\MasterFisikRmController;
 use App\Http\Controllers\MasterGlasswareController;
+use App\Http\Controllers\MasterGroupRmController;
 use App\Http\Controllers\MasterJenisBahanController;
 use App\Http\Controllers\MasterOrganoRmController;
 use App\Http\Controllers\MasterParameterRmController;
@@ -20,6 +22,7 @@ use App\Http\Controllers\PackagingIncomingController;
 use App\Http\Controllers\PackagingInnerOuterController;
 use App\Http\Controllers\PackagingKartonController;
 use App\Http\Controllers\PackagingPouchController;
+use App\Http\Controllers\PackagingSamplingCheckController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RecommendationController;
 use App\Http\Controllers\RMPMController;
@@ -82,8 +85,14 @@ Route::middleware(['auth'])->group(function () {
     Roles: Head Of Dapartement, Supervisor, Foreman
     --------------------------------------------*/
     Route::middleware(['user-access:Head Of Dapartement,Supervisor,Foreman'])->group(function () {
-        // Dashboard - RMPM
+        // Dashboard - RMPM (Redirect ke Dashboard RM)
         Route::get('/dashboard/rmpm', [App\Http\Controllers\Dashboard\RMPMController::class, 'index'])->name('dashboard.rmpm.index');
+
+        // Dashboard - Raw Material (RM)
+        Route::get('/dashboard/rm', [App\Http\Controllers\Dashboard\RMPMController::class, 'rm'])->name('dashboard.rm.index');
+
+        // Dashboard - Packaging Material (PM)
+        Route::get('/dashboard/pm', [App\Http\Controllers\Dashboard\RMPMController::class, 'pm'])->name('dashboard.pm.index');
 
         // Dashboard - Analisis Pelarutan
         Route::get('/dashboard/pelarutan', [App\Http\Controllers\Dashboard\PelarutanController::class, 'index'])->name('dashboard.pelarutan.index');
@@ -118,6 +127,7 @@ Route::middleware(['auth'])->group(function () {
 
         // Dashboard - Timbangan Retail
         Route::get('/dashboard/timbangan-retail', [App\Http\Controllers\Dashboard\TimbanganRetailController::class, 'index'])->name('dashboard.timbangan-retail.index');
+        Route::get('/dashboard/timbangan-retail/bdkt', [App\Http\Controllers\Dashboard\TimbanganRetailController::class, 'bdkt'])->name('dashboard.timbangan-retail.bdkt');
         Route::get('/dashboard/timbangan-retail/analisa', [App\Http\Controllers\Dashboard\TimbanganRetailController::class, 'analisa'])->name('dashboard.timbangan-retail.analisa');
 
         // Dashboard - Proses Masak
@@ -251,7 +261,7 @@ Route::middleware(['auth'])->group(function () {
 */
 
     Route::middleware([
-        'user-access:Head Of Dapartement,Supervisor,Foreman,Analis RM',
+        'user-access:Head Of Dapartement,Supervisor,Foreman,Analis RM,Analis Field',
     ])->group(function (): void {
 
         /*
@@ -269,6 +279,18 @@ Route::middleware(['auth'])->group(function () {
             '/rmpm/rm',
             [App\Http\Controllers\RMPMController::class, 'rm']
         )->name('rmpm.rm');
+
+        Route::middleware(['user-access:Head Of Dapartement,Supervisor'])->group(function () {
+            Route::get(
+                '/rmpm/rm/{id}/edit',
+                [App\Http\Controllers\RMPMController::class, 'edit']
+            )->name('rmpm.edit');
+
+            Route::put(
+                '/rmpm/rm/{id}',
+                [App\Http\Controllers\RMPMController::class, 'update']
+            )->name('rmpm.update');
+        });
 
         Route::delete(
             '/rmpm/rm/{id}',
@@ -295,6 +317,11 @@ Route::middleware(['auth'])->group(function () {
             '/rmpm/pm/incoming/create',
             [PackagingIncomingController::class, 'index']
         )->name('rmpm.pm.incoming.create');
+
+        Route::get(
+            '/rmpm/pm/incoming',
+            [PackagingIncomingController::class, 'index']
+        )->name('rmpm.pm.incoming.index');
 
         Route::get(
             '/rmpm/pm/incoming/wpm-barang',
@@ -355,6 +382,11 @@ Route::middleware(['auth'])->group(function () {
             [RMPMController::class, 'pmKartonBct']
         )->name('rmpm.pm.karton.bct');
 
+        Route::post(
+            '/rmpm/pm/karton/{packagingIncoming}/display/bct',
+            [RMPMController::class, 'pmKartonBctStore']
+        )->name('rmpm.pm.karton.bct.store');
+
         Route::get(
             '/rmpm/pm/karton/{packagingIncoming}/display/berat',
             [PackagingKartonController::class, 'berat']
@@ -407,6 +439,31 @@ Route::middleware(['auth'])->group(function () {
         )->name('rmpm.pm.pouch.resume');
 
         /*
+|--------------------------------------------------------------------------
+| PACKAGING MATERIAL - MENU SAMPLING PM (KONDISI MOBIL, DOKUMEN, KEMASAN)
+|--------------------------------------------------------------------------
+*/
+        Route::get(
+            '/rmpm/pm/{packagingIncoming}/sampling-check',
+            [PackagingSamplingCheckController::class, 'show']
+        )->name('rmpm.pm.sampling-check.show');
+
+        Route::post(
+            '/rmpm/pm/{packagingIncoming}/sampling-check/mobil',
+            [PackagingSamplingCheckController::class, 'storeMobil']
+        )->name('rmpm.pm.sampling-check.mobil');
+
+        Route::post(
+            '/rmpm/pm/{packagingIncoming}/sampling-check/dokumen',
+            [PackagingSamplingCheckController::class, 'storeDokumen']
+        )->name('rmpm.pm.sampling-check.dokumen');
+
+        Route::post(
+            '/rmpm/pm/{packagingIncoming}/sampling-check/kemasan',
+            [PackagingSamplingCheckController::class, 'storeKemasan']
+        )->name('rmpm.pm.sampling-check.kemasan');
+
+        /*
     |--------------------------------------------------------------------------
     | KONFIRMASI
     |--------------------------------------------------------------------------
@@ -435,6 +492,21 @@ Route::middleware(['auth'])->group(function () {
 
         /*
     |--------------------------------------------------------------------------
+    | INTEGRASI VMS WAREHOUSE (VEHICLE DATA BY SPB)
+    |--------------------------------------------------------------------------
+    */
+        Route::get(
+            '/rmpm/vms/vehicles',
+            [App\Http\Controllers\RMPMController::class, 'getVmsVehicleList']
+        )->name('rmpm.vms.vehicles');
+
+        Route::get(
+            '/rmpm/vms/vehicle/{no_spb}',
+            [App\Http\Controllers\RMPMController::class, 'getVmsVehicleBySpb']
+        )->name('rmpm.vms.vehicle');
+
+        /*
+    |--------------------------------------------------------------------------
     | SIMPAN DATA RM
     |--------------------------------------------------------------------------
     */
@@ -448,6 +520,11 @@ Route::middleware(['auth'])->group(function () {
             '/rmpm/pm/incoming/create',
             [PackagingIncomingController::class, 'index']
         )->name('rmpm.pm.incoming.create');
+
+        Route::get(
+            '/rmpm/pm/incoming',
+            [PackagingIncomingController::class, 'index']
+        )->name('rmpm.pm.incoming.index');
 
         Route::post(
             '/rmpm/pm/incoming',
@@ -480,6 +557,11 @@ Route::middleware(['auth'])->group(function () {
         )->name('rmpm.update-disposisi.long-term');
 
         Route::post(
+            '/analisa/rmpm/sampel',
+            [App\Http\Controllers\RMPMController::class, 'storeSampel']
+        )->name('rmpm.store.sampel');
+
+        Route::post(
             '/analisa/rmpm/long-term',
             [App\Http\Controllers\RMPMController::class, 'storeLongTerm']
         )->name('rmpm.store.long-term');
@@ -493,6 +575,16 @@ Route::middleware(['auth'])->group(function () {
             '/analisa/rmpm/garam-gula',
             [App\Http\Controllers\RMPMController::class, 'storeGaramGula']
         )->name('rmpm.store.garam-gula');
+
+        Route::post(
+            '/analisa/rmpm/bahan-kering',
+            [App\Http\Controllers\RMPMController::class, 'storeBahanKering']
+        )->name('rmpm.store.bahan-kering');
+
+        Route::post(
+            '/analisa/rmpm/bahan-cair',
+            [App\Http\Controllers\RMPMController::class, 'storeBahanCair']
+        )->name('rmpm.store.bahan-cair');
 
         Route::post(
             '/analisa/rmpm/{id}/reset-draft',
@@ -729,6 +821,10 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/doc-rm/export', [App\Http\Controllers\Analisa\DocRmController::class, 'exportExcel'])->name('doc-rm.export');
         Route::post('/doc-rm/update-bps', [App\Http\Controllers\Analisa\DocRmController::class, 'updateStandartBps'])->name('doc-rm.update-bps');
 
+        // Form Dokumen Hasil Pemeriksaan Packaging Material (Karton, Pouch, Inner Sachet)
+        Route::get('/doc-pm', [App\Http\Controllers\Analisa\DocPmController::class, 'index'])->name('doc-pm.index');
+        Route::get('/doc-pm/export', [App\Http\Controllers\Analisa\DocPmController::class, 'exportExcel'])->name('doc-pm.export');
+
         // Analisa - Blending Awal - Kimia
         Route::get('/analisa/blending-awal/index', [App\Http\Controllers\Analisa\BlendingAwalController::class, 'index'])->name('analisa.blending-awal.index');
         Route::get('/analisa/blending-awal/formulasi', [App\Http\Controllers\Analisa\BlendingAwalController::class, 'formulasi'])->name('analisa.blending-awal.formulasi');
@@ -858,9 +954,9 @@ Route::middleware(['auth'])->group(function () {
 
     /*------------------------------------------
         Master Data - Warna
-        Roles: Foreman Only
+        Roles: Foreman, Supervisor, Head Of Dapartement
         --------------------------------------------*/
-    Route::middleware(['user-access:Foreman'])->group(function () {
+    Route::middleware(['user-access:Foreman,Supervisor,Head Of Dapartement'])->group(function () {
         Route::get('/warna', [App\Http\Controllers\ColorController::class, 'index'])->name('colors.index');
         Route::post('/warna', [App\Http\Controllers\ColorController::class, 'store'])->name('colors.store');
         Route::get('/warna/{id}', [App\Http\Controllers\ColorController::class, 'edit'])->name('colors.edit');
@@ -1004,6 +1100,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/report/data', [ScanKempuController::class, 'reportData'])->name('report.data');
         Route::get('/report/stats', [ScanKempuController::class, 'reportStats'])->name('report.stats');
         Route::get('/report/export', [ScanKempuController::class, 'reportExport'])->name('report.export');
+        Route::get('/report/photo', [ScanKempuController::class, 'photoProxy'])->name('report.photo');
 
         // Traceability & Stats Data
         Route::get('/traceability/data', [ScanKempuController::class, 'traceabilityData'])->name('traceability.data');
@@ -1013,15 +1110,30 @@ Route::middleware(['auth'])->group(function () {
 
     /*------------------------------------------
     Master Data RM (Raw Material)
-    Roles: Head Of Dapartement, Supervisor, Foreman, Analis RM
+    Roles: Head Of Dapartement, Supervisor, Foreman, Analis RM, Analis Field
     --------------------------------------------*/
     Route::middleware([
-        'user-access:Head Of Dapartement,Supervisor,Foreman,Analis RM',
+        'user-access:Head Of Dapartement,Supervisor,Foreman,Analis RM,Analis Field',
     ])->group(function (): void {
         Route::resource(
             'master-data-rm/jenis-bahan',
             MasterJenisBahanController::class
         )->names('master-jenis-bahan')->only([
+            'index',
+            'store',
+            'edit',
+            'destroy',
+        ]);
+
+        Route::get(
+            'master-data-rm/group/get-by-jenis-bahan/{jenisBahanId}',
+            [MasterGroupRmController::class, 'getByJenisBahan']
+        )->name('master-group-rm.get-by-jenis-bahan');
+
+        Route::resource(
+            'master-data-rm/group',
+            MasterGroupRmController::class
+        )->names('master-group-rm')->only([
             'index',
             'store',
             'edit',
@@ -1077,6 +1189,11 @@ Route::middleware(['auth'])->group(function () {
             'master-data-rm/glassware/active-data',
             [MasterGlasswareController::class, 'getActiveData']
         )->name('master-glassware.active-data');
+
+        Route::post(
+            'master-data-rm/glassware/reset-usage',
+            [MasterGlasswareController::class, 'resetUsage']
+        )->name('master-glassware.reset-usage');
 
         Route::resource(
             'master-data-rm/glassware',
@@ -1136,6 +1253,24 @@ Route::middleware(['auth'])->group(function () {
             'master-data-rm/organo',
             MasterOrganoRmController::class
         )->names('master-organo-rm')->only([
+            'index',
+            'store',
+            'edit',
+            'destroy',
+        ]);
+    });
+
+    /*------------------------------------------
+        Master Data Fisik RM (Dikelola oleh Foreman ke atas)
+        Roles: Head Of Dapartement, Supervisor, Foreman
+        --------------------------------------------*/
+    Route::middleware([
+        'user-access:Head Of Dapartement,Supervisor,Foreman',
+    ])->group(function (): void {
+        Route::resource(
+            'master-data-rm/fisik',
+            MasterFisikRmController::class
+        )->names('master-fisik-rm')->only([
             'index',
             'store',
             'edit',

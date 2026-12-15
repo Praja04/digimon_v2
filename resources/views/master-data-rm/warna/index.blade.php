@@ -127,7 +127,8 @@
 
         const table = $('#datatable').DataTable({
             processing: true,
-            serverSide: true,
+            serverSide: false,
+            deferRender: true,
             ajax: "{{ route('master-warna-rm.index') }}",
             columns: [
                 { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false, className: 'text-center' },
@@ -206,7 +207,7 @@
                     } else {
                         Swal.fire({
                             icon: 'error',
-                            title: 'Oops...',
+                            title: 'Tidak dapat disimpan',
                             text: xhr.responseJSON?.message || 'Terjadi kesalahan pada server.'
                         });
                     }
@@ -283,7 +284,7 @@
                         error: function (xhr) {
                             Swal.fire({
                                 icon: 'error',
-                                title: 'Gagal!',
+                                title: 'Tidak dapat dihapus',
                                 text: xhr.responseJSON?.message || 'Gagal menghapus data warna.'
                             });
                         }

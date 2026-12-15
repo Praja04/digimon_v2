@@ -487,7 +487,8 @@
 
             $('#datatable').DataTable({
                 processing: true,
-                serverSide: true,
+                serverSide: false,
+                deferRender: true,
                 ajax: "{{ route('press-test-data.index') }}",
                 columns: [{
                         data: 'DT_RowIndex',

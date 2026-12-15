@@ -101,7 +101,8 @@
 
             var table = $('#datatable').DataTable({
                 processing: true,
-                serverSide: true,
+                serverSide: false,
+                deferRender: true,
                 pageLength: 25,
                 ajax: {
                     url: "{{ route('shelf-life.analysis-mikro.index') }}",

@@ -93,7 +93,8 @@
         // Inisialisasi DataTable
         var table = $('#datatable').DataTable({
             processing: true,
-            serverSide: true,
+            serverSide: false,
+            deferRender: true,
             ajax: {
                 url: "{{ route('pelarutan-1.index') }}",
                 data: function(d) {

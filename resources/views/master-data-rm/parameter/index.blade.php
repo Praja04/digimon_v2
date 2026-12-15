@@ -188,7 +188,8 @@
 
         const table = $('#datatable').DataTable({
             processing: true,
-            serverSide: true,
+            serverSide: false,
+            deferRender: true,
             ajax: {
                 url: "{{ route('master-parameter-rm.index') }}",
                 data: function (d) {
@@ -288,7 +289,7 @@
                     } else {
                         Swal.fire({
                             icon: 'error',
-                            title: 'Oops...',
+                            title: 'Tidak dapat disimpan',
                             text: xhr.responseJSON?.message || 'Terjadi kesalahan pada server.'
                         });
                     }
@@ -369,7 +370,7 @@
                         error: function (xhr) {
                             Swal.fire({
                                 icon: 'error',
-                                title: 'Gagal!',
+                                title: 'Tidak dapat dihapus',
                                 text: xhr.responseJSON?.message || 'Gagal menghapus data parameter.'
                             });
                         }

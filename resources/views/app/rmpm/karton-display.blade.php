@@ -63,13 +63,28 @@
                 </p>
             </div>
 
-            <a
-                href="{{ route('rmpm.pm.karton') }}"
-                class="btn btn-primary px-3"
-            >
-                <i class="mdi mdi-arrow-left me-1"></i>
-                Kembali
-            </a>
+            @php
+                $previousUrl = url()->previous();
+                $backUrl = ($previousUrl && str_contains($previousUrl, '/incoming'))
+                    ? route('rmpm.pm.incoming.create')
+                    : route('rmpm.pm.karton');
+            @endphp
+            <div class="d-flex gap-2">
+                <a
+                    href="{{ route('doc-pm.index', ['id' => $packagingIncoming->id]) }}"
+                    class="btn btn-outline-primary px-3"
+                >
+                    <i class="ri-file-text-line me-1"></i>
+                    Export
+                </a>
+                <a
+                    href="{{ $backUrl }}"
+                    class="btn btn-primary px-3"
+                >
+                    <i class="mdi mdi-arrow-left me-1"></i>
+                    Kembali
+                </a>
+            </div>
         </div>
 
         <div class="row g-3">

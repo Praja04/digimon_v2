@@ -167,37 +167,11 @@ class PackagingPouchController extends Controller
 
     public function resume(
         PackagingIncoming $packagingIncoming
-    ): View {
-        $packagingIncoming->load([
-            'jenisIncoming',
-            'jenisMaterial',
-            'supplier',
-            'uom',
-            'samplingStatus',
+    ) {
+        return redirect()->route('doc-pm.index', [
+            'id' => $packagingIncoming->id,
+            'type' => 'pouch',
         ]);
-
-        $this->ensurePouch($packagingIncoming);
-
-        $sampling = PackagingPouchSampling::query()
-            ->where(
-                'packaging_incoming_id',
-                $packagingIncoming->id
-            )
-            ->firstOrFail();
-
-        abort_unless(
-            $sampling->status_proses === 'final',
-            404,
-            'Laporan hanya tersedia untuk sampling yang sudah final.'
-        );
-
-        return view(
-            'app.rmpm.pouch-resume',
-            compact(
-                'packagingIncoming',
-                'sampling'
-            )
-        );
     }
 
     public function storeSampling(
@@ -258,6 +232,29 @@ class PackagingPouchController extends Controller
             );
 
             if (is_array($decodedSamples)) {
+                $numericFields = [
+                    'panjang',
+                    'lebar',
+                    'side_seal_1',
+                    'side_seal_2',
+                    'bottom_seal',
+                    'bottom_high',
+                    'thickness_1',
+                    'thickness_2',
+                    'berat',
+                ];
+
+                foreach ($decodedSamples as &$sample) {
+                    if (is_array($sample)) {
+                        foreach ($numericFields as $nf) {
+                            if (isset($sample[$nf]) && is_string($sample[$nf])) {
+                                $sample[$nf] = str_replace(',', '.', trim($sample[$nf]));
+                            }
+                        }
+                    }
+                }
+                unset($sample);
+
                 $request->merge([
                     'samples' => $decodedSamples,
                 ]);
@@ -337,7 +334,7 @@ class PackagingPouchController extends Controller
                 'nullable',
                 'image',
                 'mimes:jpg,jpeg,png,webp',
-                'max:2048',
+                'max:20480',
             ],
 
             'foto' => [
@@ -349,7 +346,7 @@ class PackagingPouchController extends Controller
             'foto.*' => [
                 'image',
                 'mimes:jpg,jpeg,png,webp',
-                'max:2048',
+                'max:20480',
             ],
 
             'keterangan' => [
@@ -783,7 +780,14 @@ class PackagingPouchController extends Controller
 
                 $sampling->save();
 
+                if (! $isFinal && ! $request->boolean('is_auto_save')) {
+                    $packagingIncoming->update(['waktu_sampling' => now()]);
+                }
+
                 if ($isFinal) {
+                    if (empty($packagingIncoming->waktu_sampling)) {
+                        $packagingIncoming->update(['waktu_sampling' => now()]);
+                    }
                     $sudahSamplingId =
                         SamplingStatus::query()
                             ->where(
@@ -836,8 +840,8 @@ class PackagingPouchController extends Controller
             'redirect_url' =>
                 $isFinal
                     ? route(
-                        'rmpm.pm.pouch.resume',
-                        $packagingIncoming
+                        'doc-pm.index',
+                        ['id' => $packagingIncoming->id, 'type' => 'pouch']
                     )
                     : route(
                         'rmpm.pm.pouch.sampling',
@@ -908,8 +912,8 @@ class PackagingPouchController extends Controller
         $qrText =
             $sampling?->status_proses === 'final'
                 ? route(
-                    'rmpm.pm.pouch.resume',
-                    $packagingIncoming
+                    'doc-pm.index',
+                    ['id' => $packagingIncoming->id, 'type' => 'pouch']
                 )
                 : route(
                     'rmpm.pm.pouch.sampling',
@@ -947,7 +951,7 @@ class PackagingPouchController extends Controller
     private function isForeman(): bool
     {
         return auth()->check()
-            && auth()->user()?->role === 'Foreman';
+            && in_array(auth()->user()?->role, ['Head Of Dapartement', 'Supervisor', 'Foreman'], true);
     }
 
     private function ensureFinalCanBeChanged(
@@ -959,7 +963,7 @@ class PackagingPouchController extends Controller
         ) {
             abort(
                 403,
-                'Data sampling yang sudah final hanya dapat dikoreksi oleh Foreman.'
+                'Data sampling yang sudah final hanya dapat dikoreksi oleh Foreman, Supervisor, atau Head Of Dapartement.'
             );
         }
     }

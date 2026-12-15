@@ -26,4 +26,14 @@ class KonfirmasiKedatangan extends Model
     {
         return $this->belongsTo(User::class, 'dianalisa_by');
     }
+
+    public function sampling2By()
+    {
+        return $this->belongsTo(User::class, 'sampling_2_by');
+    }
+
+    public function analisa2By()
+    {
+        return $this->belongsTo(User::class, 'analisa_2_by');
+    }
 }

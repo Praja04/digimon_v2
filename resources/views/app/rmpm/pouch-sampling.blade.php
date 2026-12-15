@@ -22,7 +22,7 @@
 
     $isForeman =
         auth()->check()
-        && auth()->user()?->role === 'Foreman';
+        && in_array(auth()->user()?->role, ['Head Of Dapartement', 'Supervisor', 'Foreman'], true);
 
     $isFinal =
         $sampling?->status_proses === 'final';
@@ -99,7 +99,10 @@
                         <h2 class="mb-1">POUCH</h2>
                         <p class="mb-0">Pemeriksaan ukuran, seal, ketebalan, berat, dan visual Pouch.</p>
                     </div>
-                    <div class="sampling-header-icon"><i class="mdi mdi-clipboard-check-outline"></i></div>
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        @include('app.rmpm.partials.pm-sampling-trigger')
+                        <div class="sampling-header-icon"><i class="mdi mdi-clipboard-check-outline"></i></div>
+                    </div>
                 </div>
 
                 <div class="card-body p-4">
@@ -206,28 +209,29 @@
                     </div>
 
                     <div class="section-title"><i class="mdi mdi-flask-outline"></i> Hasil Pemeriksaan Sampel</div>
+
                     <div class="table-responsive">
                         <table class="table table-bordered align-middle inspection-table">
                             <thead>
                                 <tr>
-                                    <th rowspan="2">No. Sampel</th>
-                                    <th rowspan="2">Panjang (mm)</th>
-                                    <th rowspan="2">Lebar (mm)</th>
-                                    <th colspan="2">Thickness</th>
-                                    <th rowspan="2">Berat (g)</th>
-                                    <th rowspan="2">Side Seal 1 (mm)</th>
-                                    <th rowspan="2">Side Seal 2 (mm)</th>
-                                    <th rowspan="2">Bottom Seal (mm)</th>
-                                    <th rowspan="2">Bottom High (mm)</th>
-                                    <th rowspan="2">Design</th>
-                                    <th rowspan="2">Warna</th>
-                                    <th rowspan="2">Tulisan</th>
-                                    <th rowspan="2">Drop Test</th>
-                                    <th rowspan="2">Press Test</th>
+                                    <th rowspan="2" class="th-col" data-col="all" title="Klik untuk blok seluruh tabel">No. Sampel</th>
+                                    <th rowspan="2" class="th-col" data-col="0" title="Klik untuk blok kolom Panjang">Panjang (mm)</th>
+                                    <th rowspan="2" class="th-col" data-col="1" title="Klik untuk blok kolom Lebar">Lebar (mm)</th>
+                                    <th rowspan="2" class="th-col" data-col="2" title="Klik untuk blok kolom Side Seal 1">Side Seal 1 (mm)</th>
+                                    <th rowspan="2" class="th-col" data-col="3" title="Klik untuk blok kolom Side Seal 2">Side Seal 2 (mm)</th>
+                                    <th rowspan="2" class="th-col" data-col="4" title="Klik untuk blok kolom Bottom Seal">Bottom Seal (mm)</th>
+                                    <th rowspan="2" class="th-col" data-col="5" title="Klik untuk blok kolom Bottom High">Bottom High (mm)</th>
+                                    <th colspan="2" class="th-col" data-col="6-7" title="Klik untuk blok kolom Thickness 1 & 2">Thickness</th>
+                                    <th rowspan="2" class="th-col" data-col="8" title="Klik untuk blok kolom Berat">Berat (g)</th>
+                                    <th rowspan="2" class="th-col" data-col="9" title="Klik untuk blok kolom Design">Design</th>
+                                    <th rowspan="2" class="th-col" data-col="10" title="Klik untuk blok kolom Warna">Warna</th>
+                                    <th rowspan="2" class="th-col" data-col="11" title="Klik untuk blok kolom Tulisan">Tulisan</th>
+                                    <th rowspan="2" class="th-col" data-col="12" title="Klik untuk blok kolom Press Test">Press Test</th>
+                                    <th rowspan="2" class="th-col" data-col="13" title="Klik untuk blok kolom Drop Test">Drop Test</th>
                                 </tr>
                                 <tr>
-                                    <th>1</th>
-                                    <th>2</th>
+                                    <th class="th-col" data-col="6" title="Klik untuk blok kolom Thickness 1">1</th>
+                                    <th class="th-col" data-col="7" title="Klik untuk blok kolom Thickness 2">2</th>
                                 </tr>
                             </thead>
                             <tbody id="sampleRows"></tbody>
@@ -306,21 +310,64 @@
                     <div class="row g-3 mt-3">
                         <div class="col-xl-6 col-md-8">
                             <label
-                                for="foto_pengecekan"
                                 class="form-label"
                             >
                                 Foto Pengecekan
                                 <span class="text-danger">*</span>
                             </label>
 
+                            <div class="d-flex flex-wrap gap-2 mb-2">
+                                <button
+                                    type="button"
+                                    class="btn btn-outline-primary"
+                                    id="btnCameraPengecekan"
+                                >
+                                    <i class="mdi mdi-camera-outline me-1"></i>
+                                    Gunakan Kamera
+                                </button>
+
+                                <button
+                                    type="button"
+                                    class="btn btn-outline-secondary"
+                                    id="btnFilePengecekan"
+                                >
+                                    <i class="mdi mdi-folder-image me-1"></i>
+                                    Pilih File
+                                </button>
+                            </div>
+
+                            <!-- Native camera input fallback for mobile -->
+                            <input
+                                type="file"
+                                id="native_camera_pengecekan"
+                                accept="image/*"
+                                capture="environment"
+                                class="d-none"
+                            >
+
+                            <!-- Hidden actual file input -->
                             <input
                                 type="file"
                                 name="foto_pengecekan"
                                 id="foto_pengecekan"
-                                class="form-control"
+                                class="d-none"
                                 accept="image/*"
                                 @required(! $sampling?->foto_pengecekan)
                             >
+
+                            <!-- Live preview card for newly chosen photo -->
+                            <div id="foto_pengecekan_new_preview" class="mt-2 d-none">
+                                <div class="d-flex align-items-center gap-3 p-2 border rounded bg-light" style="max-width: 480px;">
+                                    <img id="foto_pengecekan_new_thumb" src="" alt="Preview Foto Pengecekan" style="width: 70px; height: 70px; object-fit: cover; border-radius: 6px;">
+                                    <div class="flex-grow-1 min-w-0">
+                                        <div id="foto_pengecekan_new_name" class="fw-semibold text-truncate small text-dark"></div>
+                                        <small id="foto_pengecekan_new_size" class="text-muted d-block"></small>
+                                        <button type="button" class="btn btn-xs btn-outline-danger mt-1 py-0 px-2" id="btnHapusFotoPengecekanBaru">
+                                            <i class="mdi mdi-delete-outline me-1"></i> Hapus Foto
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
 
                             @if ($sampling?->foto_pengecekan)
                                 <div class="existing-photo-card mt-3">
@@ -567,12 +614,21 @@
                                 </button>
                             </div>
 
+                            <!-- Native camera fallback for ketidaksesuaian -->
+                            <input
+                                type="file"
+                                id="native_camera_ketidaksesuaian"
+                                accept="image/*"
+                                capture="environment"
+                                class="d-none"
+                            >
+
                             <!-- Modal Kamera Langsung -->
                             <div class="modal fade" id="cameraModal" tabindex="-1">
-                                <div class="modal-dialog modal-dialog-centered modal-lg">
+                                <div class="modal-dialog modal-dialog-centered">
                                     <div class="modal-content">
                                         <div class="modal-header">
-                                            <h5 class="modal-title">
+                                            <h5 class="modal-title" id="cameraModalTitle">
                                                 Foto Ketidaksesuaian
                                             </h5>
                                             <button
@@ -587,7 +643,7 @@
                                                 id="cameraPreview"
                                                 autoplay
                                                 playsinline
-                                                style="width:100%;border-radius:10px;">
+                                                class="camera-video">
                                             </video>
 
                                             <canvas
@@ -685,7 +741,13 @@
             </div>
             </fieldset>
 
-            <div class="d-flex justify-content-end gap-2 mt-4">
+            <div class="d-flex justify-content-end align-items-center gap-2 mt-4">
+                <span id="autoSaveIndicator" class="small text-muted me-2 d-none">
+                    <span class="status-saving text-primary d-none"><i class="mdi mdi-cloud-sync-outline me-1"></i>Menyimpan otomatis...</span>
+                    <span class="status-saved text-success d-none"><i class="mdi mdi-cloud-check-outline me-1"></i>Tersimpan otomatis</span>
+                    <span class="status-offline text-muted d-none"><i class="mdi mdi-cloud-outline me-1"></i>Tersimpan di perangkat lokal</span>
+                </span>
+
                 <a href="{{ route('rmpm.pm.pouch') }}" class="btn btn-light">
                     <i class="mdi mdi-arrow-left me-1"></i>
                     Kembali
@@ -725,6 +787,45 @@
 
 @section('styles')
 <style>
+/* Excel-style Multi-cell Selection & Block Highlighting */
+.inspection-table td.cell-selected {
+    background-color: rgba(13, 110, 253, 0.16) !important;
+    user-select: none;
+}
+.inspection-table td.cell-selected input,
+.inspection-table td.cell-selected .option-radio-group {
+    background-color: rgba(13, 110, 253, 0.09) !important;
+    border-color: #86b7fe !important;
+}
+.inspection-table td.cell-selected-top {
+    border-top: 2px solid #0d6efd !important;
+}
+.inspection-table td.cell-selected-bottom {
+    border-bottom: 2px solid #0d6efd !important;
+}
+.inspection-table td.cell-selected-left {
+    border-left: 2px solid #0d6efd !important;
+}
+.inspection-table td.cell-selected-right {
+    border-right: 2px solid #0d6efd !important;
+}
+.inspection-table thead th {
+    cursor: pointer;
+    user-select: none;
+    transition: background-color 0.15s ease;
+}
+.inspection-table thead th:hover {
+    background-color: #e2e8f0 !important;
+    color: #1e293b;
+}
+.inspection-table tbody td.sample-number {
+    cursor: pointer;
+    user-select: none;
+    transition: background-color 0.15s ease;
+}
+.inspection-table tbody td.sample-number:hover {
+    background-color: #e2e8f0 !important;
+}
 .sampling-card{overflow:hidden;border-radius:18px}.sampling-header{display:flex;align-items:center;justify-content:space-between;padding:24px 28px;border-bottom:4px solid #ef4444;background:linear-gradient(135deg,#ecfeff,#f8fafc)}.sampling-label{display:block;margin-bottom:5px;color:#0f766e;font-size:12px;font-weight:700;letter-spacing:1px}.sampling-header-icon{width:74px;height:74px;display:flex;align-items:center;justify-content:center;border-radius:18px;background:#fff;color:#14b8a6;font-size:42px;box-shadow:0 8px 20px rgba(15,23,42,.08)}.section-title{display:flex;align-items:center;gap:8px;margin-bottom:16px;padding-bottom:10px;border-bottom:1px solid #e2e8f0;color:#334155;font-weight:700}.inspection-table thead th{min-width:135px;background:#f1f5f9;text-align:center;vertical-align:middle;white-space:nowrap}.inspection-table thead th[rowspan]{vertical-align:middle}.inspection-table tbody td{vertical-align:middle}.inspection-table input,.inspection-table select{min-width:110px}.sample-number{min-width:80px!important;text-align:center;font-weight:700}
 
 .inspection-note{
@@ -890,6 +991,26 @@
     }
 }
 
+.camera-video {
+    width: 100%;
+    min-height: 280px;
+    max-height: 65vh;
+    border-radius: 12px;
+    background: #111827;
+    object-fit: cover;
+}
+
+@keyframes pasteCellPulse {
+    0% { background-color: #d1e7dd; border-color: #198754; box-shadow: 0 0 0 0.25rem rgba(25, 135, 84, 0.25); }
+    50% { background-color: #badbcc; }
+    100% { background-color: inherit; border-color: #dee2e6; box-shadow: none; }
+}
+.paste-highlight {
+    animation: pasteCellPulse 1.2s ease-out !important;
+}
+.inspection-table td:focus-within {
+    background-color: #f0f7ff;
+}
 </style>
 @endsection
 
@@ -1007,52 +1128,29 @@ document.addEventListener('DOMContentLoaded', function () {
         samples = samples.slice(0, safeTotal);
         rowsContainer.innerHTML = '';
 
-        const fieldOrder = [
-            'panjang',
-            'lebar',
-            'thickness_1',
-            'thickness_2',
-            'berat',
-            'side_seal_1',
-            'side_seal_2',
-            'bottom_seal',
-            'bottom_high',
-            'design',
-            'warna',
-            'tulisan',
-            'drop_test',
-            'pretest'
-        ];
-
         for (let index = 0; index < safeTotal; index++) {
             const sample = samples[index] ?? {};
 
             rowsContainer.insertAdjacentHTML(
                 'beforeend',
                 `<tr>
-                    <td>
-                        <input
-                            type="text"
-                            class="form-control form-control-sm sample-number"
-                            value="${index + 1}"
-                            readonly
-                            tabindex="-1"
-                        >
+                    <td class="sample-number text-center fw-bold text-muted" title="Klik untuk blok baris ke-${index + 1}">
+                        ${index + 1}
                     </td>
                     <td>${inputHtml(index, 'panjang', sample.panjang)}</td>
                     <td>${inputHtml(index, 'lebar', sample.lebar)}</td>
-                    <td>${inputHtml(index, 'thickness_1', sample.thickness_1 ?? sample.thickness)}</td>
-                    <td>${inputHtml(index, 'thickness_2', sample.thickness_2)}</td>
-                    <td>${inputHtml(index, 'berat', sample.berat)}</td>
                     <td>${inputHtml(index, 'side_seal_1', sample.side_seal_1)}</td>
                     <td>${inputHtml(index, 'side_seal_2', sample.side_seal_2)}</td>
                     <td>${inputHtml(index, 'bottom_seal', sample.bottom_seal)}</td>
                     <td>${inputHtml(index, 'bottom_high', sample.bottom_high)}</td>
+                    <td>${inputHtml(index, 'thickness_1', sample.thickness_1 ?? sample.thickness)}</td>
+                    <td>${inputHtml(index, 'thickness_2', sample.thickness_2)}</td>
+                    <td>${inputHtml(index, 'berat', sample.berat)}</td>
                     <td>${radioHtml(`samples[${index}][design]`, sample.design)}</td>
                     <td>${radioHtml(`samples[${index}][warna]`, sample.warna)}</td>
                     <td>${radioHtml(`samples[${index}][tulisan]`, sample.tulisan)}</td>
-                    <td>${radioHtml(`samples[${index}][drop_test]`, sample.drop_test)}</td>
                     <td>${radioHtml(`samples[${index}][pretest]`, sample.pretest)}</td>
+                    <td>${radioHtml(`samples[${index}][drop_test]`, sample.drop_test)}</td>
                 </tr>`
             );
         }
@@ -1291,39 +1389,91 @@ document.addEventListener('DOMContentLoaded', function () {
         );
     }
 
-    function updateSelectedPhotoInfo() {
-        const selectedCount =
-            fotoInput.files?.length ?? 0;
+    function formatFileSize(bytes) {
+        if (!bytes || bytes === 0) return '0 KB';
+        const sizeInKb = (bytes / 1024).toFixed(1);
+        return (bytes >= 1024 * 1024)
+            ? (bytes / (1024 * 1024)).toFixed(2) + ' MB'
+            : sizeInKb + ' KB';
+    }
 
-        const totalCount =
-            getExistingPhotoCount()
-            + selectedCount;
+    function updateSelectedPhotoInfo() {
+        const files = Array.from(fotoInput.files ?? []);
+        const selectedCount = files.length;
+        const totalCount = getExistingPhotoCount() + selectedCount;
 
         if (selectedCount === 0) {
             selectedPhotoInfo.innerHTML = '';
             return;
         }
 
-        const badgeClass =
-            totalCount > 10
-                ? 'bg-danger-subtle text-danger'
-                : 'bg-primary-subtle text-primary';
-
-        selectedPhotoInfo.innerHTML = `
-            <span class="badge ${badgeClass}">
-                ${selectedCount} foto baru dipilih — total ${totalCount}/10
-            </span>
-        `;
-
         if (totalCount > 10) {
             fotoInput.value = '';
-
             selectedPhotoInfo.innerHTML = `
                 <span class="badge bg-danger-subtle text-danger">
                     Total foto tidak boleh lebih dari 10.
                 </span>
             `;
+            return;
         }
+
+        selectedPhotoInfo.innerHTML = `
+            <div class="mb-2">
+                <span class="badge bg-primary-subtle text-primary">
+                    ${selectedCount} foto baru dipilih — total ${totalCount}/10
+                </span>
+            </div>
+            <div id="foto_ketidaksesuaian_new_cards" class="d-flex flex-column gap-2"></div>
+        `;
+
+        const container = document.getElementById('foto_ketidaksesuaian_new_cards');
+        files.forEach(function (file, idx) {
+            const card = document.createElement('div');
+            card.className = 'd-flex align-items-center gap-3 p-2 border rounded bg-light';
+            card.style.maxWidth = '480px';
+
+            const img = document.createElement('img');
+            img.src = URL.createObjectURL(file);
+            img.alt = file.name;
+            img.style.width = '70px';
+            img.style.height = '70px';
+            img.style.objectFit = 'cover';
+            img.style.borderRadius = '6px';
+            img.style.flexShrink = '0';
+
+            const info = document.createElement('div');
+            info.className = 'flex-grow-1 min-w-0';
+
+            const name = document.createElement('div');
+            name.className = 'fw-semibold text-truncate small text-dark';
+            name.textContent = file.name;
+            name.title = file.name;
+
+            const size = document.createElement('small');
+            size.className = 'text-muted d-block';
+            size.textContent = formatFileSize(file.size);
+
+            const btnHapus = document.createElement('button');
+            btnHapus.type = 'button';
+            btnHapus.className = 'btn btn-xs btn-outline-danger mt-1 py-0 px-2';
+            btnHapus.innerHTML = '<i class="mdi mdi-delete-outline me-1"></i> Hapus Foto';
+            btnHapus.addEventListener('click', function () {
+                const dt = new DataTransfer();
+                Array.from(fotoInput.files ?? []).forEach((f, i) => {
+                    if (i !== idx) dt.items.add(f);
+                });
+                fotoInput.files = dt.files;
+                updateSelectedPhotoInfo();
+            });
+
+            info.appendChild(name);
+            info.appendChild(size);
+            info.appendChild(btnHapus);
+
+            card.appendChild(img);
+            card.appendChild(info);
+            container.appendChild(card);
+        });
     }
 
     function updateKetidaksesuaianFields() {
@@ -1387,6 +1537,106 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const btnCameraFoto = document.getElementById('btnCameraFoto');
     const btnFileFoto = document.getElementById('btnFileFoto');
+    const btnCameraPengecekan = document.getElementById('btnCameraPengecekan');
+    const btnFilePengecekan = document.getElementById('btnFilePengecekan');
+    const fotoPengecekanInput = document.getElementById('foto_pengecekan');
+    const nativeCameraPengecekan = document.getElementById('native_camera_pengecekan');
+    const nativeCameraKetidaksesuaian = document.getElementById('native_camera_ketidaksesuaian');
+    const previewPengecekan = document.getElementById('foto_pengecekan_new_preview');
+    const thumbPengecekan = document.getElementById('foto_pengecekan_new_thumb');
+    const namePengecekan = document.getElementById('foto_pengecekan_new_name');
+    const sizePengecekan = document.getElementById('foto_pengecekan_new_size');
+    const btnHapusPengecekan = document.getElementById('btnHapusFotoPengecekanBaru');
+    const cameraModalTitle = document.getElementById('cameraModalTitle');
+
+    let currentCameraTarget = 'ketidaksesuaian';
+
+    // ── Foto Pengecekan Handler ──
+    if (btnFilePengecekan && fotoPengecekanInput) {
+        btnFilePengecekan.addEventListener('click', function () {
+            fotoPengecekanInput.click();
+        });
+    }
+
+    function renderPengecekanPreview() {
+        if (!fotoPengecekanInput || !fotoPengecekanInput.files || !fotoPengecekanInput.files[0]) {
+            if (previewPengecekan) previewPengecekan.classList.add('d-none');
+            return;
+        }
+        const file = fotoPengecekanInput.files[0];
+        if (thumbPengecekan) thumbPengecekan.src = URL.createObjectURL(file);
+        if (namePengecekan) {
+            namePengecekan.textContent = file.name;
+            namePengecekan.title = file.name;
+        }
+        if (sizePengecekan) {
+            sizePengecekan.textContent = formatFileSize(file.size);
+        }
+        if (previewPengecekan) previewPengecekan.classList.remove('d-none');
+    }
+
+    if (fotoPengecekanInput) {
+        fotoPengecekanInput.addEventListener('change', renderPengecekanPreview);
+    }
+
+    if (btnHapusPengecekan && fotoPengecekanInput) {
+        btnHapusPengecekan.addEventListener('click', function () {
+            fotoPengecekanInput.value = '';
+            if (previewPengecekan) previewPengecekan.classList.add('d-none');
+            if (thumbPengecekan) thumbPengecekan.src = '';
+        });
+    }
+
+    if (nativeCameraPengecekan && fotoPengecekanInput) {
+        nativeCameraPengecekan.addEventListener('change', function () {
+            if (this.files && this.files[0]) {
+                const dt = new DataTransfer();
+                dt.items.add(this.files[0]);
+                fotoPengecekanInput.files = dt.files;
+                renderPengecekanPreview();
+            }
+        });
+    }
+
+    if (nativeCameraKetidaksesuaian && fotoInput) {
+        nativeCameraKetidaksesuaian.addEventListener('change', function () {
+            if (this.files && this.files[0]) {
+                const dt = new DataTransfer();
+                Array.from(fotoInput.files ?? []).forEach(f => dt.items.add(f));
+                dt.items.add(this.files[0]);
+                fotoInput.files = dt.files;
+                updateSelectedPhotoInfo();
+            }
+        });
+    }
+
+    if (btnCameraPengecekan) {
+        btnCameraPengecekan.addEventListener('click', async function () {
+            currentCameraTarget = 'pengecekan';
+            if (cameraModalTitle) cameraModalTitle.textContent = 'Foto Pengecekan Pouch';
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                if (nativeCameraPengecekan) nativeCameraPengecekan.click();
+                return;
+            }
+
+            cameraModal.show();
+
+            try {
+                cameraStream = await navigator.mediaDevices.getUserMedia({
+                    video: {
+                        facingMode: { ideal: 'environment' }
+                    },
+                    audio: false
+                });
+
+                cameraPreview.srcObject = cameraStream;
+            } catch (error) {
+                cameraModal.hide();
+                if (nativeCameraPengecekan) nativeCameraPengecekan.click();
+            }
+        });
+    }
 
     const cameraModalElement =
         document.getElementById('cameraModal');
@@ -1409,15 +1659,20 @@ document.addEventListener('DOMContentLoaded', function () {
         fotoInput.click();
     });
 
-
     btnCameraFoto.addEventListener(
         'click',
         async function () {
+            currentCameraTarget = 'ketidaksesuaian';
+            if (cameraModalTitle) cameraModalTitle.textContent = 'Foto Ketidaksesuaian';
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                if (nativeCameraKetidaksesuaian) nativeCameraKetidaksesuaian.click();
+                return;
+            }
 
             cameraModal.show();
 
             try {
-
                 cameraStream =
                     await navigator.mediaDevices.getUserMedia({
                         video: {
@@ -1428,33 +1683,23 @@ document.addEventListener('DOMContentLoaded', function () {
                         audio: false
                     });
 
-
                 cameraPreview.srcObject =
                     cameraStream;
-
             } catch(error) {
-
-                alert(
-                    'Kamera tidak dapat dibuka. Pastikan izin kamera aktif.'
-                );
-
                 cameraModal.hide();
+                if (nativeCameraKetidaksesuaian) nativeCameraKetidaksesuaian.click();
             }
-
         }
     );
-
 
     takePhoto.addEventListener(
         'click',
         function () {
-
             cameraCanvas.width =
                 cameraPreview.videoWidth;
 
             cameraCanvas.height =
                 cameraPreview.videoHeight;
-
 
             cameraCanvas
                 .getContext('2d')
@@ -1464,25 +1709,36 @@ document.addEventListener('DOMContentLoaded', function () {
                     0
                 );
 
-
             cameraCanvas.toBlob(
                 function(blob){
+                    if (currentCameraTarget === 'pengecekan') {
+                        const file = new File(
+                            [blob],
+                            `foto-pengecekan-${Date.now()}.jpg`,
+                            { type: 'image/jpeg' }
+                        );
+                        const dt = new DataTransfer();
+                        dt.items.add(file);
+                        fotoPengecekanInput.files = dt.files;
+                        renderPengecekanPreview();
+                        stopCamera();
+                        cameraModal.hide();
+                        return;
+                    }
 
                     const file =
                         new File(
                             [
                                 blob
                             ],
-                            'foto-ketidaksesuaian.jpg',
+                            `foto-ketidaksesuaian-${Date.now()}.jpg`,
                             {
                                 type:'image/jpeg'
                             }
                         );
 
-
                     const dataTransfer =
                         new DataTransfer();
-
 
                     Array.from(
                         fotoInput.files ?? []
@@ -1492,25 +1748,20 @@ document.addEventListener('DOMContentLoaded', function () {
                             dataTransfer.items.add(file)
                     );
 
-
                     dataTransfer.items.add(file);
-
 
                     fotoInput.files =
                         dataTransfer.files;
-
 
                     updateSelectedPhotoInfo();
 
                     stopCamera();
 
                     cameraModal.hide();
-
                 },
                 'image/jpeg',
                 0.9
             );
-
         }
     );
 
@@ -1605,10 +1856,722 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     );
 
+    function collectSamplesData() {
+        const collectedSamples = [];
+        const trList = rowsContainer.querySelectorAll('tr');
+        trList.forEach(function (tr) {
+            const sampleObj = {};
+            tr.querySelectorAll('input').forEach(function (input) {
+                const match = input.name && input.name.match(/^samples\[\d+\]\[([^\]]+)\]$/);
+                if (match) {
+                    const field = match[1];
+                    if (input.type === 'radio') {
+                        if (input.checked) {
+                            sampleObj[field] = input.value;
+                        }
+                    } else {
+                        let val = input.value;
+                        if (val && typeof val === 'string' && val.includes(',')) {
+                            val = val.replace(',', '.');
+                        }
+                        sampleObj[field] = val;
+                    }
+                }
+            });
+            collectedSamples.push(sampleObj);
+        });
+        return collectedSamples;
+    }
+
+    // ─────────────────────────────────────────────
+    // SAP / EXCEL COPY-PASTE & CELL SELECTION (POUCH)
+    // ─────────────────────────────────────────────
+    const pouchFieldOrder = [
+        'panjang',
+        'lebar',
+        'side_seal_1',
+        'side_seal_2',
+        'bottom_seal',
+        'bottom_high',
+        'thickness_1',
+        'thickness_2',
+        'berat',
+        'design',
+        'warna',
+        'tulisan',
+        'pretest',
+        'drop_test'
+    ];
+
+    let tableSelection = null;
+    let lastMultiSelection = null;
+    let isMouseDragging = false;
+    let selectionAnchor = null;
+
+    function getPouchCellCoords(el) {
+        if (!el) return null;
+        const target = el.nodeType === 3 ? el.parentElement : el;
+        const tr = target.closest('tr');
+        if (!tr || tr.parentElement !== rowsContainer) return null;
+        const row = Array.from(rowsContainer.children).indexOf(tr);
+        if (row === -1) return null;
+
+        const td = target.closest('td');
+        if (!td) return null;
+        const col = td.cellIndex - 1; // 0 is td.sample-number, 1 is col 0 (panjang), etc.
+        return { row, col, td };
+    }
+
+    function getPouchCellTd(row, col) {
+        const trList = rowsContainer.children;
+        if (row < 0 || row >= trList.length) return null;
+        const tr = trList[row];
+        if (!tr) return null;
+        return tr.children[col + 1] || null;
+    }
+
+    function setPouchSelection(startRow, startCol, endRow, endCol) {
+        const totalRows = rowsContainer.children.length;
+        const totalCols = pouchFieldOrder.length;
+        if (totalRows === 0 || totalCols === 0) return;
+
+        const sRow = Math.max(0, Math.min(startRow, totalRows - 1));
+        const eRow = Math.max(0, Math.min(endRow, totalRows - 1));
+        const sCol = Math.max(0, Math.min(startCol, totalCols - 1));
+        const eCol = Math.max(0, Math.min(endCol, totalCols - 1));
+
+        tableSelection = {
+            startRow: sRow,
+            startCol: sCol,
+            endRow: eRow,
+            endCol: eCol,
+            minRow: Math.min(sRow, eRow),
+            maxRow: Math.max(sRow, eRow),
+            minCol: Math.min(sCol, eCol),
+            maxCol: Math.max(sCol, eCol)
+        };
+
+        if (tableSelection.minRow !== tableSelection.maxRow || tableSelection.minCol !== tableSelection.maxCol) {
+            lastMultiSelection = { ...tableSelection };
+        }
+        renderPouchSelection();
+    }
+
+    function clearPouchSelection() {
+        tableSelection = null;
+        lastMultiSelection = null;
+        const selected = rowsContainer.querySelectorAll('.cell-selected, .cell-selected-top, .cell-selected-bottom, .cell-selected-left, .cell-selected-right');
+        selected.forEach(td => td.classList.remove('cell-selected', 'cell-selected-top', 'cell-selected-bottom', 'cell-selected-left', 'cell-selected-right'));
+    }
+
+    function renderPouchSelection() {
+        const selected = rowsContainer.querySelectorAll('.cell-selected, .cell-selected-top, .cell-selected-bottom, .cell-selected-left, .cell-selected-right');
+        selected.forEach(td => td.classList.remove('cell-selected', 'cell-selected-top', 'cell-selected-bottom', 'cell-selected-left', 'cell-selected-right'));
+
+        if (!tableSelection) return;
+        const { minRow, maxRow, minCol, maxCol } = tableSelection;
+        const isMulti = (minRow !== maxRow || minCol !== maxCol);
+        if (!isMulti) return;
+
+        for (let r = minRow; r <= maxRow; r++) {
+            for (let c = minCol; c <= maxCol; c++) {
+                const td = getPouchCellTd(r, c);
+                if (td) {
+                    td.classList.add('cell-selected');
+                    if (r === minRow) td.classList.add('cell-selected-top');
+                    if (r === maxRow) td.classList.add('cell-selected-bottom');
+                    if (c === minCol) td.classList.add('cell-selected-left');
+                    if (c === maxCol) td.classList.add('cell-selected-right');
+                }
+            }
+        }
+    }
+
+    function clearSelectedCellsContent() {
+        if (!tableSelection) return;
+        const { minRow, maxRow, minCol, maxCol } = tableSelection;
+        const trList = rowsContainer.children;
+
+        for (let r = minRow; r <= maxRow; r++) {
+            const tr = trList[r];
+            if (!tr) continue;
+            for (let c = minCol; c <= maxCol; c++) {
+                const fieldName = pouchFieldOrder[c];
+                if (!fieldName) continue;
+
+                if (['design', 'warna', 'tulisan', 'pretest', 'drop_test'].includes(fieldName)) {
+                    const radios = tr.querySelectorAll(`input[name="samples[${r}][${fieldName}]"]`);
+                    radios.forEach(radio => {
+                        radio.checked = false;
+                    });
+                    tr.querySelector(`input[name="samples[${r}][${fieldName}]"]`)?.closest('.option-radio-group')?.querySelectorAll('.option-radio').forEach(lbl => lbl.classList.remove('is-selected'));
+                    if (samples[r]) samples[r][fieldName] = '';
+                } else {
+                    const input = tr.querySelector(`input[name="samples[${r}][${fieldName}]"]`);
+                    if (input) {
+                        input.value = '';
+                        if (samples[r]) samples[r][fieldName] = '';
+                    }
+                }
+            }
+        }
+        if (typeof scheduleAutoSave === 'function') scheduleAutoSave();
+    }
+
+    function highlightPouchInput(el) {
+        if (!el) return;
+        el.classList.add('paste-highlight');
+        setTimeout(() => {
+            el.classList.remove('paste-highlight');
+        }, 1200);
+    }
+
+    function copyPouchToSap() {
+        const trList = rowsContainer.querySelectorAll('tr');
+        if (!trList.length) {
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({
+                    toast: true,
+                    position: 'top-end',
+                    icon: 'warning',
+                    title: 'Tidak ada baris sampel untuk disalin.',
+                    showConfirmButton: false,
+                    timer: 2000
+                });
+            }
+            return;
+        }
+
+        const lines = [];
+        trList.forEach(tr => {
+            const rowVals = [];
+            pouchFieldOrder.forEach(field => {
+                if (['design', 'warna', 'tulisan', 'pretest', 'drop_test'].includes(field)) {
+                    const checkedRadio = tr.querySelector(`input[name$="[${field}]"]:checked`);
+                    rowVals.push(checkedRadio ? checkedRadio.value : '');
+                } else {
+                    const input = tr.querySelector(`input[name$="[${field}]"]`);
+                    rowVals.push(input ? input.value.trim() : '');
+                }
+            });
+            lines.push(rowVals.join('\t'));
+        });
+
+        const copyString = lines.join('\r\n');
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(copyString).then(() => {
+                if (typeof Swal !== 'undefined') {
+                    Swal.fire({
+                        toast: true,
+                        position: 'top-end',
+                        icon: 'success',
+                        title: `Berhasil menyalin ${lines.length} baris data ke clipboard!`,
+                        showConfirmButton: false,
+                        timer: 2000
+                    });
+                }
+            }).catch(() => {
+                fallbackCopyPouch(copyString, lines.length);
+            });
+        } else {
+            fallbackCopyPouch(copyString, lines.length);
+        }
+    }
+
+    function fallbackCopyPouch(text, count) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+            document.execCommand('copy');
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({
+                    toast: true,
+                    position: 'top-end',
+                    icon: 'success',
+                    title: `Berhasil menyalin ${count} baris data ke clipboard!`,
+                    showConfirmButton: false,
+                    timer: 2000
+                });
+            }
+        } catch (e) {
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({
+                    toast: true,
+                    position: 'top-end',
+                    icon: 'error',
+                    title: 'Gagal menyalin data.',
+                    showConfirmButton: false,
+                    timer: 2000
+                });
+            }
+        }
+        document.body.removeChild(ta);
+    }
+
+    function applyPastedPouchData(rawText, explicitStartRow = null, explicitStartCol = null) {
+        if (!rawText || !rawText.trim()) return;
+
+        let lines = rawText.split(/\r?\n/).filter(l => l.trim().length > 0);
+        if (!lines.length) return;
+
+        let rawRows = lines.map(line => {
+            if (line.includes('\t')) {
+                return line.split('\t').map(c => c.replace(/^["']|["']$/g, '').trim());
+            }
+            if (line.includes(';')) {
+                return line.split(';').map(c => c.replace(/^["']|["']$/g, '').trim());
+            }
+            if (/\s{2,}/.test(line.trim())) {
+                return line.trim().split(/\s{2,}/).map(c => c.replace(/^["']|["']$/g, '').trim());
+            }
+            return [line.trim()];
+        });
+
+        // Strip edge empty cols (Excel / SAP copy artifact)
+        if (rawRows.every(r => r.length > 1 && r[0] === '')) rawRows = rawRows.map(r => r.slice(1));
+        if (rawRows.every(r => r.length > 1 && r[r.length - 1] === '')) rawRows = rawRows.map(r => r.slice(0, -1));
+
+        // Determine starting coords
+        let startRowIdx = 0;
+        let startColIdx = 0;
+
+        if (explicitStartRow !== null) {
+            startRowIdx = Math.max(0, explicitStartRow);
+            startColIdx = explicitStartCol !== null ? Math.max(0, explicitStartCol) : 0;
+        } else if (tableSelection) {
+            startRowIdx = tableSelection.minRow;
+            startColIdx = tableSelection.minCol;
+        } else {
+            const activeCoords = getPouchCellCoords(document.activeElement);
+            if (activeCoords && activeCoords.col >= 0) {
+                startRowIdx = activeCoords.row;
+                startColIdx = activeCoords.col;
+            }
+        }
+
+        // Detect header
+        const headerKeywords = ['panjang', 'lebar', 'side', 'seal', 'bottom', 'thick', 'berat', 'design', 'warna', 'tulisan', 'no', 'sampel'];
+        const firstRowText = rawRows[0].join(' ').toLowerCase();
+        if (rawRows.length > 1 && headerKeywords.some(kw => firstRowText.includes(kw))) {
+            rawRows = rawRows.slice(1);
+        }
+
+        // Skip sample number column if user is pasting full table starting from col 0
+        if (startColIdx === 0 && rawRows.length > 0) {
+            const firstCell = rawRows[0][0];
+            if (/^\d+$/.test(firstCell) && (rawRows.length === 1 || /^\d+$/.test(rawRows[1][0]))) {
+                if (rawRows[0].length > pouchFieldOrder.length || (parseInt(rawRows[0][0]) === 1 && parseInt(rawRows[1]?.[0] || 2) === 2)) {
+                    rawRows = rawRows.map(r => r.slice(1));
+                }
+            }
+        }
+
+        // Expand table rows if pasted rows exceed current jumlah_sampel
+        const neededTotal = startRowIdx + rawRows.length;
+        const currentTotal = parseInt(jumlahInput.value || 1);
+        if (neededTotal > currentTotal && neededTotal <= 275) {
+            jumlahInput.value = neededTotal;
+            renderRows(neededTotal);
+        }
+
+        const trList = rowsContainer.querySelectorAll('tr');
+        let appliedCount = 0;
+        let maxColsPasted = 1;
+
+        // Check if user has an active multi-cell block
+        const hasMultiCellSelection = tableSelection && (tableSelection.minRow !== tableSelection.maxRow || tableSelection.minCol !== tableSelection.maxCol);
+
+        if (hasMultiCellSelection && rawRows.length === 1 && rawRows[0].length === 1) {
+            // SINGLE VALUE REPLICATED TO ALL SELECTED CELLS
+            const singleVal = rawRows[0][0];
+            const { minRow, maxRow, minCol, maxCol } = tableSelection;
+
+            for (let r = minRow; r <= maxRow; r++) {
+                if (r >= trList.length) break;
+                const tr = trList[r];
+                for (let c = minCol; c <= maxCol; c++) {
+                    if (c >= pouchFieldOrder.length) break;
+                    const fieldName = pouchFieldOrder[c];
+                    applyValueToPouchCell(tr, r, c, fieldName, singleVal);
+                    appliedCount++;
+                }
+            }
+        } else {
+            // NORMAL RECTANGULAR PASTE (either into selection or starting from target cell/column)
+            rawRows.forEach((rowVals, rOffset) => {
+                const targetRowIdx = startRowIdx + rOffset;
+                if (targetRowIdx >= trList.length) return;
+                const tr = trList[targetRowIdx];
+
+                maxColsPasted = Math.max(maxColsPasted, rowVals.length);
+
+                rowVals.forEach((cellVal, cOffset) => {
+                    const targetColIdx = startColIdx + cOffset;
+                    if (targetColIdx >= pouchFieldOrder.length) return;
+                    const fieldName = pouchFieldOrder[targetColIdx];
+
+                    applyValueToPouchCell(tr, targetRowIdx, targetColIdx, fieldName, cellVal);
+                    appliedCount++;
+                });
+            });
+
+            // Set selection on the newly pasted block
+            const endRow = Math.min(trList.length - 1, startRowIdx + rawRows.length - 1);
+            const endCol = Math.min(pouchFieldOrder.length - 1, startColIdx + maxColsPasted - 1);
+            setPouchSelection(startRowIdx, startColIdx, endRow, endCol);
+        }
+
+        if (appliedCount > 0) {
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({
+                    toast: true,
+                    position: 'top-end',
+                    icon: 'success',
+                    title: `Berhasil menempelkan ${appliedCount} nilai dari Excel / SAP`,
+                    showConfirmButton: false,
+                    timer: 2000
+                });
+            }
+            if (typeof scheduleAutoSave === 'function') {
+                scheduleAutoSave();
+            }
+        }
+    }
+
+    function applyValueToPouchCell(tr, rowIdx, colIdx, fieldName, cellVal) {
+        if (!tr || !fieldName) return;
+        let val = (cellVal || '').toString().trim();
+
+        if (!samples[rowIdx]) samples[rowIdx] = {};
+
+        if (['design', 'warna', 'tulisan', 'pretest', 'drop_test'].includes(fieldName)) {
+            const upper = val.toUpperCase();
+            let targetVal = null;
+            if (['OK', '1', 'SESUAI', 'BAIK', 'S', 'PASS', 'TRUE', 'YA'].includes(upper)) targetVal = 'OK';
+            else if (['NOK', 'NOT OK', '0', 'TIDAK', 'REJECT', 'R', 'FAIL', 'FALSE', 'NG'].includes(upper)) targetVal = 'NOK';
+
+            if (targetVal) {
+                const radio = tr.querySelector(`input[name="samples[${rowIdx}][${fieldName}]"][value="${targetVal}"]`);
+                if (radio) {
+                    radio.checked = true;
+                    radio.closest('.option-radio-group')?.querySelectorAll('.option-radio').forEach(lbl => lbl.classList.remove('is-selected'));
+                    radio.closest('.option-radio')?.classList.add('is-selected');
+                    highlightPouchInput(radio.parentElement);
+                    samples[rowIdx][fieldName] = targetVal;
+                }
+            }
+        } else {
+            const input = tr.querySelector(`input[name="samples[${rowIdx}][${fieldName}]"]`);
+            if (input) {
+                val = val.replace(',', '.').replace(/[^0-9.-]/g, '');
+                input.value = val;
+                highlightPouchInput(input);
+                samples[rowIdx][fieldName] = val;
+            }
+        }
+    }
+
+    // ─────────────────────────────────────────────
+    // MOUSE DRAG & HEADER COLUMN SELECTION EVENTS
+    // ─────────────────────────────────────────────
+    const inspectionTable = document.querySelector('.inspection-table');
+
+    if (inspectionTable) {
+        // 1. Column header click or drag to block columns
+        inspectionTable.querySelectorAll('thead th.th-col').forEach(th => {
+            th.addEventListener('mousedown', function (e) {
+                if (e.which !== 1) return;
+                const colAttr = this.dataset.col;
+                const totalRows = rowsContainer.children.length;
+                const totalCols = pouchFieldOrder.length;
+
+                if (colAttr === 'all') {
+                    // Blok seluruh tabel
+                    selectionAnchor = { type: 'all', col: 0 };
+                    setPouchSelection(0, 0, totalRows - 1, totalCols - 1);
+                } else if (colAttr === '6-7') {
+                    // Thickness 1 & 2
+                    selectionAnchor = { type: 'col', col: 6 };
+                    isMouseDragging = true;
+                    setPouchSelection(0, 6, totalRows - 1, 7);
+                } else {
+                    const col = parseInt(colAttr);
+                    if (!isNaN(col)) {
+                        selectionAnchor = { type: 'col', col };
+                        isMouseDragging = true;
+                        setPouchSelection(0, col, totalRows - 1, col);
+                    }
+                }
+            });
+
+            th.addEventListener('mouseenter', function () {
+                if (!isMouseDragging || !selectionAnchor || selectionAnchor.type !== 'col') return;
+                const colAttr = this.dataset.col;
+                const totalRows = rowsContainer.children.length;
+                const col = parseInt(colAttr);
+                if (!isNaN(col)) {
+                    setPouchSelection(0, selectionAnchor.col, totalRows - 1, col);
+                }
+            });
+        });
+
+        // 2. Sample row number click to block row
+        rowsContainer.addEventListener('mousedown', function (e) {
+            if (e.which !== 1) return;
+            const td = e.target.closest('td');
+            if (!td) return;
+
+            const totalCols = pouchFieldOrder.length;
+
+            if (td.classList.contains('sample-number')) {
+                const tr = td.closest('tr');
+                const row = Array.from(rowsContainer.children).indexOf(tr);
+                if (row !== -1) {
+                    selectionAnchor = { type: 'row', row };
+                    isMouseDragging = true;
+                    setPouchSelection(row, 0, row, totalCols - 1);
+                }
+                return;
+            }
+
+            // Data cell click / drag
+            const coords = getPouchCellCoords(td);
+            if (!coords || coords.col < 0) return;
+
+            // If clicking radio button label or input inside selection, don't clear selection prematurely
+            if (e.target.closest('.option-radio, input')) {
+                if (tableSelection && coords.row >= tableSelection.minRow && coords.row <= tableSelection.maxRow && coords.col >= tableSelection.minCol && coords.col <= tableSelection.maxCol) {
+                    return;
+                }
+            }
+
+            if (e.shiftKey && selectionAnchor && selectionAnchor.type === 'cell') {
+                e.preventDefault();
+                setPouchSelection(selectionAnchor.row, selectionAnchor.col, coords.row, coords.col);
+            } else {
+                selectionAnchor = { type: 'cell', ...coords };
+                isMouseDragging = true;
+                setPouchSelection(coords.row, coords.col, coords.row, coords.col);
+            }
+        });
+
+        rowsContainer.addEventListener('mouseenter', function (e) {
+            if (!isMouseDragging || !selectionAnchor) return;
+            const td = e.target.closest('td');
+            if (!td) return;
+
+            const coords = getPouchCellCoords(td);
+            if (!coords || coords.col < 0) return;
+
+            if (selectionAnchor.type === 'col') {
+                const totalRows = rowsContainer.children.length;
+                setPouchSelection(0, selectionAnchor.col, totalRows - 1, coords.col);
+            } else if (selectionAnchor.type === 'row') {
+                const totalCols = pouchFieldOrder.length;
+                setPouchSelection(selectionAnchor.row, 0, coords.row, totalCols - 1);
+            } else if (selectionAnchor.type === 'cell') {
+                setPouchSelection(selectionAnchor.row, selectionAnchor.col, coords.row, coords.col);
+            }
+        }, true);
+    }
+
+    document.addEventListener('mouseup', function () {
+        isMouseDragging = false;
+    });
+
+    // Deselect if clicking outside table
+    document.addEventListener('mousedown', function (e) {
+        if (e.target.closest('.inspection-table, .swal2-container')) return;
+        clearPouchSelection();
+    });
+
+    // Keyboard navigation (Ctrl+A, Delete, Backspace, Escape, Shift+Arrows)
+    document.addEventListener('keydown', function (e) {
+        const insideTable = e.target.closest && e.target.closest('.inspection-table');
+        const hasSelection = tableSelection !== null;
+        if (!insideTable && !hasSelection) return;
+
+        const totalRows = rowsContainer.children.length;
+        const totalCols = pouchFieldOrder.length;
+
+        // CTRL + A: Select All Table Cells
+        if ((e.ctrlKey || e.metaKey) && (e.key === 'a' || e.key === 'A') && insideTable) {
+            e.preventDefault();
+            selectionAnchor = { type: 'cell', row: 0, col: 0 };
+            setPouchSelection(0, 0, totalRows - 1, totalCols - 1);
+            return;
+        }
+
+        // DELETE / BACKSPACE: Clear Selected Block
+        if ((e.key === 'Delete' || e.key === 'Backspace') && tableSelection && (tableSelection.minRow !== tableSelection.maxRow || tableSelection.minCol !== tableSelection.maxCol)) {
+            // Only if not editing text in an input
+            if (e.target.tagName !== 'INPUT' || (e.target.selectionStart === 0 && e.target.selectionEnd === e.target.value.length)) {
+                e.preventDefault();
+                clearSelectedCellsContent();
+                return;
+            }
+        }
+
+        // ESCAPE: Clear selection
+        if (e.key === 'Escape' && tableSelection) {
+            clearPouchSelection();
+            return;
+        }
+
+        // SHIFT + ARROWS: Expand/Contract selection
+        if (e.shiftKey && ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+            e.preventDefault();
+            const coords = getPouchCellCoords(e.target) || (tableSelection ? { row: tableSelection.startRow, col: tableSelection.startCol } : { row: 0, col: 0 });
+            if (!selectionAnchor || selectionAnchor.type !== 'cell') {
+                selectionAnchor = { type: 'cell', row: coords.row, col: coords.col };
+            }
+            let endRow = tableSelection ? tableSelection.endRow : coords.row;
+            let endCol = tableSelection ? tableSelection.endCol : coords.col;
+
+            if (e.key === 'ArrowDown') endRow = Math.min(totalRows - 1, endRow + 1);
+            if (e.key === 'ArrowUp') endRow = Math.max(0, endRow - 1);
+            if (e.key === 'ArrowRight') endCol = Math.min(totalCols - 1, endCol + 1);
+            if (e.key === 'ArrowLeft') endCol = Math.max(0, endCol - 1);
+
+            setPouchSelection(selectionAnchor.row, selectionAnchor.col, endRow, endCol);
+            return;
+        }
+    });
+
+    // ─────────────────────────────────────────────
+    // GLOBAL CAPTURING PASTE LISTENER (Ctrl+V)
+    // ─────────────────────────────────────────────
+    window.addEventListener('paste', function (e) {
+        if (isSamplingLocked) return;
+
+        if (e.target && e.target.closest && e.target.closest('.modal')) return;
+
+        const insideTable = e.target && e.target.closest && e.target.closest('.inspection-table');
+        const hasSelection = (tableSelection !== null);
+
+        if (!insideTable && !hasSelection) return;
+
+        const clipboardData = (e.clipboardData || window.clipboardData);
+        if (!clipboardData) return;
+        const text = clipboardData.getData('text/plain') || clipboardData.getData('text') || '';
+        if (!text || !text.trim()) return;
+
+        e.preventDefault();
+        e.stopPropagation();
+
+        applyPastedPouchData(text);
+    }, true);
+
+    // ─────────────────────────────────────────────
+    // AUTO-SAVE DRAFT IN BACKGROUND
+    // ─────────────────────────────────────────────
+    let autoSaveTimer = null;
+    let isAutoSaving = false;
+    let pendingAutoSave = false;
+
+    const autoSaveIndicator = document.getElementById('autoSaveIndicator');
+    function setAutoSaveStatus(status) {
+        if (!autoSaveIndicator) return;
+        autoSaveIndicator.classList.remove('d-none');
+        const saving = autoSaveIndicator.querySelector('.status-saving');
+        const saved = autoSaveIndicator.querySelector('.status-saved');
+        const offline = autoSaveIndicator.querySelector('.status-offline');
+        if (saving) saving.classList.toggle('d-none', status !== 'saving');
+        if (saved) saved.classList.toggle('d-none', status !== 'saved');
+        if (offline) offline.classList.toggle('d-none', status !== 'offline');
+    }
+
+    function scheduleAutoSave() {
+        if (isSamplingLocked) return;
+
+        if (autoSaveTimer) {
+            clearTimeout(autoSaveTimer);
+        }
+
+        autoSaveTimer = setTimeout(function () {
+            executeAutoSave();
+        }, 1800);
+    }
+
+    async function executeAutoSave() {
+        if (isSamplingLocked) return;
+        if (isAutoSaving) {
+            pendingAutoSave = true;
+            return;
+        }
+
+        isAutoSaving = true;
+        setAutoSaveStatus('saving');
+
+        const formData = new FormData(form);
+        formData.set('save_mode', 'draft');
+        formData.set('is_auto_save', '1');
+
+        const collectedSamples = collectSamplesData();
+        for (const key of Array.from(formData.keys())) {
+            if (key.startsWith('samples[')) {
+                formData.delete(key);
+            }
+        }
+        formData.set('samples_json', JSON.stringify(collectedSamples));
+
+        // Hindari re-upload foto berulang pada background auto-save teks
+        formData.delete('foto_pengecekan');
+        for (const key of Array.from(formData.keys())) {
+            if (key.startsWith('foto[')) {
+                formData.delete(key);
+            }
+        }
+
+        try {
+            const response = await fetch(form.action, {
+                method: 'POST',
+                headers: {
+                    Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: formData
+            });
+
+            if (response.ok) {
+                setAutoSaveStatus('saved');
+            } else {
+                setAutoSaveStatus('offline');
+            }
+        } catch (err) {
+            setAutoSaveStatus('offline');
+        } finally {
+            isAutoSaving = false;
+            if (pendingAutoSave) {
+                pendingAutoSave = false;
+                scheduleAutoSave();
+            }
+        }
+    }
+
+    // Trigger auto-save on user typing or select change
+    form.addEventListener('input', function (event) {
+        if (event.target.type === 'file' || event.target.type === 'submit') return;
+        scheduleAutoSave();
+    });
+
+    form.addEventListener('change', function (event) {
+        if (event.target.type === 'file' || event.target.type === 'submit') return;
+        scheduleAutoSave();
+    });
+
     form.addEventListener(
         'submit',
         async function (event) {
             event.preventDefault();
+
+            if (autoSaveTimer) {
+                clearTimeout(autoSaveTimer);
+            }
 
             if (isSamplingLocked) {
                 showAlert(
@@ -1682,25 +2645,7 @@ document.addEventListener('DOMContentLoaded', function () {
             );
 
             // Kumpulkan data sample ke JSON untuk mencegah batas PHP max_input_vars (default 1000)
-            const collectedSamples = [];
-            const trList = rowsContainer.querySelectorAll('tr');
-            trList.forEach(function (tr) {
-                const sampleObj = {};
-                tr.querySelectorAll('input').forEach(function (input) {
-                    const match = input.name && input.name.match(/^samples\[\d+\]\[([^\]]+)\]$/);
-                    if (match) {
-                        const field = match[1];
-                        if (input.type === 'radio') {
-                            if (input.checked) {
-                                sampleObj[field] = input.value;
-                            }
-                        } else {
-                            sampleObj[field] = input.value;
-                        }
-                    }
-                });
-                collectedSamples.push(sampleObj);
-            });
+            const collectedSamples = collectSamplesData();
 
             for (const key of Array.from(formData.keys())) {
                 if (key.startsWith('samples[')) {
@@ -1752,6 +2697,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     );
                 }
 
+                setAutoSaveStatus('saved');
                 showAlert(
                     'success',
                     result.message
@@ -1770,6 +2716,13 @@ document.addEventListener('DOMContentLoaded', function () {
                     error.message
                     ?? 'Terjadi kesalahan.'
                 );
+                if (typeof Swal !== 'undefined') {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Tidak dapat disimpan',
+                        text: error.message ?? 'Terjadi kesalahan saat menyimpan data.'
+                    });
+                }
             } finally {
                 document
                     .querySelectorAll('.save-button')
@@ -1809,4 +2762,7 @@ document.addEventListener('DOMContentLoaded', function () {
     setupKeyboardNavigation(form);
 });
 </script>
+
+@include('app.rmpm.partials.pm-table-block-fill', ['isLocked' => $isLocked])
+@include('app.rmpm.partials.pm-sampling-modals', ['isLocked' => $isLocked])
 @endsection

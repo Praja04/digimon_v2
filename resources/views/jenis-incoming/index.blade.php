@@ -342,7 +342,8 @@
 
         const table = $('#datatable').DataTable({
             processing: true,
-            serverSide: true,
+            serverSide: false,
+            deferRender: true,
             responsive: true,
             autoWidth: false,
 

@@ -95,7 +95,8 @@
 
             $('#datatable').DataTable({
                 processing: true,
-                serverSide: true,
+                serverSide: false,
+                deferRender: true,
                 ajax: "{{ route('colors.index') }}",
                 columns: [{
                         data: 'DT_RowIndex',

@@ -70,6 +70,8 @@
 
                 $timbanganRetailActive = request()->routeIs('dashboard.timbangan-retail.*');
 
+                $dashboardRmpmActive = request()->routeIs(['dashboard.rm.*', 'dashboard.pm.*', 'dashboard.rmpm.*']);
+
                 $masterDataPmActive = request()->routeIs([
                     'jenis-incoming.*',
                     'jenis-material.*',
@@ -82,6 +84,7 @@
 
                 $masterDataRmActive = request()->routeIs([
                     'master-jenis-bahan.*',
+                    'master-group-rm.*',
                     'master-supplier-rm.*',
                     'master-asal-bahan.*',
                     'master-glassware.*',
@@ -89,6 +92,7 @@
                     'master-warna-rm.*',
                     'master-aroma-rm.*',
                     'master-organo-rm.*',
+                    'master-fisik-rm.*',
                     'master-parameter-rm.*',
                 ]);
             @endphp
@@ -200,12 +204,36 @@
                                     </a>
                                 </li>
 
+                                {{-- RMPM (SUB-COLLAPSE DI DASHBOARD) --}}
                                 <li class="nav-item">
-                                    <a href="{{ route('dashboard.rmpm.index') }}"
-                                        class="nav-link {{ request()->routeIs('dashboard.rmpm.index') ? 'active' : '' }}">
+                                    <a class="nav-link {{ $dashboardRmpmActive ? 'active' : '' }}"
+                                        href="#DashboardRmpm" data-bs-toggle="collapse" role="button"
+                                        aria-expanded="{{ $dashboardRmpmActive ? 'true' : 'false' }}"
+                                        aria-controls="DashboardRmpm">
                                         <i class="mdi mdi-chemical-weapon"></i>
                                         RMPM
                                     </a>
+
+                                    <div id="DashboardRmpm"
+                                        class="collapse menu-dropdown {{ $dashboardRmpmActive ? 'show' : '' }}">
+                                        <ul class="nav nav-sm flex-column">
+                                            <li class="nav-item">
+                                                <a href="{{ route('dashboard.rm.index') }}"
+                                                    class="nav-link {{ request()->routeIs('dashboard.rm.index') ? 'active' : '' }}">
+                                                    <i class="mdi mdi-flask-outline"></i>
+                                                    Raw Material (RM)
+                                                </a>
+                                            </li>
+
+                                            <li class="nav-item">
+                                                <a href="{{ route('dashboard.pm.index') }}"
+                                                    class="nav-link {{ request()->routeIs('dashboard.pm.index') ? 'active' : '' }}">
+                                                    <i class="mdi mdi-package-variant-closed"></i>
+                                                    Packaging Material (PM)
+                                                </a>
+                                            </li>
+                                        </ul>
+                                    </div>
                                 </li>
 
                                 <li class="nav-item">
@@ -266,6 +294,14 @@
                                                         </li>
 
                                                         <li class="nav-item">
+                                                            <a href="{{ route('dashboard.timbangan-retail.bdkt') }}"
+                                                                class="nav-link {{ request()->routeIs('dashboard.timbangan-retail.bdkt') ? 'active' : '' }}">
+                                                                <i class="mdi mdi-view-dashboard-variant-outline"></i>
+                                                                Dashboard BDKT
+                                                            </a>
+                                                        </li>
+
+                                                        <li class="nav-item">
                                                             <a href="{{ route('dashboard.timbangan-retail.analisa') }}"
                                                                 class="nav-link {{ request()->routeIs('dashboard.timbangan-retail.analisa') ? 'active' : '' }}">
                                                                 <i class="mdi mdi-chart-bell-curve-cumulative"></i>
@@ -309,10 +345,10 @@
                     </li>
 
                     {{-- RMPM --}}
-                    @if (in_array($userRole, ['Head Of Dapartement', 'Supervisor', 'Foreman', 'Analis RM'], true))
+                    @if (in_array($userRole, ['Head Of Dapartement', 'Supervisor', 'Foreman', 'Analis RM', 'Analis Field'], true))
                         <li class="nav-item">
                             <a href="{{ route('rmpm.index') }}"
-                                class="nav-link menu-link {{ request()->routeIs(['rmpm.index', 'rmpm.rm', 'rmpm.pm', 'rmpm.show', 'rmpm.analisa', 'doc-rm.*']) ? 'active' : '' }}">
+                                class="nav-link menu-link {{ request()->routeIs(['rmpm.*', 'doc-rm.*']) ? 'active' : '' }}">
                                 <i class="mdi mdi-puzzle-outline"></i>
 
                                 <span data-key="t-widgets">
@@ -492,7 +528,7 @@
                     @endif
 
                     {{-- SCAN KEMPU --}}
-                    @if (in_array($userRole, ['Head Of Dapartement', 'Supervisor', 'Foreman', 'Helper', 'QC'], true))
+                    @if (in_array($userRole, ['Head Of Dapartement', 'Supervisor', 'Foreman', 'Helper', 'QC', 'Analis Field'], true))
                         <li class="nav-item">
                             <a class="nav-link menu-link {{ $scanKempuActive ? 'active' : '' }}" href="#ScanKempu"
                                 data-bs-toggle="collapse" role="button"
@@ -503,26 +539,39 @@
                             <div id="ScanKempu" class="collapse menu-dropdown {{ $scanKempuActive ? 'show' : '' }}">
                                 <ul class="nav nav-sm flex-column">
                                     <li class="nav-item">
+                                        <a href="{{ url('http://10.11.10.130:8087/api/kempu/dashboard') }}"
+                                            target="_blank"
+                                            class="nav-link {{ request()->routeIs('http://10.11.10.130:8087/api/kempu/dashboard') ? 'active' : '' }}">
+                                            <i class="mdi mdi-chart-line"></i>
+                                            Dashboard Monitoring Kempu
+                                        </a>
+                                    </li>
+                                    <li class="nav-item">
                                         <a href="{{ route('scan-kempu.report') }}"
                                             class="nav-link {{ request()->routeIs('scan-kempu.report') || request()->routeIs('scan-kempu.dashboard') || request()->routeIs('scan-kempu.index') ? 'active' : '' }}">
                                             <i class="mdi mdi-file-chart-outline"></i>
                                             Report
                                         </a>
                                     </li>
-                                    <li class="nav-item">
-                                        <a href="{{ route('scan-kempu.pm.index') }}"
-                                            class="nav-link {{ request()->routeIs('scan-kempu.pm.*') ? 'active' : '' }}">
-                                            <i class="mdi mdi-package-variant"></i>
-                                            QC PM
-                                        </a>
-                                    </li>
-                                    <li class="nav-item">
-                                        <a href="{{ route('scan-kempu.proses.index') }}"
-                                            class="nav-link {{ request()->routeIs('scan-kempu.proses.*') || (request()->routeIs('scan-kempu.scan') && in_array(request()->route('type'), ['qc-proses', 'qc-pre-cuci', 'qc-after-filling', 'qc-retur'])) ? 'active' : '' }}">
-                                            <i class="mdi mdi-archive-check-outline"></i>
-                                            QC Proses
-                                        </a>
-                                    </li>
+                                    @if (in_array($userRole, ['Head Of Dapartement', 'Supervisor', 'Foreman', 'Analis RM', 'Analis Field'], true))
+                                        <li class="nav-item">
+                                            <a href="{{ route('scan-kempu.pm.index') }}"
+                                                class="nav-link {{ request()->routeIs('scan-kempu.pm.*') ? 'active' : '' }}">
+                                                <i class="mdi mdi-package-variant"></i>
+                                                QC PM
+                                            </a>
+                                        </li>
+                                    @endif
+
+                                    @if (in_array($userRole, ['Head Of Dapartement', 'Supervisor', 'Foreman', 'Analis Field'], true))
+                                        <li class="nav-item">
+                                            <a href="{{ route('scan-kempu.proses.index') }}"
+                                                class="nav-link {{ request()->routeIs('scan-kempu.proses.*') || (request()->routeIs('scan-kempu.scan') && in_array(request()->route('type'), ['qc-proses', 'qc-pre-cuci', 'qc-after-filling', 'qc-retur'])) ? 'active' : '' }}">
+                                                <i class="mdi mdi-archive-check-outline"></i>
+                                                QC Proses
+                                            </a>
+                                        </li>
+                                    @endif
                                 </ul>
                             </div>
                         </li>
@@ -710,6 +759,14 @@
                                     </li>
 
                                     <li class="nav-item">
+                                        <a href="{{ Route::has('master-group-rm.index') ? route('master-group-rm.index') : '#' }}"
+                                            class="nav-link {{ request()->routeIs('master-group-rm.*') ? 'active' : '' }}">
+                                            <i class="mdi mdi-group"></i>
+                                            Master Group
+                                        </a>
+                                    </li>
+
+                                    <li class="nav-item">
                                         <a href="{{ Route::has('master-supplier-rm.index') ? route('master-supplier-rm.index') : '#' }}"
                                             class="nav-link {{ request()->routeIs('master-supplier-rm.*') ? 'active' : '' }}">
                                             <i class="mdi mdi-factory"></i>
@@ -762,6 +819,14 @@
                                             class="nav-link {{ request()->routeIs('master-organo-rm.*') ? 'active' : '' }}">
                                             <i class="mdi mdi-food-apple-outline"></i>
                                             Organo (Rasa)
+                                        </a>
+                                    </li>
+
+                                    <li class="nav-item">
+                                        <a href="{{ Route::has('master-fisik-rm.index') ? route('master-fisik-rm.index') : '#' }}"
+                                            class="nav-link {{ request()->routeIs('master-fisik-rm.*') ? 'active' : '' }}">
+                                            <i class="mdi mdi-cube-outline"></i>
+                                            Fisik
                                         </a>
                                     </li>
 

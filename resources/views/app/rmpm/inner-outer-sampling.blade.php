@@ -1,95 +1,95 @@
 @extends('layouts.component.main')
 
 @section('title')
-    Pemeriksaan Inner / Outer
+Pemeriksaan Inner / Outer
 @endsection
 
 @section('content')
 
 @php
-    $jenisIncomingName = strtolower(
-        $packagingIncoming->jenisIncoming?->nama ?? ''
-    );
+$jenisIncomingName = strtolower(
+$packagingIncoming->jenisIncoming?->nama ?? ''
+);
 
-    $jenisMaterialName = strtolower(
-        $packagingIncoming->jenisMaterial?->nama ?? ''
-    );
+$jenisMaterialName = strtolower(
+$packagingIncoming->jenisMaterial?->nama ?? ''
+);
 
-    $isOuter =
-        (
-            str_contains($jenisIncomingName, 'outer')
-            && ! str_contains($jenisIncomingName, 'inner')
-        )
-        || str_contains($jenisMaterialName, 'outer');
+$isOuter =
+(
+str_contains($jenisIncomingName, 'outer')
+&& ! str_contains($jenisIncomingName, 'inner')
+)
+|| str_contains($jenisMaterialName, 'outer');
 
 
-    $existingFotoPengecekan = collect(
-        $sampling?->foto_pengecekan ?? []
-    )->filter()->values()->all();
+$existingFotoPengecekan = collect(
+$sampling?->foto_pengecekan ?? []
+)->filter()->values()->all();
 
-    $existingFotoKetidaksesuaian = collect(
-        $sampling?->foto_ketidaksesuaian ?? []
-    )->filter()->values()->all();
+$existingFotoKetidaksesuaian = collect(
+$sampling?->foto_ketidaksesuaian ?? []
+)->filter()->values()->all();
 
-    $samplePertama = collect($sampling?->hasil_sampel ?? [])->first() ?? [];
-    $barcodeValue = old('barcode', $samplePertama['barcode'] ?? '');
-    $qrCodeValue = old('qr_code', $samplePertama['qr_code'] ?? '');
+$samplePertama = collect($sampling?->hasil_sampel ?? [])->first() ?? [];
+$barcodeValue = old('barcode', $samplePertama['barcode'] ?? '');
+$qrCodeValue = old('qr_code', $samplePertama['qr_code'] ?? '');
 
-    $nonconformityOptions = [
-        'Miss Print',
-        'Berat Under',
-        'Dimensi Tidak Standar',
-        'Pitch Under',
-        'Delaminasi',
-        'Salah Design',
-        'Barcode Tidak Terbaca',
-    ];
+$nonconformityOptions = [
+'Miss Print',
+'Berat Under',
+'Dimensi Tidak Standar',
+'Pitch Under',
+'Delaminasi',
+'Salah Design',
+'Barcode Tidak Terbaca',
+];
 
-    $savedJenisKetidaksesuaian = collect(
-        $sampling?->jenis_ketidaksesuaian ?? []
-    )->filter()->values()->all();
+$savedJenisKetidaksesuaian = collect(
+$sampling?->jenis_ketidaksesuaian ?? []
+)->filter()->values()->all();
 
-    $customJenisTersimpan = collect(
-        $savedJenisKetidaksesuaian
-    )->first(
-        fn ($value) =>
-            ! in_array(
-                $value,
-                $nonconformityOptions,
-                true
-            )
-    );
+$customJenisTersimpan = collect(
+$savedJenisKetidaksesuaian
+)->first(
+fn ($value) =>
+! in_array(
+$value,
+$nonconformityOptions,
+true
+)
+);
 
-    $selectedJenisKetidaksesuaian = collect(
-        old(
-            'jenis_ketidaksesuaian',
-            $savedJenisKetidaksesuaian
-        )
-    )->filter()->values()->all();
+$selectedJenisKetidaksesuaian = collect(
+old(
+'jenis_ketidaksesuaian',
+$savedJenisKetidaksesuaian
+)
+)->filter()->values()->all();
 
-    $jenisLainnyaValue = old(
-        'jenis_ketidaksesuaian_lainnya',
-        $customJenisTersimpan
-    );
+$jenisLainnyaValue = old(
+'jenis_ketidaksesuaian_lainnya',
+$customJenisTersimpan
+);
 
-    $lainnyaSelected =
-        in_array(
-            'Lainnya',
-            $selectedJenisKetidaksesuaian,
-            true
-        )
-        || filled($jenisLainnyaValue);
+$lainnyaSelected =
+in_array(
+'Lainnya',
+$selectedJenisKetidaksesuaian,
+true
+)
+|| filled($jenisLainnyaValue);
 
-    $isForeman =
-        auth()->check()
-        && auth()->user()?->role === 'Foreman';
+$isForeman =
+auth()->check()
+&& in_array(auth()->user()?->role, ['Head Of Dapartement', 'Supervisor', 'Foreman'], true);
 
-    $isFinal =
-        $sampling?->status_proses === 'final';
+$isFinal =
+$sampling?->status_proses === 'final';
 
-    $isLocked =
-        $isFinal
-        && ! $isForeman;
+$isLocked =
+$isFinal
+&& ! $isForeman;
 @endphp
 
 <div class="page-content">
@@ -135,26 +135,26 @@
         <div id="alertContainer" class="mb-3"></div>
 
         @if ($sampling?->status_proses === 'draft')
-            <div class="alert alert-warning">
-                <i class="mdi mdi-content-save-edit-outline me-1"></i>
-                Data sementara ditemukan. Silakan lanjutkan pengisian lalu pilih
-                <strong>Simpan Final</strong>.
-            </div>
+        <div class="alert alert-warning">
+            <i class="mdi mdi-content-save-edit-outline me-1"></i>
+            Data sementara ditemukan. Silakan lanjutkan pengisian lalu pilih
+            <strong>Simpan Final</strong>.
+        </div>
         @endif
 
         @if ($isLocked)
-            <div class="alert alert-info">
-                <i class="mdi mdi-lock-outline me-1"></i>
-                Data sampling ini sudah <strong>Final</strong>.
-                Data hanya dapat dilihat. Koreksi data final hanya dapat dilakukan oleh
-                <strong>Foreman</strong>.
-            </div>
+        <div class="alert alert-info">
+            <i class="mdi mdi-lock-outline me-1"></i>
+            Data sampling ini sudah <strong>Final</strong>.
+            Data hanya dapat dilihat. Koreksi data final hanya dapat dilakukan oleh
+            <strong>Foreman</strong>.
+        </div>
         @elseif ($isFinal && $isForeman)
-            <div class="alert alert-warning">
-                <i class="mdi mdi-account-edit-outline me-1"></i>
-                Data sampling ini sudah <strong>Final</strong>.
-                Anda login sebagai <strong>Foreman</strong>, sehingga data masih dapat dikoreksi.
-            </div>
+        <div class="alert alert-warning">
+            <i class="mdi mdi-account-edit-outline me-1"></i>
+            Data sampling ini sudah <strong>Final</strong>.
+            Anda login sebagai <strong>Foreman</strong>, sehingga data masih dapat dikoreksi.
+        </div>
         @endif
 
         <div class="row mb-4">
@@ -172,8 +172,7 @@
 
                         <a
                             href="{{ route('rmpm.pm.inner-outer') }}"
-                            class="btn btn-primary px-4"
-                        >
+                            class="btn btn-primary px-4">
                             <i class="mdi mdi-arrow-left me-1"></i>
                             Kembali
                         </a>
@@ -189,308 +188,290 @@
                 'rmpm.pm.inner-outer.sampling.store',
                 $packagingIncoming
             ) }}"
-            enctype="multipart/form-data"
-        >
+            enctype="multipart/form-data">
             @csrf
 
             <fieldset
                 id="innerOuterSamplingFieldset"
-                @disabled($isLocked)
-            >
-            <div class="card border-0 shadow-sm sampling-card mb-4">
+                @disabled($isLocked)>
+                <div class="card border-0 shadow-sm sampling-card mb-4">
 
-                <div class="sampling-header">
-                    <div>
-                        <span class="sampling-label">
-                            PACKAGING MATERIAL
-                        </span>
+                    <div class="sampling-header">
+                        <div>
+                            <span class="sampling-label">
+                                PACKAGING MATERIAL
+                            </span>
 
-                        <h3 class="mb-1">
-                            {{ $isOuter ? 'OUTER' : 'INNER' }}
-                        </h3>
+                            <h3 class="mb-1">
+                                {{ $isOuter ? 'OUTER' : 'INNER' }}
+                            </h3>
 
-                        <p class="mb-0">
-                            Pemeriksaan incoming material
-                        </p>
-                    </div>
-
-                    <div class="sampling-header-icon">
-                        <i class="mdi mdi-clipboard-check-outline"></i>
-                    </div>
-                </div>
-
-                <div class="card-body p-4">
-
-                    <div class="section-title">
-                        <i class="mdi mdi-information-outline"></i>
-                        Identitas Incoming
-                    </div>
-
-                    <div class="row g-3 mb-4">
-
-                        <div class="col-xl-3 col-md-6">
-                            <label class="form-label">Nomor SPB</label>
-                            <input
-                                type="text"
-                                class="form-control bg-light"
-                                value="{{ $packagingIncoming->no_spb }}"
-                                readonly
-                            >
+                            <p class="mb-0">
+                                Pemeriksaan incoming material
+                            </p>
                         </div>
 
-                        <div class="col-xl-3 col-md-6">
-                            <label class="form-label">Jenis Incoming</label>
-                            <input
-                                type="text"
-                                class="form-control bg-light"
-                                value="{{ $packagingIncoming->jenisIncoming?->nama ?? '-' }}"
-                                readonly
-                            >
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            @include('app.rmpm.partials.pm-sampling-trigger')
+                            <div class="sampling-header-icon">
+                                <i class="mdi mdi-clipboard-check-outline"></i>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card-body p-4">
+
+                        <div class="section-title">
+                            <i class="mdi mdi-information-outline"></i>
+                            Identitas Incoming
                         </div>
 
-                        <div class="col-xl-3 col-md-6">
-                            <label class="form-label">Supplier</label>
-                            <input
-                                type="text"
-                                class="form-control bg-light"
-                                value="{{
+                        <div class="row g-3 mb-4">
+
+                            <div class="col-xl-3 col-md-6">
+                                <label class="form-label">Nomor SPB</label>
+                                <input
+                                    type="text"
+                                    class="form-control bg-light"
+                                    value="{{ $packagingIncoming->no_spb }}"
+                                    readonly>
+                            </div>
+
+                            <div class="col-xl-3 col-md-6">
+                                <label class="form-label">Jenis Incoming</label>
+                                <input
+                                    type="text"
+                                    class="form-control bg-light"
+                                    value="{{ $packagingIncoming->jenisIncoming?->nama ?? '-' }}"
+                                    readonly>
+                            </div>
+
+                            <div class="col-xl-3 col-md-6">
+                                <label class="form-label">Supplier</label>
+                                <input
+                                    type="text"
+                                    class="form-control bg-light"
+                                    value="{{
                                     $packagingIncoming->supplier?->nama
                                     ?? $packagingIncoming->supplier?->nama_supplier
                                     ?? '-'
                                 }}"
-                                readonly
-                            >
+                                    readonly>
+                            </div>
+
+                            <div class="col-xl-3 col-md-6">
+                                <label class="form-label">Nomor Mobil</label>
+                                <input
+                                    type="text"
+                                    class="form-control bg-light"
+                                    value="{{ $packagingIncoming->no_mobil ?? '-' }}"
+                                    readonly>
+                            </div>
+
+                            <div class="col-xl-6 col-md-6">
+                                <label class="form-label">MID</label>
+                                <input
+                                    type="text"
+                                    class="form-control bg-light"
+                                    value="{{ $packagingIncoming->mid ?? '-' }}"
+                                    readonly>
+                            </div>
+
+                            <div class="col-xl-6 col-md-6">
+                                <label class="form-label">Jenis Material</label>
+                                <input
+                                    type="text"
+                                    class="form-control bg-light"
+                                    value="{{ $packagingIncoming->jenisMaterial?->nama ?? '-' }}"
+                                    readonly>
+                            </div>
+
                         </div>
 
-                        <div class="col-xl-3 col-md-6">
-                            <label class="form-label">Nomor Mobil</label>
-                            <input
-                                type="text"
-                                class="form-control bg-light"
-                                value="{{ $packagingIncoming->no_mobil ?? '-' }}"
-                                readonly
-                            >
+                        <div class="section-title">
+                            <i class="mdi mdi-flask-outline"></i>
+                            Informasi Sampel
                         </div>
 
-                        <div class="col-xl-6 col-md-6">
-                            <label class="form-label">MID</label>
-                            <input
-                                type="text"
-                                class="form-control bg-light"
-                                value="{{ $packagingIncoming->mid ?? '-' }}"
-                                readonly
-                            >
-                        </div>
-
-                        <div class="col-xl-6 col-md-6">
-                            <label class="form-label">Jenis Material</label>
-                            <input
-                                type="text"
-                                class="form-control bg-light"
-                                value="{{ $packagingIncoming->jenisMaterial?->nama ?? '-' }}"
-                                readonly
-                            >
-                        </div>
-
-                    </div>
-
-                    <div class="section-title">
-                        <i class="mdi mdi-flask-outline"></i>
-                        Informasi Sampel
-                    </div>
-
-                    @php
+                        @php
                         $isForeman = in_array(auth()->user()?->role, ['Foreman', 'Supervisor', 'Head Of Dapartement'], true);
-                        $defaultInnerExpDate = $sampling?->exp_date 
-                            ? \Carbon\Carbon::parse($sampling->exp_date)->format('Y-m-d') 
-                            : ($packagingIncoming->exp_date 
-                                ? \Carbon\Carbon::parse($packagingIncoming->exp_date)->format('Y-m-d') 
-                                : ($packagingIncoming->tanggal_kedatangan 
-                                    ? \Carbon\Carbon::parse($packagingIncoming->tanggal_kedatangan)->addMonths(6)->format('Y-m-d') 
-                                    : ''));
-                    @endphp
+                        $defaultInnerExpDate = $sampling?->exp_date
+                        ? \Carbon\Carbon::parse($sampling->exp_date)->format('Y-m-d')
+                        : ($packagingIncoming->exp_date
+                        ? \Carbon\Carbon::parse($packagingIncoming->exp_date)->format('Y-m-d')
+                        : ($packagingIncoming->tanggal_kedatangan
+                        ? \Carbon\Carbon::parse($packagingIncoming->tanggal_kedatangan)->addMonths(6)->format('Y-m-d')
+                        : ''));
+                        @endphp
 
-                    <div class="row g-3 mb-4">
+                        <div class="row g-3 mb-4">
 
-                        <div class="col-xl-3 col-md-6">
-                            <label
-                                for="jumlah_sampel"
-                                class="form-label"
-                            >
-                                Jumlah Sampel
-                            </label>
+                            <div class="col-xl-3 col-md-6">
+                                <label
+                                    for="jumlah_sampel"
+                                    class="form-label">
+                                    Jumlah Sampel
+                                </label>
 
-                            <input
-                                type="number"
-                                name="jumlah_sampel"
-                                id="jumlah_sampel"
-                                class="form-control bg-light"
-                                min="1"
-                                max="275"
-                                value="{{ $packagingIncoming->jumlah_sampel }}"
-                                readonly
-                                required
-                            >
+                                <input
+                                    type="number"
+                                    name="jumlah_sampel"
+                                    id="jumlah_sampel"
+                                    class="form-control bg-light"
+                                    min="1"
+                                    max="275"
+                                    value="{{ $packagingIncoming->jumlah_sampel }}"
+                                    readonly
+                                    required>
 
-                            <small class="text-muted d-block mt-1">
-                                Jumlah sampel mengikuti data Incoming PM dan tidak perlu diisi ulang.
-                            </small>
-                        </div>
+                                <small class="text-muted d-block mt-1">
+                                    Jumlah sampel mengikuti data Incoming PM dan tidak perlu diisi ulang.
+                                </small>
+                            </div>
 
-                        <div class="col-xl-3 col-md-6">
-                            <label
-                                for="no_batch"
-                                class="form-label"
-                            >
-                                Nomor Batch
-                            </label>
+                            <div class="col-xl-3 col-md-6">
+                                <label
+                                    for="no_batch"
+                                    class="form-label">
+                                    Nomor Batch
+                                </label>
 
-                            <input
-                                type="text"
-                                name="no_batch"
-                                id="no_batch"
-                                class="form-control"
-                                value="{{ old(
+                                <input
+                                    type="text"
+                                    name="no_batch"
+                                    id="no_batch"
+                                    class="form-control"
+                                    value="{{ old(
                                     'no_batch',
                                     $sampling?->no_batch
                                 ) }}"
-                                placeholder="Masukkan nomor batch"
-                            >
-                        </div>
+                                    placeholder="Masukkan nomor batch">
+                            </div>
 
-                        <div class="col-xl-2 col-md-4">
-                            <label
-                                for="exp_date"
-                                class="form-label"
-                            >
-                                Exp Date
-                            </label>
+                            <div class="col-xl-2 col-md-4">
+                                <label
+                                    for="exp_date"
+                                    class="form-label">
+                                    Exp Date
+                                </label>
 
-                            <input
-                                type="date"
-                                name="exp_date"
-                                id="exp_date"
-                                class="form-control @if(!$isForeman) bg-light @endif"
-                                value="{{ old('exp_date', $defaultInnerExpDate) }}"
-                                @if(!$isForeman) readonly tabindex="-1" style="cursor: not-allowed;" @endif
-                            >
-                        </div>
+                                <input
+                                    type="date"
+                                    name="exp_date"
+                                    id="exp_date"
+                                    class="form-control @if(!$isForeman) bg-light @endif"
+                                    value="{{ old('exp_date', $defaultInnerExpDate) }}"
+                                    @if(!$isForeman) readonly tabindex="-1" style="cursor: not-allowed;" @endif>
+                            </div>
 
-                        <div class="col-xl-2 col-md-4">
-                            <label
-                                for="lot_sebelum"
-                                class="form-label"
-                            >
-                                Lot Sebelum
-                            </label>
+                            <div class="col-xl-2 col-md-4">
+                                <label
+                                    for="lot_sebelum"
+                                    class="form-label">
+                                    Lot Sebelum
+                                </label>
 
-                            <input
-                                type="text"
-                                name="lot_sebelum"
-                                id="lot_sebelum"
-                                class="form-control"
-                                value="{{ old(
+                                <input
+                                    type="text"
+                                    name="lot_sebelum"
+                                    id="lot_sebelum"
+                                    class="form-control"
+                                    value="{{ old(
                                     'lot_sebelum',
                                     $sampling?->lot_sebelum
                                 ) }}"
-                                placeholder="Masukkan lot sebelum"
-                            >
-                        </div>
+                                    placeholder="Masukkan lot sebelum">
+                            </div>
 
-                        <div class="col-xl-2 col-md-4">
-                            <label
-                                for="lot_setelah"
-                                class="form-label"
-                            >
-                                Lot Setelah
-                            </label>
+                            <div class="col-xl-2 col-md-4">
+                                <label
+                                    for="lot_setelah"
+                                    class="form-label">
+                                    Lot Setelah
+                                </label>
 
-                            <input
-                                type="text"
-                                name="lot_setelah"
-                                id="lot_setelah"
-                                class="form-control"
-                                value="{{ old(
+                                <input
+                                    type="text"
+                                    name="lot_setelah"
+                                    id="lot_setelah"
+                                    class="form-control"
+                                    value="{{ old(
                                     'lot_setelah',
                                     $sampling?->lot_setelah
                                 ) }}"
-                                placeholder="Masukkan lot setelah"
-                            >
-                        </div>
-
-                    </div>
-
-                    <div class="section-title">
-                        <i class="mdi mdi-ruler-square"></i>
-                        Hasil Pemeriksaan Sampel
-                    </div>
-
-                    <div class="table-responsive">
-                        <table class="table table-bordered align-middle inspection-table">
-                            <thead>
-                                <tr>
-                                    <th>No. Sampel</th>
-                                    <th>Berat Gross (Kg)</th>
-                                    <th>Inside Core (cm)</th>
-                                    <th>Lebar (mm)</th>
-                                    <th>Pitch (mm)</th>
-                                    <th>Thickness (Mikron)</th>
-                                    <th>Bonding Strength</th>
-                                    <th>Sealing Strength</th>
-                                    <th>Laminasi</th>
-                                    <th>Stability Test</th>
-                                    <th>Design</th>
-                                    <th>Warna</th>
-                                    <th>Tulisan</th>
-                                </tr>
-                            </thead>
-
-                            <tbody id="sampleRows"></tbody>
-                        </table>
-                    </div>
-
-                    <div class="row g-3 mt-3">
-                        <div class="col-12">
-                            <label class="form-label">
-                                Foto Pengecekan
-                                <span class="text-danger">*</span>
-                            </label>
-
-                            <div class="d-flex flex-wrap gap-2 mb-2">
-                                <button
-                                    type="button"
-                                    class="btn btn-outline-primary btn-camera-photo"
-                                    data-target="foto_pengecekan"
-                                >
-                                    <i class="mdi mdi-camera-outline me-1"></i>
-                                    Gunakan Kamera
-                                </button>
-
-                                <button
-                                    type="button"
-                                    class="btn btn-outline-secondary btn-file-photo"
-                                    data-target="foto_pengecekan"
-                                >
-                                    <i class="mdi mdi-folder-image me-1"></i>
-                                    Pilih File
-                                </button>
+                                    placeholder="Masukkan lot setelah">
                             </div>
 
-                            <input
-                                type="file"
-                                name="foto_pengecekan[]"
-                                id="foto_pengecekan"
-                                class="d-none multi-photo-input"
-                                accept="image/*"
-                                multiple
-                                data-existing-count="{{ count($existingFotoPengecekan) }}"
-                            >
+                        </div>
 
-                            <small class="text-muted d-block">
-                                Maksimal 10 foto. Wajib minimal 1 foto untuk Simpan Final.
-                            </small>
+                        <div class="section-title mb-2">
+                            <i class="mdi mdi-ruler-square"></i>
+                            Hasil Pemeriksaan Sampel
+                        </div>
 
-                            @if (count($existingFotoPengecekan) > 0)
+                        <div class="table-responsive">
+                            <table class="table table-bordered align-middle inspection-table">
+                                <thead>
+                                    <tr>
+                                        <th class="th-col" data-col="all" title="Klik untuk blok seluruh tabel">No. Sampel</th>
+                                        <th class="th-col" data-col="0" title="Klik untuk blok kolom Berat Gross">Berat Gross (Kg)</th>
+                                        <th class="th-col" data-col="1" title="Klik untuk blok kolom Inside Core">Inside Core (cm)</th>
+                                        <th class="th-col" data-col="2" title="Klik untuk blok kolom Lebar">Lebar (mm)</th>
+                                        <th class="th-col" data-col="3" title="Klik untuk blok kolom Pitch">Pitch (mm)</th>
+                                        <th class="th-col" data-col="4" title="Klik untuk blok kolom Thickness">Thickness (Mikron)</th>
+                                        <th class="th-col" data-col="5" title="Klik untuk blok kolom Bonding Strength">Bonding Strength</th>
+                                        <th class="th-col" data-col="6" title="Klik untuk blok kolom Sealing Strength">Sealing Strength</th>
+                                        <th class="th-col" data-col="7" title="Klik untuk blok kolom Laminasi">Laminasi</th>
+                                        <th class="th-col" data-col="8" title="Klik untuk blok kolom Stability Test">Stability Test</th>
+                                        <th class="th-col" data-col="9" title="Klik untuk blok kolom Design">Design</th>
+                                        <th class="th-col" data-col="10" title="Klik untuk blok kolom Warna">Warna</th>
+                                        <th class="th-col" data-col="11" title="Klik untuk blok kolom Tulisan">Tulisan</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody id="sampleRows"></tbody>
+                            </table>
+                        </div>
+
+                        <div class="row g-3 mt-3">
+                            <div class="col-12">
+                                <label class="form-label">
+                                    Foto Pengecekan
+                                    <span class="text-danger">*</span>
+                                </label>
+
+                                <div class="d-flex flex-wrap gap-2 mb-2">
+                                    <button
+                                        type="button"
+                                        class="btn btn-outline-primary btn-camera-photo"
+                                        data-target="foto_pengecekan">
+                                        <i class="mdi mdi-camera-outline me-1"></i>
+                                        Gunakan Kamera
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        class="btn btn-outline-secondary btn-file-photo"
+                                        data-target="foto_pengecekan">
+                                        <i class="mdi mdi-folder-image me-1"></i>
+                                        Pilih File
+                                    </button>
+                                </div>
+
+                                <input
+                                    type="file"
+                                    name="foto_pengecekan[]"
+                                    id="foto_pengecekan"
+                                    class="d-none multi-photo-input"
+                                    accept="image/*"
+                                    multiple
+                                    data-existing-count="{{ count($existingFotoPengecekan) }}">
+
+                                <small class="text-muted d-block">
+                                    Maksimal 10 foto. Wajib minimal 1 foto untuk Simpan Final.
+                                </small>
+
+                                @if (count($existingFotoPengecekan) > 0)
                                 <div class="saved-photo-wrap mt-3">
                                     <div class="fw-semibold mb-2">
                                         Foto Pengecekan Tersimpan
@@ -498,294 +479,271 @@
 
                                     <div class="photo-preview-grid">
                                         @foreach ($existingFotoPengecekan as $index => $photo)
-                                            <a
-                                                href="{{ asset('storage/' . $photo) }}"
-                                                target="_blank"
-                                                rel="noopener"
-                                                class="photo-preview-item"
-                                            >
-                                                <img
-                                                    src="{{ asset('storage/' . $photo) }}"
-                                                    alt="Foto Pengecekan {{ $index + 1 }}"
-                                                >
-                                            </a>
+                                        <a
+                                            href="{{ asset('storage/' . $photo) }}"
+                                            target="_blank"
+                                            rel="noopener"
+                                            class="photo-preview-item">
+                                            <img
+                                                src="{{ asset('storage/' . $photo) }}"
+                                                alt="Foto Pengecekan {{ $index + 1 }}">
+                                        </a>
                                         @endforeach
                                     </div>
                                 </div>
-                            @endif
+                                @endif
 
-                            <div
-                                id="foto_pengecekan_preview"
-                                class="photo-preview-grid mt-3"
-                            ></div>
-                        </div>
-                    </div>
-
-                    <div class="section-title mt-4">
-                        <i class="mdi mdi-barcode-scan"></i>
-                        Pemeriksaan QR Code & Barcode
-                    </div>
-
-                    <div class="inspection-note mb-3">
-                        <small class="text-muted d-block">
-                            QR Code dan Barcode cukup diperiksa pada
-                            <strong>1 sampel</strong> untuk setiap SPB.
-                            Scanner fisik dapat langsung digunakan pada field di bawah
-                            karena terbaca sebagai input keyboard/HID.
-                        </small>
-                    </div>
-
-                    <div class="row g-3 mb-4">
-                        <div class="col-xl-6 col-md-6">
-                            <label
-                                for="barcode"
-                                class="form-label fw-semibold"
-                            >
-                                Barcode
-                            </label>
-
-                            <input
-                                type="text"
-                                name="barcode"
-                                id="barcode"
-                                class="form-control"
-                                maxlength="500"
-                                autocomplete="off"
-                                value="{{ $barcodeValue }}"
-                                placeholder="Scan atau ketik Barcode"
-                            >
+                                <div
+                                    id="foto_pengecekan_preview"
+                                    class="d-flex flex-column gap-2 mt-2"></div>
+                            </div>
                         </div>
 
-                        <div class="col-xl-6 col-md-6">
-                            <label
-                                for="qr_code"
-                                class="form-label fw-semibold"
-                            >
-                                QR Code
-                            </label>
-
-                            <input
-                                type="text"
-                                name="qr_code"
-                                id="qr_code"
-                                class="form-control"
-                                maxlength="500"
-                                autocomplete="off"
-                                value="{{ $qrCodeValue }}"
-                                placeholder="Scan atau ketik QR Code"
-                            >
-                        </div>
-                    </div>
-
-                    <div class="inspection-note mt-3">
-                        <small class="text-muted d-block">
-                            Jumlah baris otomatis mengikuti field
-                            <strong>Jumlah Sampel</strong>.
-                        </small>
-
-                        <small class="text-muted d-block">
-                            Field <strong>Pitch</strong> dapat diisi bebas sesuai hasil pemeriksaan.
-                        </small>
-                    </div>
-
-                    <div class="section-title mt-4">
-                        <i class="mdi mdi-clipboard-check-outline"></i>
-                        Kesimpulan Pemeriksaan
-                    </div>
-
-                    <div class="row g-3">
-
-                        <div class="col-xl-3 col-md-6">
-                            <label for="coa" class="form-label">CoA</label>
-                            <select name="coa" id="coa" class="form-select">
-                                <option value="">Pilih status CoA</option>
-                                <option value="Ada" @selected($sampling?->coa === 'Ada')>Ada</option>
-                                <option value="Tidak Ada" @selected($sampling?->coa === 'Tidak Ada')>Tidak Ada</option>
-                            </select>
+                        <div class="section-title mt-4">
+                            <i class="mdi mdi-barcode-scan"></i>
+                            Pemeriksaan QR Code & Barcode
                         </div>
 
-                        <div class="col-xl-3 col-md-6">
-                            <label
-                                for="rekomendasi"
-                                class="form-label"
-                            >
-                                Rekomendasi
-                            </label>
+                        <div class="inspection-note mb-3">
+                            <small class="text-muted d-block">
+                                QR Code dan Barcode cukup diperiksa pada
+                                <strong>1 sampel</strong> untuk setiap SPB.
+                                Scanner fisik dapat langsung digunakan pada field di bawah
+                                karena terbaca sebagai input keyboard/HID.
+                            </small>
+                        </div>
 
-                            <select
-                                name="rekomendasi"
-                                id="rekomendasi"
-                                class="form-select"
-                                required
-                            >
-                                <option value="">Pilih rekomendasi</option>
-                                @foreach ([
+                        <div class="row g-3 mb-4">
+                            <div class="col-xl-6 col-md-6">
+                                <label
+                                    for="barcode"
+                                    class="form-label fw-semibold">
+                                    Barcode
+                                </label>
+
+                                <input
+                                    type="text"
+                                    name="barcode"
+                                    id="barcode"
+                                    class="form-control"
+                                    maxlength="500"
+                                    autocomplete="off"
+                                    value="{{ $barcodeValue }}"
+                                    placeholder="Scan atau ketik Barcode">
+                            </div>
+
+                            <div class="col-xl-6 col-md-6">
+                                <label
+                                    for="qr_code"
+                                    class="form-label fw-semibold">
+                                    QR Code
+                                </label>
+
+                                <input
+                                    type="text"
+                                    name="qr_code"
+                                    id="qr_code"
+                                    class="form-control"
+                                    maxlength="500"
+                                    autocomplete="off"
+                                    value="{{ $qrCodeValue }}"
+                                    placeholder="Scan atau ketik QR Code">
+                            </div>
+                        </div>
+
+                        <div class="inspection-note mt-3">
+                            <small class="text-muted d-block">
+                                Jumlah baris otomatis mengikuti field
+                                <strong>Jumlah Sampel</strong>.
+                            </small>
+
+                            <small class="text-muted d-block">
+                                Field <strong>Pitch</strong> dapat diisi bebas sesuai hasil pemeriksaan.
+                            </small>
+                        </div>
+
+                        <div class="section-title mt-4">
+                            <i class="mdi mdi-clipboard-check-outline"></i>
+                            Kesimpulan Pemeriksaan
+                        </div>
+
+                        <div class="row g-3">
+
+                            <div class="col-xl-3 col-md-6">
+                                <label for="coa" class="form-label">CoA</label>
+                                <select name="coa" id="coa" class="form-select">
+                                    <option value="">Pilih status CoA</option>
+                                    <option value="Ada" @selected($sampling?->coa === 'Ada')>Ada</option>
+                                    <option value="Tidak Ada" @selected($sampling?->coa === 'Tidak Ada')>Tidak Ada</option>
+                                </select>
+                            </div>
+
+                            <div class="col-xl-3 col-md-6">
+                                <label
+                                    for="rekomendasi"
+                                    class="form-label">
+                                    Rekomendasi
+                                </label>
+
+                                <select
+                                    name="rekomendasi"
+                                    id="rekomendasi"
+                                    class="form-select"
+                                    required>
+                                    <option value="">Pilih rekomendasi</option>
+                                    @foreach ([
                                     'Diterima',
                                     'Diterima Bersyarat',
                                     'Ditolak',
-                                ] as $option)
+                                    ] as $option)
                                     <option
                                         value="{{ $option }}"
                                         @selected($sampling?->rekomendasi === $option)
-                                    >
+                                        >
                                         {{ $option }}
                                     </option>
-                                @endforeach
-                            </select>
-                        </div>
+                                    @endforeach
+                                </select>
+                            </div>
 
-                        <div class="col-xl-3 col-md-6">
-                            <label
-                                for="konfirmasi_ketidaksesuaian"
-                                class="form-label"
-                            >
-                                Konfirmasi Ketidaksesuaian
-                            </label>
+                            <div class="col-xl-3 col-md-6">
+                                <label
+                                    for="konfirmasi_ketidaksesuaian"
+                                    class="form-label">
+                                    Konfirmasi Ketidaksesuaian
+                                </label>
 
-                            <select
-                                name="konfirmasi_ketidaksesuaian"
-                                id="konfirmasi_ketidaksesuaian"
-                                class="form-select"
-                            >
-                                <option value="">Pilih konfirmasi</option>
-                                <option
-                                    value="Ada"
-                                    @selected(
+                                <select
+                                    name="konfirmasi_ketidaksesuaian"
+                                    id="konfirmasi_ketidaksesuaian"
+                                    class="form-select">
+                                    <option value="">Pilih konfirmasi</option>
+                                    <option
+                                        value="Ada"
+                                        @selected(
                                         $sampling?->konfirmasi_ketidaksesuaian === 'Ada'
-                                    )
-                                >
-                                    Ada
-                                </option>
-                                <option
-                                    value="Tidak Ada"
-                                    @selected(
+                                        )
+                                        >
+                                        Ada
+                                    </option>
+                                    <option
+                                        value="Tidak Ada"
+                                        @selected(
                                         $sampling?->konfirmasi_ketidaksesuaian === 'Tidak Ada'
-                                    )
-                                >
-                                    Tidak Ada
-                                </option>
-                            </select>
-                        </div>
+                                        )
+                                        >
+                                        Tidak Ada
+                                    </option>
+                                </select>
+                            </div>
 
-                        <div class="col-xl-6 col-12">
-                            <label class="form-label">
-                                Jenis Ketidaksesuaian
-                            </label>
+                            <div class="col-xl-6 col-12">
+                                <label class="form-label">
+                                    Jenis Ketidaksesuaian
+                                </label>
 
-                            <div
-                                id="jenisKetidaksesuaianGroup"
-                                class="nonconformity-grid"
-                            >
-                                @foreach ($nonconformityOptions as $option)
+                                <div
+                                    id="jenisKetidaksesuaianGroup"
+                                    class="nonconformity-grid">
+                                    @foreach ($nonconformityOptions as $option)
                                     <label class="nonconformity-option">
                                         <input
                                             type="checkbox"
                                             name="jenis_ketidaksesuaian[]"
                                             value="{{ $option }}"
                                             class="jenis-ketidaksesuaian-checkbox"
-                                            @checked(in_array($option, $selectedJenisKetidaksesuaian, true))
-                                        >
+                                            @checked(in_array($option, $selectedJenisKetidaksesuaian, true))>
 
                                         <span>{{ $option }}</span>
                                     </label>
-                                @endforeach
+                                    @endforeach
 
-                                <label class="nonconformity-option">
+                                    <label class="nonconformity-option">
+                                        <input
+                                            type="checkbox"
+                                            name="jenis_ketidaksesuaian[]"
+                                            value="Lainnya"
+                                            id="jenisKetidaksesuaianLainnyaCheckbox"
+                                            class="jenis-ketidaksesuaian-checkbox"
+                                            @checked($lainnyaSelected)>
+
+                                        <span>Lainnya</span>
+                                    </label>
+                                </div>
+
+                                <div
+                                    id="jenisKetidaksesuaianLainnyaWrap"
+                                    class="mt-3 {{ $lainnyaSelected ? '' : 'd-none' }}">
+                                    <label
+                                        for="jenis_ketidaksesuaian_lainnya"
+                                        class="form-label">
+                                        Jenis Ketidaksesuaian Lainnya
+                                        <span class="text-danger">*</span>
+                                    </label>
+
                                     <input
-                                        type="checkbox"
-                                        name="jenis_ketidaksesuaian[]"
-                                        value="Lainnya"
-                                        id="jenisKetidaksesuaianLainnyaCheckbox"
-                                        class="jenis-ketidaksesuaian-checkbox"
-                                        @checked($lainnyaSelected)
-                                    >
+                                        type="text"
+                                        name="jenis_ketidaksesuaian_lainnya"
+                                        id="jenis_ketidaksesuaian_lainnya"
+                                        class="form-control"
+                                        value="{{ $jenisLainnyaValue }}"
+                                        maxlength="255"
+                                        placeholder="Tulis jenis ketidaksesuaian lainnya">
 
-                                    <span>Lainnya</span>
-                                </label>
-                            </div>
+                                    <small class="text-muted d-block mt-1">
+                                        Isi jenis ketidaksesuaian yang belum tersedia pada pilihan.
+                                    </small>
+                                </div>
 
-                            <div
-                                id="jenisKetidaksesuaianLainnyaWrap"
-                                class="mt-3 {{ $lainnyaSelected ? '' : 'd-none' }}"
-                            >
-                                <label
-                                    for="jenis_ketidaksesuaian_lainnya"
-                                    class="form-label"
-                                >
-                                    Jenis Ketidaksesuaian Lainnya
-                                    <span class="text-danger">*</span>
-                                </label>
-
-                                <input
-                                    type="text"
-                                    name="jenis_ketidaksesuaian_lainnya"
-                                    id="jenis_ketidaksesuaian_lainnya"
-                                    class="form-control"
-                                    value="{{ $jenisLainnyaValue }}"
-                                    maxlength="255"
-                                    placeholder="Tulis jenis ketidaksesuaian lainnya"
-                                >
-
-                                <small class="text-muted d-block mt-1">
-                                    Isi jenis ketidaksesuaian yang belum tersedia pada pilihan.
+                                <small
+                                    id="jenisKetidaksesuaianHelp"
+                                    class="text-muted d-block mt-1">
+                                    Bisa memilih lebih dari satu.
                                 </small>
                             </div>
 
-                            <small
-                                id="jenisKetidaksesuaianHelp"
-                                class="text-muted d-block mt-1"
-                            >
-                                Bisa memilih lebih dari satu.
-                            </small>
-                        </div>
+                            <div class="col-xl-6 col-12">
+                                <label class="form-label">
+                                    Foto Ketidaksesuaian
+                                    <span
+                                        id="fotoKetidaksesuaianRequired"
+                                        class="text-danger d-none">*</span>
+                                </label>
 
-                        <div class="col-xl-6 col-12">
-                            <label class="form-label">
-                                Foto Ketidaksesuaian
-                                <span
-                                    id="fotoKetidaksesuaianRequired"
-                                    class="text-danger d-none"
-                                >*</span>
-                            </label>
+                                <div class="d-flex flex-wrap gap-2 mb-2">
+                                    <button
+                                        type="button"
+                                        class="btn btn-outline-primary btn-camera-photo"
+                                        data-target="foto_ketidaksesuaian">
+                                        <i class="mdi mdi-camera-outline me-1"></i>
+                                        Gunakan Kamera
+                                    </button>
 
-                            <div class="d-flex flex-wrap gap-2 mb-2">
-                                <button
-                                    type="button"
-                                    class="btn btn-outline-primary btn-camera-photo"
-                                    data-target="foto_ketidaksesuaian"
-                                >
-                                    <i class="mdi mdi-camera-outline me-1"></i>
-                                    Gunakan Kamera
-                                </button>
+                                    <button
+                                        type="button"
+                                        class="btn btn-outline-secondary btn-file-photo"
+                                        data-target="foto_ketidaksesuaian">
+                                        <i class="mdi mdi-folder-image me-1"></i>
+                                        Pilih File
+                                    </button>
+                                </div>
 
-                                <button
-                                    type="button"
-                                    class="btn btn-outline-secondary btn-file-photo"
-                                    data-target="foto_ketidaksesuaian"
-                                >
-                                    <i class="mdi mdi-folder-image me-1"></i>
-                                    Pilih File
-                                </button>
-                            </div>
+                                <input
+                                    type="file"
+                                    name="foto_ketidaksesuaian[]"
+                                    id="foto_ketidaksesuaian"
+                                    class="d-none multi-photo-input"
+                                    accept="image/*"
+                                    multiple
+                                    data-existing-count="{{ count($existingFotoKetidaksesuaian) }}">
 
-                            <input
-                                type="file"
-                                name="foto_ketidaksesuaian[]"
-                                id="foto_ketidaksesuaian"
-                                class="d-none multi-photo-input"
-                                accept="image/*"
-                                multiple
-                                data-existing-count="{{ count($existingFotoKetidaksesuaian) }}"
-                            >
+                                <small
+                                    id="fotoKetidaksesuaianHelp"
+                                    class="text-muted d-block">
+                                    Maksimal 10 foto. Tidak wajib apabila tidak terdapat ketidaksesuaian.
+                                </small>
 
-                            <small
-                                id="fotoKetidaksesuaianHelp"
-                                class="text-muted d-block"
-                            >
-                                Maksimal 10 foto. Tidak wajib apabila tidak terdapat ketidaksesuaian.
-                            </small>
-
-                            @if (count($existingFotoKetidaksesuaian) > 0)
+                                @if (count($existingFotoKetidaksesuaian) > 0)
                                 <div class="saved-photo-wrap mt-3">
                                     <div class="fw-semibold mb-2">
                                         Foto Ketidaksesuaian Tersimpan
@@ -793,86 +751,84 @@
 
                                     <div class="photo-preview-grid">
                                         @foreach ($existingFotoKetidaksesuaian as $index => $photo)
-                                            <a
-                                                href="{{ asset('storage/' . $photo) }}"
-                                                target="_blank"
-                                                rel="noopener"
-                                                class="photo-preview-item"
-                                            >
-                                                <img
-                                                    src="{{ asset('storage/' . $photo) }}"
-                                                    alt="Foto Ketidaksesuaian {{ $index + 1 }}"
-                                                >
-                                            </a>
+                                        <a
+                                            href="{{ asset('storage/' . $photo) }}"
+                                            target="_blank"
+                                            rel="noopener"
+                                            class="photo-preview-item">
+                                            <img
+                                                src="{{ asset('storage/' . $photo) }}"
+                                                alt="Foto Ketidaksesuaian {{ $index + 1 }}">
+                                        </a>
                                         @endforeach
                                     </div>
                                 </div>
-                            @endif
+                                @endif
 
-                            <div
-                                id="foto_ketidaksesuaian_preview"
-                                class="photo-preview-grid mt-3"
-                            ></div>
-                        </div>
+                                <div
+                                    id="foto_ketidaksesuaian_preview"
+                                    class="d-flex flex-column gap-2 mt-2"></div>
+                            </div>
 
-                        <div class="col-xl-6 col-12">
-                            <label
-                                for="keterangan"
-                                class="form-label"
-                            >
-                                Keterangan
-                            </label>
+                            <div class="col-xl-6 col-12">
+                                <label
+                                    for="keterangan"
+                                    class="form-label">
+                                    Keterangan
+                                </label>
 
-                            <textarea
-                                name="keterangan"
-                                id="keterangan"
-                                class="form-control"
-                                rows="4"
-                                placeholder="Masukkan keterangan pemeriksaan"
-                            >{{ old(
+                                <textarea
+                                    name="keterangan"
+                                    id="keterangan"
+                                    class="form-control"
+                                    rows="4"
+                                    placeholder="Masukkan keterangan pemeriksaan">{{ old(
                                 'keterangan',
                                 $sampling?->keterangan
                             ) }}</textarea>
-                        </div>
+                            </div>
 
+                        </div>
                     </div>
                 </div>
-            </div>
             </fieldset>
 
-            <div class="d-flex justify-content-end gap-2 mt-4">
+            <div class="d-flex justify-content-end align-items-center gap-2 mt-4">
+                <span id="autoSaveIndicator" class="small text-muted me-2 d-none">
+                    <span class="status-saving text-primary d-none"><i class="mdi mdi-cloud-sync-outline me-1"></i>Menyimpan otomatis...</span>
+                    <span class="status-saved text-success d-none"><i class="mdi mdi-cloud-check-outline me-1"></i>Tersimpan otomatis</span>
+                    <span class="status-offline text-muted d-none"><i class="mdi mdi-cloud-outline me-1"></i>Tersimpan di perangkat lokal</span>
+                </span>
+
                 <a
                     href="{{ route('rmpm.pm.inner-outer') }}"
-                    class="btn btn-light"
-                >
+                    class="btn btn-light">
                     <i class="mdi mdi-arrow-left me-1"></i>
                     Kembali
                 </a>
 
                 @if (! $isLocked)
-                    @if (! $isFinal)
-                        <button
-                            type="submit"
-                            value="draft"
-                            class="btn btn-warning px-4 save-button"
-                            formnovalidate
-                        >
-                            <i class="mdi mdi-content-save-edit-outline me-1"></i>
-                            Simpan Sementara
-                        </button>
-                    @endif
+                @if (! $isFinal)
+                <button
+                    type="submit"
+                    value="draft"
+                    class="btn btn-warning px-4 save-button"
+                    formnovalidate>
+                    <i class="mdi mdi-content-save-edit-outline me-1"></i>
+                    Simpan Sementara
+                </button>
+                @endif
 
-                    <button
-                        type="submit"
-                        value="final"
-                        id="submitButton"
-                        class="btn btn-primary px-4 save-button"
-                    >
-                        <i class="mdi mdi-check-circle-outline me-1"></i>
-                        {{ $isFinal && $isForeman
+                <button
+                    type="submit"
+                    value="final"
+                    id="submitButton"
+                    class="btn btn-primary px-4 save-button">
+                    <i class="mdi mdi-check-circle-outline me-1"></i>
+                    {{ $isFinal && $isForeman
                             ? 'Simpan Koreksi'
                             : 'Simpan Final' }}
-                    </button>
+                </button>
                 @endif
             </div>
         </form>
@@ -882,7 +838,7 @@
 
 
 <div class="modal fade" id="photoCameraModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title">Ambil Foto</h5>
@@ -894,8 +850,7 @@
                     id="photoCameraPreview"
                     autoplay
                     playsinline
-                    style="width:100%;border-radius:12px;"
-                ></video>
+                    class="camera-video"></video>
 
                 <canvas id="photoCameraCanvas" hidden></canvas>
             </div>
@@ -904,8 +859,7 @@
                 <button
                     type="button"
                     class="btn btn-primary"
-                    id="btnTakePhoto"
-                >
+                    id="btnTakePhoto">
                     <i class="mdi mdi-camera me-1"></i>
                     Ambil Foto
                 </button>
@@ -914,11 +868,24 @@
     </div>
 </div>
 
+<input type="file" id="native_camera_inner_outer" accept="image/*" capture="environment" class="d-none">
+
 @endsection
 
 @section('styles')
 
 <style>
+    @keyframes pasteHighlightAnim {
+        0% { background-color: #d1fae5; }
+        100% { background-color: #ffffff; }
+    }
+    .paste-highlight {
+        animation: pasteHighlightAnim 2.5s ease-out;
+    }
+    .inspection-table td input:focus {
+        border-color: #6366f1 !important;
+        box-shadow: 0 0 0 0.2rem rgba(99, 102, 241, 0.25) !important;
+    }
     .back-action-card {
         width: 100%;
         max-width: 430px;
@@ -1011,6 +978,46 @@
     .section-title i {
         color: #4f46e5;
         font-size: 21px;
+    }
+
+    /* Excel-style Multi-cell Selection & Block Highlighting */
+    .inspection-table td.cell-selected {
+        background-color: rgba(13, 110, 253, 0.16) !important;
+        user-select: none;
+    }
+    .inspection-table td.cell-selected input,
+    .inspection-table td.cell-selected .option-radio-group {
+        background-color: rgba(13, 110, 253, 0.09) !important;
+        border-color: #86b7fe !important;
+    }
+    .inspection-table td.cell-selected-top {
+        border-top: 2px solid #0d6efd !important;
+    }
+    .inspection-table td.cell-selected-bottom {
+        border-bottom: 2px solid #0d6efd !important;
+    }
+    .inspection-table td.cell-selected-left {
+        border-left: 2px solid #0d6efd !important;
+    }
+    .inspection-table td.cell-selected-right {
+        border-right: 2px solid #0d6efd !important;
+    }
+    .inspection-table thead th {
+        cursor: pointer;
+        user-select: none;
+        transition: background-color 0.15s ease;
+    }
+    .inspection-table thead th:hover {
+        background-color: #e2e8f0 !important;
+        color: #1e293b;
+    }
+    .inspection-table tbody td.sample-number {
+        cursor: pointer;
+        user-select: none;
+        transition: background-color 0.15s ease;
+    }
+    .inspection-table tbody td.sample-number:hover {
+        background-color: #e2e8f0 !important;
     }
 
     .inspection-table thead th {
@@ -1157,6 +1164,15 @@
             grid-template-columns: 1fr;
         }
     }
+
+    .camera-video {
+        width: 100%;
+        min-height: 280px;
+        max-height: 65vh;
+        border-radius: 12px;
+        background: #111827;
+        object-fit: cover;
+    }
 </style>
 
 @endsection
@@ -1164,7 +1180,7 @@
 @section('scripts')
 
 <script>
-    document.addEventListener('DOMContentLoaded', function () {
+    document.addEventListener('DOMContentLoaded', function() {
         const isSamplingLocked = @json($isLocked);
         const form = document.getElementById(
             'innerOuterSamplingForm'
@@ -1214,9 +1230,9 @@
             $sampling?->hasil_sampel ?? []
         );
 
-        let samples = Array.isArray(savedSamples)
-            ? savedSamples
-            : [];
+        let samples = Array.isArray(savedSamples) ?
+            savedSamples :
+            [];
 
         function escapeHtml(value) {
             return String(value ?? '')
@@ -1290,11 +1306,11 @@
             const isTwoDecimals = field === 'bonding_strength' || field === 'sealing_strength' || field === 'thickness' || field === 'inside_core' || field === 'lebar';
             const actualStep = isGross ? '0.1' : (step || '0.01');
             const actualPlaceholder = placeholder || (isGross ? '0.0' : (isTwoDecimals ? '0.00' : ''));
-            const onInputAttr = isGross
-                ? `oninput="if(this.value.includes('.')){ const parts = this.value.split('.'); if(parts[1].length > 1){ this.value = parts[0] + '.' + parts[1].slice(0, 1); } }"`
-                : (isTwoDecimals
-                    ? `oninput="if(this.value.includes('.')){ const parts = this.value.split('.'); if(parts[1].length > 2){ this.value = parts[0] + '.' + parts[1].slice(0, 2); } }"`
-                    : '');
+            const onInputAttr = isGross ?
+                `oninput="if(this.value.includes('.')){ const parts = this.value.split('.'); if(parts[1].length > 1){ this.value = parts[0] + '.' + parts[1].slice(0, 1); } }"` :
+                (isTwoDecimals ?
+                    `oninput="if(this.value.includes('.')){ const parts = this.value.split('.'); if(parts[1].length > 2){ this.value = parts[0] + '.' + parts[1].slice(0, 2); } }"` :
+                    '');
 
             return `
                 <input
@@ -1347,7 +1363,7 @@
                     'beforeend',
                     `
                         <tr>
-                            <td class="text-center sample-number">
+                            <td class="text-center sample-number" title="Klik untuk blok baris ke-${index + 1}">
                                 ${index + 1}
                             </td>
 
@@ -1453,15 +1469,15 @@
 
             sampleRows
                 .querySelectorAll('.option-radio input[type="radio"]')
-                .forEach(function (radio) {
-                    radio.addEventListener('change', function () {
+                .forEach(function(radio) {
+                    radio.addEventListener('change', function() {
                         const group =
                             radio.closest('.option-radio-group');
 
                         if (group) {
                             group
                                 .querySelectorAll('.option-radio')
-                                .forEach(function (label) {
+                                .forEach(function(label) {
                                     label.classList.remove('is-selected');
                                 });
                         }
@@ -1543,7 +1559,7 @@
                 return elements.filter(el => isVisibleAndEditable(el));
             }
 
-            formElement.addEventListener('keydown', function (event) {
+            formElement.addEventListener('keydown', function(event) {
                 const target = event.target;
                 if (!target) return;
 
@@ -1684,16 +1700,15 @@
 
         function updateLainnyaField() {
             const showLainnya =
-                konfirmasiSelect.value === 'Ada'
-                && lainnyaCheckbox.checked;
+                konfirmasiSelect.value === 'Ada' &&
+                lainnyaCheckbox.checked;
 
             lainnyaWrap.classList.toggle(
                 'd-none',
                 !showLainnya
             );
 
-            lainnyaInput.disabled =
-                !showLainnya;
+            lainnyaInput.disabled = !showLainnya;
 
             lainnyaInput.required =
                 showLainnya;
@@ -1709,7 +1724,7 @@
 
             jenisKetidaksesuaianGroup
                 .querySelectorAll('input[type="checkbox"]')
-                .forEach(function (checkbox) {
+                .forEach(function(checkbox) {
                     checkbox.disabled = !adaKetidaksesuaian;
 
                     if (!adaKetidaksesuaian) {
@@ -1722,13 +1737,13 @@
                 !adaKetidaksesuaian
             );
 
-            jenisKetidaksesuaianHelp.textContent = adaKetidaksesuaian
-                ? 'Pilih satu atau lebih jenis ketidaksesuaian.'
-                : 'Tidak perlu dipilih apabila tidak terdapat ketidaksesuaian.';
+            jenisKetidaksesuaianHelp.textContent = adaKetidaksesuaian ?
+                'Pilih satu atau lebih jenis ketidaksesuaian.' :
+                'Tidak perlu dipilih apabila tidak terdapat ketidaksesuaian.';
 
-            fotoKetidaksesuaianHelp.textContent = adaKetidaksesuaian
-                ? 'Wajib minimal 1 foto. Maksimal 10 foto.'
-                : 'Tidak wajib apabila hasil pemeriksaan sesuai.';
+            fotoKetidaksesuaianHelp.textContent = adaKetidaksesuaian ?
+                'Wajib minimal 1 foto. Maksimal 10 foto.' :
+                'Tidak wajib apabila hasil pemeriksaan sesuai.';
 
             updateLainnyaField();
         }
@@ -1740,16 +1755,24 @@
 
             const dataTransfer = new DataTransfer();
 
-            Array.from(input.files ?? []).forEach(function (file) {
+            Array.from(input.files ?? []).forEach(function(file) {
                 dataTransfer.items.add(file);
             });
 
-            Array.from(files ?? []).forEach(function (file) {
+            Array.from(files ?? []).forEach(function(file) {
                 dataTransfer.items.add(file);
             });
 
             if (existingCount + dataTransfer.files.length > 10) {
-                alert('Total foto maksimal 10.');
+                if (typeof Swal !== 'undefined') {
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'Peringatan',
+                        text: 'Total foto maksimal 10.'
+                    });
+                } else {
+                    alert('Total foto maksimal 10.');
+                }
                 return false;
             }
 
@@ -1759,29 +1782,77 @@
             return true;
         }
 
+        function formatFileSize(bytes) {
+            if (!bytes || bytes === 0) return '0 KB';
+            const sizeInKb = (bytes / 1024).toFixed(1);
+            return (bytes >= 1024 * 1024) ?
+                (bytes / (1024 * 1024)).toFixed(2) + ' MB' :
+                sizeInKb + ' KB';
+        }
+
         function renderSelectedPhotos(input) {
             const preview = document.getElementById(
                 `${input.id}_preview`
             );
+            if (!preview) return;
 
             preview.innerHTML = '';
 
-            Array.from(input.files ?? []).forEach(function (file) {
-                const item = document.createElement('div');
-                item.className = 'photo-preview-item';
+            const files = Array.from(input.files ?? []);
+            if (files.length === 0) return;
 
-                const image = document.createElement('img');
-                image.src = URL.createObjectURL(file);
-                image.alt = file.name;
+            files.forEach(function(file, index) {
+                const card = document.createElement('div');
+                card.className = 'd-flex align-items-center gap-3 p-2 border rounded bg-light';
+                card.style.maxWidth = '480px';
 
-                item.appendChild(image);
-                preview.appendChild(item);
+                const img = document.createElement('img');
+                img.src = URL.createObjectURL(file);
+                img.alt = file.name;
+                img.style.width = '70px';
+                img.style.height = '70px';
+                img.style.objectFit = 'cover';
+                img.style.borderRadius = '6px';
+                img.style.flexShrink = '0';
+
+                const info = document.createElement('div');
+                info.className = 'flex-grow-1 min-w-0';
+
+                const name = document.createElement('div');
+                name.className = 'fw-semibold text-truncate small text-dark';
+                name.textContent = file.name;
+                name.title = file.name;
+
+                const size = document.createElement('small');
+                size.className = 'text-muted d-block';
+                size.textContent = formatFileSize(file.size);
+
+                const btnHapus = document.createElement('button');
+                btnHapus.type = 'button';
+                btnHapus.className = 'btn btn-xs btn-outline-danger mt-1 py-0 px-2';
+                btnHapus.innerHTML = '<i class="mdi mdi-delete-outline me-1"></i> Hapus Foto';
+                btnHapus.addEventListener('click', function() {
+                    const dt = new DataTransfer();
+                    Array.from(input.files ?? []).forEach((f, i) => {
+                        if (i !== index) dt.items.add(f);
+                    });
+                    input.files = dt.files;
+                    renderSelectedPhotos(input);
+                });
+
+                info.appendChild(name);
+                info.appendChild(size);
+                info.appendChild(btnHapus);
+
+                card.appendChild(img);
+                card.appendChild(info);
+                preview.appendChild(card);
             });
         }
 
         document.querySelectorAll('.btn-file-photo')
-            .forEach(function (button) {
-                button.addEventListener('click', function () {
+            .forEach(function(button) {
+                button.addEventListener('click', function() {
                     document.getElementById(
                         this.dataset.target
                     ).click();
@@ -1789,15 +1860,23 @@
             });
 
         document.querySelectorAll('.multi-photo-input')
-            .forEach(function (input) {
-                input.addEventListener('change', function () {
+            .forEach(function(input) {
+                input.addEventListener('change', function() {
                     const selectedFiles = Array.from(this.files ?? []);
                     const existingCount = Number(
                         this.dataset.existingCount ?? 0
                     );
 
                     if (existingCount + selectedFiles.length > 10) {
-                        alert('Total foto maksimal 10.');
+                        if (typeof Swal !== 'undefined') {
+                            Swal.fire({
+                                icon: 'warning',
+                                title: 'Peringatan',
+                                text: 'Total foto maksimal 10.'
+                            });
+                        } else {
+                            alert('Total foto maksimal 10.');
+                        }
                         this.value = '';
                         renderSelectedPhotos(this);
                         return;
@@ -1807,12 +1886,32 @@
                 });
             });
 
+        const nativeCameraInnerOuter = document.getElementById('native_camera_inner_outer');
+
+        function triggerNativeCameraInnerOuter(targetInput) {
+            if (!nativeCameraInnerOuter) return;
+            nativeCameraInnerOuter.onchange = function() {
+                if (this.files && this.files.length > 0) {
+                    if (mergeFiles(targetInput, Array.from(this.files))) {
+                        renderSelectedPhotos(targetInput);
+                    }
+                }
+                this.value = '';
+            };
+            nativeCameraInnerOuter.click();
+        }
+
         document.querySelectorAll('.btn-camera-photo')
-            .forEach(function (button) {
-                button.addEventListener('click', async function () {
+            .forEach(function(button) {
+                button.addEventListener('click', async function() {
                     activePhotoInput = document.getElementById(
                         this.dataset.target
                     );
+
+                    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                        triggerNativeCameraInnerOuter(activePhotoInput);
+                        return;
+                    }
 
                     cameraModal.show();
 
@@ -1828,13 +1927,13 @@
 
                         cameraPreview.srcObject = cameraStream;
                     } catch (error) {
-                        alert('Kamera tidak dapat dibuka. Pastikan izin kamera aktif.');
                         cameraModal.hide();
+                        triggerNativeCameraInnerOuter(activePhotoInput);
                     }
                 });
             });
 
-        btnTakePhoto.addEventListener('click', function () {
+        btnTakePhoto.addEventListener('click', function() {
             if (!activePhotoInput) {
                 return;
             }
@@ -1846,11 +1945,12 @@
                 .getContext('2d')
                 .drawImage(cameraPreview, 0, 0);
 
-            cameraCanvas.toBlob(function (blob) {
+            cameraCanvas.toBlob(function(blob) {
                 const file = new File(
                     [blob],
-                    `foto-${Date.now()}.jpg`,
-                    { type: 'image/jpeg' }
+                    `foto-${Date.now()}.jpg`, {
+                        type: 'image/jpeg'
+                    }
                 );
 
                 if (mergeFiles(activePhotoInput, [file])) {
@@ -1865,7 +1965,7 @@
                 return;
             }
 
-            cameraStream.getTracks().forEach(function (track) {
+            cameraStream.getTracks().forEach(function(track) {
                 track.stop();
             });
 
@@ -1885,13 +1985,13 @@
 
         jenisKetidaksesuaianGroup
             .querySelectorAll('input[type="checkbox"]')
-            .forEach(function (checkbox) {
+            .forEach(function(checkbox) {
                 checkbox.addEventListener(
                     'change',
-                    function () {
+                    function() {
                         if (
-                            checkbox.checked
-                            && konfirmasiSelect.value !== 'Ada'
+                            checkbox.checked &&
+                            konfirmasiSelect.value !== 'Ada'
                         ) {
                             konfirmasiSelect.value = 'Ada';
                         }
@@ -1906,15 +2006,121 @@
             updateLainnyaField
         );
 
+        // ─────────────────────────────────────────────
+        // AUTO-SAVE DRAFT IN BACKGROUND
+        // ─────────────────────────────────────────────
+        let autoSaveTimer = null;
+        let isAutoSaving = false;
+        let pendingAutoSave = false;
+
+        const autoSaveIndicator = document.getElementById('autoSaveIndicator');
+
+        function setAutoSaveStatus(status) {
+            if (!autoSaveIndicator) return;
+            autoSaveIndicator.classList.remove('d-none');
+            const saving = autoSaveIndicator.querySelector('.status-saving');
+            const saved = autoSaveIndicator.querySelector('.status-saved');
+            const offline = autoSaveIndicator.querySelector('.status-offline');
+            if (saving) saving.classList.toggle('d-none', status !== 'saving');
+            if (saved) saved.classList.toggle('d-none', status !== 'saved');
+            if (offline) offline.classList.toggle('d-none', status !== 'offline');
+        }
+
+        function scheduleAutoSave() {
+            if (isSamplingLocked) return;
+
+            if (autoSaveTimer) {
+                clearTimeout(autoSaveTimer);
+            }
+
+            autoSaveTimer = setTimeout(function() {
+                executeAutoSave();
+            }, 1800);
+        }
+
+        async function executeAutoSave() {
+            if (isSamplingLocked) return;
+            if (isAutoSaving) {
+                pendingAutoSave = true;
+                return;
+            }
+
+            isAutoSaving = true;
+            setAutoSaveStatus('saving');
+
+            const formData = new FormData(form);
+            formData.set('save_mode', 'draft');
+            formData.set('is_auto_save', '1');
+
+            // Hindari upload file berulang pada background auto-save
+            formData.delete('foto_pengecekan');
+            for (const key of Array.from(formData.keys())) {
+                if (key.startsWith('foto_ketidaksesuaian[')) {
+                    formData.delete(key);
+                }
+            }
+
+            const csrfToken = form.querySelector('input[name="_token"]')?.value ?? '';
+
+            try {
+                const response = await fetch(form.action, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        Accept: 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-TOKEN': csrfToken
+                    },
+                    body: formData
+                });
+
+                if (response.ok) {
+                    setAutoSaveStatus('saved');
+                } else {
+                    setAutoSaveStatus('offline');
+                }
+            } catch (err) {
+                setAutoSaveStatus('offline');
+            } finally {
+                isAutoSaving = false;
+                if (pendingAutoSave) {
+                    pendingAutoSave = false;
+                    scheduleAutoSave();
+                }
+            }
+        }
+
+        form.addEventListener('input', function(event) {
+            if (event.target.type === 'file' || event.target.type === 'submit') return;
+            scheduleAutoSave();
+        });
+
+        form.addEventListener('change', function(event) {
+            if (event.target.type === 'file' || event.target.type === 'submit') return;
+            scheduleAutoSave();
+        });
+
         form.addEventListener(
             'submit',
-            async function (event) {
+            async function(event) {
                 event.preventDefault();
 
+                if (autoSaveTimer) {
+                    clearTimeout(autoSaveTimer);
+                }
+
                 if (isSamplingLocked) {
-                    alert(
-                        'Data sudah final. Koreksi hanya dapat dilakukan oleh Foreman.'
-                    );
+                    if (typeof Swal !== 'undefined') {
+                        Swal.fire({
+                            icon: 'warning',
+                            title: 'Data Terkunci',
+                            text: 'Data sudah final. Koreksi hanya dapat dilakukan oleh Foreman.'
+                        });
+                    } else {
+                        alert(
+                            'Data sudah final. Koreksi hanya dapat dilakukan oleh Foreman.'
+                        );
+                    }
                     return;
                 }
 
@@ -1925,8 +2131,8 @@
                     saveMode === 'final';
 
                 if (
-                    isFinal
-                    && !form.reportValidity()
+                    isFinal &&
+                    !form.reportValidity()
                 ) {
                     return;
                 }
@@ -1934,35 +2140,67 @@
 
                 if (isFinal) {
                     const totalFotoPengecekan =
-                        Number(fotoPengecekanInput.dataset.existingCount ?? 0)
-                        + fotoPengecekanInput.files.length;
+                        Number(fotoPengecekanInput.dataset.existingCount ?? 0) +
+                        fotoPengecekanInput.files.length;
 
                     if (totalFotoPengecekan < 1) {
-                        alert('Foto pengecekan wajib minimal 1 foto.');
+                        if (typeof Swal !== 'undefined') {
+                            Swal.fire({
+                                icon: 'warning',
+                                title: 'Validasi Foto',
+                                text: 'Foto pengecekan wajib minimal 1 foto.'
+                            });
+                        } else {
+                            alert('Foto pengecekan wajib minimal 1 foto.');
+                        }
                         return;
                     }
 
                     if (konfirmasiSelect.value === 'Ada') {
                         if (getCheckedKetidaksesuaianCount() < 1) {
-                            alert('Pilih minimal satu jenis ketidaksesuaian.');
+                            if (typeof Swal !== 'undefined') {
+                                Swal.fire({
+                                    icon: 'warning',
+                                    title: 'Validasi Ketidaksesuaian',
+                                    text: 'Pilih minimal satu jenis ketidaksesuaian.'
+                                });
+                            } else {
+                                alert('Pilih minimal satu jenis ketidaksesuaian.');
+                            }
                             return;
                         }
 
                         if (
-                            lainnyaCheckbox.checked
-                            && lainnyaInput.value.trim() === ''
+                            lainnyaCheckbox.checked &&
+                            lainnyaInput.value.trim() === ''
                         ) {
-                            alert('Jenis ketidaksesuaian lainnya wajib diisi.');
+                            if (typeof Swal !== 'undefined') {
+                                Swal.fire({
+                                    icon: 'warning',
+                                    title: 'Validasi Ketidaksesuaian',
+                                    text: 'Jenis ketidaksesuaian lainnya wajib diisi.'
+                                });
+                            } else {
+                                alert('Jenis ketidaksesuaian lainnya wajib diisi.');
+                            }
                             lainnyaInput.focus();
                             return;
                         }
 
                         const totalFotoKetidaksesuaian =
-                            Number(fotoKetidaksesuaianInput.dataset.existingCount ?? 0)
-                            + fotoKetidaksesuaianInput.files.length;
+                            Number(fotoKetidaksesuaianInput.dataset.existingCount ?? 0) +
+                            fotoKetidaksesuaianInput.files.length;
 
                         if (totalFotoKetidaksesuaian < 1) {
-                            alert('Foto ketidaksesuaian wajib minimal 1 foto.');
+                            if (typeof Swal !== 'undefined') {
+                                Swal.fire({
+                                    icon: 'warning',
+                                    title: 'Validasi Foto',
+                                    text: 'Foto ketidaksesuaian wajib minimal 1 foto.'
+                                });
+                            } else {
+                                alert('Foto ketidaksesuaian wajib minimal 1 foto.');
+                            }
                             return;
                         }
                     }
@@ -1970,7 +2208,7 @@
 
                 document
                     .querySelectorAll('.save-button')
-                    .forEach(function (button) {
+                    .forEach(function(button) {
                         button.disabled = true;
                     });
                 submitButton.innerHTML = `
@@ -1996,16 +2234,13 @@
                         )?.value ?? '';
 
                     const response = await fetch(
-                        form.action,
-                        {
+                        form.action, {
                             method: 'POST',
                             credentials: 'same-origin',
                             headers: {
                                 Accept: 'application/json',
-                                'X-Requested-With':
-                                    'XMLHttpRequest',
-                                'X-CSRF-TOKEN':
-                                    csrfToken
+                                'X-Requested-With': 'XMLHttpRequest',
+                                'X-CSRF-TOKEN': csrfToken
                             },
                             body: formData
                         }
@@ -2030,37 +2265,45 @@
                             const firstMessage =
                                 Object.values(
                                     result.errors ?? {}
-                                ).flat()[0]
-                                ?? 'Validasi gagal.';
+                                ).flat()[0] ??
+                                'Validasi gagal.';
 
                             throw new Error(firstMessage);
                         }
 
                         throw new Error(
-                            result.message
-                            ?? 'Data gagal disimpan.'
+                            result.message ??
+                            'Data gagal disimpan.'
                         );
                     }
 
+                    setAutoSaveStatus('saved');
                     showAlert(
                         'success',
                         result.message
                     );
 
-                    setTimeout(function () {
+                    setTimeout(function() {
                         window.location.href =
                             result.redirect_url;
                     }, 1000);
                 } catch (error) {
                     showAlert(
                         'danger',
-                        error.message
-                        ?? 'Terjadi kesalahan.'
+                        error.message ??
+                        'Terjadi kesalahan.'
                     );
+                    if (typeof Swal !== 'undefined') {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Tidak dapat disimpan',
+                            text: error.message ?? 'Terjadi kesalahan saat menyimpan data.'
+                        });
+                    }
                 } finally {
                     document
                         .querySelectorAll('.save-button')
-                        .forEach(function (button) {
+                        .forEach(function(button) {
                             button.disabled = false;
                         });
 
@@ -2095,10 +2338,605 @@
             jumlahSampelInput.value
         );
 
+        // --- EXCEL / SAP COPY & PASTE FOR INNER / OUTER ---
+        const innerOuterFieldOrder = [
+            'berat_gross',
+            'inside_core',
+            'lebar',
+            'pitch',
+            'thickness',
+            'bonding_strength',
+            'sealing_strength',
+            'laminasi',
+            'stability_test',
+            'design',
+            'warna',
+            'tulisan'
+        ];
+
+        function syncSamplesFromDOM() {
+            const rows = sampleRows.querySelectorAll('tr');
+            rows.forEach((row, idx) => {
+                if (!samples[idx]) samples[idx] = {};
+                innerOuterFieldOrder.forEach(f => {
+                    const inp = row.querySelector(`[name="samples[${idx}][${f}]"]`);
+                    if (inp) {
+                        if (inp.type === 'radio') {
+                            const checked = row.querySelector(`[name="samples[${idx}][${f}]"]:checked`);
+                            if (checked) samples[idx][f] = checked.value;
+                        } else {
+                            samples[idx][f] = inp.value;
+                        }
+                    }
+                });
+            });
+        }
+
+        function copyInnerOuterToSap() {
+            const rows = sampleRows.querySelectorAll('tr');
+            if (!rows.length) {
+                if (typeof Swal !== 'undefined') {
+                    Swal.fire({
+                        toast: true,
+                        position: 'top-end',
+                        icon: 'warning',
+                        title: 'Tidak ada data sampel untuk disalin.',
+                        showConfirmButton: false,
+                        timer: 2000
+                    });
+                }
+                return;
+            }
+
+            let lines = [];
+            rows.forEach((row, idx) => {
+                let rowValues = [];
+                innerOuterFieldOrder.forEach(f => {
+                    const inp = row.querySelector(`[name="samples[${idx}][${f}]"]`);
+                    if (inp) {
+                        if (inp.type === 'radio') {
+                            const checked = row.querySelector(`[name="samples[${idx}][${f}]"]:checked`);
+                            rowValues.push(checked ? checked.value : '');
+                        } else {
+                            rowValues.push(inp.value !== undefined ? inp.value : '');
+                        }
+                    } else {
+                        rowValues.push('');
+                    }
+                });
+                lines.push(rowValues.join('\t'));
+            });
+
+            const textToCopy = lines.join('\n');
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(textToCopy).then(() => {
+                    if (typeof Swal !== 'undefined') {
+                        Swal.fire({
+                            toast: true,
+                            position: 'top-end',
+                            icon: 'success',
+                            title: `Berhasil menyalin ${lines.length} baris data ke clipboard!`,
+                            showConfirmButton: false,
+                            timer: 2000
+                        });
+                    }
+                }).catch(() => fallbackCopyInnerOuter(textToCopy, lines.length));
+            } else {
+                fallbackCopyInnerOuter(textToCopy, lines.length);
+            }
+        }
+
+        function fallbackCopyInnerOuter(text, count) {
+            const tempTa = document.createElement('textarea');
+            tempTa.value = text;
+            tempTa.style.position = 'fixed';
+            tempTa.style.opacity = '0';
+            document.body.appendChild(tempTa);
+            tempTa.select();
+            try {
+                document.execCommand('copy');
+                if (typeof Swal !== 'undefined') {
+                    Swal.fire({
+                        toast: true,
+                        position: 'top-end',
+                        icon: 'success',
+                        title: `Berhasil menyalin ${count} baris data ke clipboard!`,
+                        showConfirmButton: false,
+                        timer: 2000
+                    });
+                }
+            } catch (e) {
+                if (typeof Swal !== 'undefined') {
+                    Swal.fire({
+                        toast: true,
+                        position: 'top-end',
+                        icon: 'error',
+                        title: 'Gagal menyalin data.',
+                        showConfirmButton: false,
+                        timer: 2000
+                    });
+                }
+            }
+            document.body.removeChild(tempTa);
+        }
+
+        // ─────────────────────────────────────────────
+        // SAP / EXCEL COPY-PASTE & CELL SELECTION (INNER/OUTER)
+        // ─────────────────────────────────────────────
+        let tableSelection = null;
+        let lastMultiSelection = null;
+        let isMouseDragging = false;
+        let selectionAnchor = null;
+
+        function getInnerOuterCellCoords(el) {
+            if (!el) return null;
+            const target = el.nodeType === 3 ? el.parentElement : el;
+            const tr = target.closest('tr');
+            if (!tr || tr.parentElement !== sampleRows) return null;
+            const row = Array.from(sampleRows.children).indexOf(tr);
+            if (row === -1) return null;
+
+            const td = target.closest('td');
+            if (!td) return null;
+            const col = td.cellIndex - 1; // 0 is sample-number, 1 is col 0 (berat_gross), etc.
+            return { row, col, td };
+        }
+
+        function getInnerOuterCellTd(row, col) {
+            const trList = sampleRows.children;
+            if (row < 0 || row >= trList.length) return null;
+            const tr = trList[row];
+            if (!tr) return null;
+            return tr.children[col + 1] || null;
+        }
+
+        function setInnerOuterSelection(startRow, startCol, endRow, endCol) {
+            const totalRows = sampleRows.children.length;
+            const totalCols = innerOuterFieldOrder.length;
+            if (totalRows === 0 || totalCols === 0) return;
+
+            const sRow = Math.max(0, Math.min(startRow, totalRows - 1));
+            const eRow = Math.max(0, Math.min(endRow, totalRows - 1));
+            const sCol = Math.max(0, Math.min(startCol, totalCols - 1));
+            const eCol = Math.max(0, Math.min(endCol, totalCols - 1));
+
+            tableSelection = {
+                startRow: sRow,
+                startCol: sCol,
+                endRow: eRow,
+                endCol: eCol,
+                minRow: Math.min(sRow, eRow),
+                maxRow: Math.max(sRow, eRow),
+                minCol: Math.min(sCol, eCol),
+                maxCol: Math.max(sCol, eCol)
+            };
+
+            if (tableSelection.minRow !== tableSelection.maxRow || tableSelection.minCol !== tableSelection.maxCol) {
+                lastMultiSelection = { ...tableSelection };
+            }
+            renderInnerOuterSelection();
+        }
+
+        function clearInnerOuterSelection() {
+            tableSelection = null;
+            lastMultiSelection = null;
+            const selected = sampleRows.querySelectorAll('.cell-selected, .cell-selected-top, .cell-selected-bottom, .cell-selected-left, .cell-selected-right');
+            selected.forEach(td => td.classList.remove('cell-selected', 'cell-selected-top', 'cell-selected-bottom', 'cell-selected-left', 'cell-selected-right'));
+        }
+
+        function renderInnerOuterSelection() {
+            const selected = sampleRows.querySelectorAll('.cell-selected, .cell-selected-top, .cell-selected-bottom, .cell-selected-left, .cell-selected-right');
+            selected.forEach(td => td.classList.remove('cell-selected', 'cell-selected-top', 'cell-selected-bottom', 'cell-selected-left', 'cell-selected-right'));
+
+            if (!tableSelection) return;
+            const { minRow, maxRow, minCol, maxCol } = tableSelection;
+            const isMulti = (minRow !== maxRow || minCol !== maxCol);
+            if (!isMulti) return;
+
+            for (let r = minRow; r <= maxRow; r++) {
+                for (let c = minCol; c <= maxCol; c++) {
+                    const td = getInnerOuterCellTd(r, c);
+                    if (td) {
+                        td.classList.add('cell-selected');
+                        if (r === minRow) td.classList.add('cell-selected-top');
+                        if (r === maxRow) td.classList.add('cell-selected-bottom');
+                        if (c === minCol) td.classList.add('cell-selected-left');
+                        if (c === maxCol) td.classList.add('cell-selected-right');
+                    }
+                }
+            }
+        }
+
+        function clearSelectedCellsContent() {
+            if (!tableSelection) return;
+            const { minRow, maxRow, minCol, maxCol } = tableSelection;
+            const trList = sampleRows.children;
+
+            for (let r = minRow; r <= maxRow; r++) {
+                const tr = trList[r];
+                if (!tr) continue;
+                for (let c = minCol; c <= maxCol; c++) {
+                    const fieldName = innerOuterFieldOrder[c];
+                    if (!fieldName) continue;
+
+                    if (['laminasi', 'stability_test', 'design', 'warna', 'tulisan'].includes(fieldName)) {
+                        const radios = tr.querySelectorAll(`input[name="samples[${r}][${fieldName}]"]`);
+                        radios.forEach(radio => { radio.checked = false; });
+                        tr.querySelector(`input[name="samples[${r}][${fieldName}]"]`)?.closest('.option-radio-group')?.querySelectorAll('.option-radio').forEach(lbl => lbl.classList.remove('is-selected'));
+                        if (samples[r]) samples[r][fieldName] = '';
+                    } else {
+                        const input = tr.querySelector(`input[name="samples[${r}][${fieldName}]"]`);
+                        if (input) {
+                            input.value = '';
+                            input.dispatchEvent(new Event('input', { bubbles: true }));
+                            if (samples[r]) samples[r][fieldName] = '';
+                        }
+                    }
+                }
+            }
+            syncSamplesFromDOM();
+        }
+
+        function applyPastedInnerOuterData(rawText, explicitStartRow = null, explicitStartCol = null) {
+            if (!rawText || !rawText.trim()) return;
+
+            let lines = rawText.split(/\r?\n/).filter(l => l.trim().length > 0);
+            if (!lines.length) return;
+
+            let rawRows = lines.map(line => {
+                if (line.includes('\t')) {
+                    return line.split('\t').map(c => c.replace(/^["']|["']$/g, '').trim());
+                }
+                if (line.includes(';')) {
+                    return line.split(';').map(c => c.replace(/^["']|["']$/g, '').trim());
+                }
+                if (/\s{2,}/.test(line.trim())) {
+                    return line.trim().split(/\s{2,}/).map(c => c.replace(/^["']|["']$/g, '').trim());
+                }
+                return [line.trim()];
+            });
+
+            // Strip edge empty cols
+            if (rawRows.every(r => r.length > 1 && r[0] === '')) rawRows = rawRows.map(r => r.slice(1));
+            if (rawRows.every(r => r.length > 1 && r[r.length - 1] === '')) rawRows = rawRows.map(r => r.slice(0, -1));
+
+            // Determine starting coords
+            let startRowIdx = 0;
+            let startColIdx = 0;
+
+            if (explicitStartRow !== null) {
+                startRowIdx = Math.max(0, explicitStartRow);
+                startColIdx = explicitStartCol !== null ? Math.max(0, explicitStartCol) : 0;
+            } else if (tableSelection) {
+                startRowIdx = tableSelection.minRow;
+                startColIdx = tableSelection.minCol;
+            } else {
+                const activeCoords = getInnerOuterCellCoords(document.activeElement);
+                if (activeCoords && activeCoords.col >= 0) {
+                    startRowIdx = activeCoords.row;
+                    startColIdx = activeCoords.col;
+                }
+            }
+
+            // Detect header
+            const headerKeywords = ['berat', 'inside', 'core', 'lebar', 'pitch', 'thickness', 'bonding', 'sealing', 'laminasi', 'stability', 'design', 'warna', 'tulisan', 'no', 'sampel'];
+            const firstRowText = rawRows[0].join(' ').toLowerCase();
+            if (rawRows.length > 1 && headerKeywords.some(kw => firstRowText.includes(kw))) {
+                rawRows = rawRows.slice(1);
+            }
+
+            // Skip sample no if present in col 0
+            if (startColIdx === 0 && rawRows.length > 0) {
+                const firstCell = rawRows[0][0];
+                if (/^\d+$/.test(firstCell) && (rawRows.length === 1 || /^\d+$/.test(rawRows[1][0]))) {
+                    if (rawRows[0].length > innerOuterFieldOrder.length || (parseInt(rawRows[0][0]) === 1 && parseInt(rawRows[1]?.[0] || 2) === 2)) {
+                        rawRows = rawRows.map(r => r.slice(1));
+                    }
+                }
+            }
+
+            // Expand table rows if needed
+            const neededTotal = startRowIdx + rawRows.length;
+            const currentTotal = parseInt(jumlahSampelInput.value || 1);
+            if (neededTotal > currentTotal && neededTotal <= 50) {
+                jumlahSampelInput.value = neededTotal;
+                buildSampleRows(neededTotal);
+            }
+
+            const trList = sampleRows.querySelectorAll('tr');
+            let appliedCount = 0;
+            let maxColsPasted = 1;
+
+            const hasMultiCellSelection = tableSelection && (tableSelection.minRow !== tableSelection.maxRow || tableSelection.minCol !== tableSelection.maxCol);
+
+            if (hasMultiCellSelection && rawRows.length === 1 && rawRows[0].length === 1) {
+                // Replicate single value
+                const singleVal = rawRows[0][0];
+                const { minRow, maxRow, minCol, maxCol } = tableSelection;
+
+                for (let r = minRow; r <= maxRow; r++) {
+                    if (r >= trList.length) break;
+                    const tr = trList[r];
+                    for (let c = minCol; c <= maxCol; c++) {
+                        if (c >= innerOuterFieldOrder.length) break;
+                        const fieldName = innerOuterFieldOrder[c];
+                        applyValueToInnerOuterCell(tr, r, c, fieldName, singleVal);
+                        appliedCount++;
+                    }
+                }
+            } else {
+                rawRows.forEach((rowVals, rOffset) => {
+                    const targetRowIdx = startRowIdx + rOffset;
+                    if (targetRowIdx >= trList.length) return;
+                    const tr = trList[targetRowIdx];
+
+                    maxColsPasted = Math.max(maxColsPasted, rowVals.length);
+
+                    rowVals.forEach((cellVal, cOffset) => {
+                        const targetColIdx = startColIdx + cOffset;
+                        if (targetColIdx >= innerOuterFieldOrder.length) return;
+                        const fieldName = innerOuterFieldOrder[targetColIdx];
+
+                        applyValueToInnerOuterCell(tr, targetRowIdx, targetColIdx, fieldName, cellVal);
+                        appliedCount++;
+                    });
+                });
+
+                // Set selection on the newly pasted block
+                const endRow = Math.min(trList.length - 1, startRowIdx + rawRows.length - 1);
+                const endCol = Math.min(innerOuterFieldOrder.length - 1, startColIdx + maxColsPasted - 1);
+                setInnerOuterSelection(startRowIdx, startColIdx, endRow, endCol);
+            }
+
+            syncSamplesFromDOM();
+
+            if (appliedCount > 0) {
+                if (typeof Swal !== 'undefined') {
+                    Swal.fire({
+                        toast: true,
+                        position: 'top-end',
+                        icon: 'success',
+                        title: `Berhasil menempelkan ${appliedCount} nilai dari Excel / SAP`,
+                        showConfirmButton: false,
+                        timer: 2000
+                    });
+                }
+            }
+        }
+
+        function applyValueToInnerOuterCell(tr, rowIdx, colIdx, fieldName, cellVal) {
+            if (!tr || !fieldName) return;
+            let val = (cellVal || '').toString().trim();
+
+            if (!samples[rowIdx]) samples[rowIdx] = {};
+
+            const isRadio = ['laminasi', 'stability_test', 'design', 'warna', 'tulisan'].includes(fieldName);
+
+            if (isRadio) {
+                const cleanUpper = val.toUpperCase();
+                let targetVal = null;
+                if (['OK', 'SESUAI', 'PASS', '1', 'TRUE', 'BAGUS', 'STANDAR', 'YA'].includes(cleanUpper)) {
+                    targetVal = 'OK';
+                } else if (['NG', 'NOK', 'REJECT', '0', 'FALSE', 'TIDAK'].includes(cleanUpper)) {
+                    targetVal = 'NG';
+                }
+                if (targetVal) {
+                    const radio = tr.querySelector(`input[name="samples[${rowIdx}][${fieldName}]"][value="${targetVal}"]`);
+                    if (radio) {
+                        radio.checked = true;
+                        radio.dispatchEvent(new Event('change', { bubbles: true }));
+                        const grp = radio.closest('.option-radio-group');
+                        if (grp) {
+                            grp.querySelectorAll('.option-radio').forEach(lbl => lbl.classList.remove('is-selected'));
+                            radio.closest('.option-radio')?.classList.add('is-selected');
+                            grp.classList.remove('paste-highlight');
+                            void grp.offsetWidth;
+                            grp.classList.add('paste-highlight');
+                        }
+                        samples[rowIdx][fieldName] = targetVal;
+                    }
+                }
+            } else {
+                const input = tr.querySelector(`input[name="samples[${rowIdx}][${fieldName}]"]`);
+                if (input) {
+                    const isNumeric = ['berat_gross', 'inside_core', 'lebar', 'thickness', 'bonding_strength', 'sealing_strength'].includes(fieldName);
+                    const cleanVal = isNumeric ? val.replace(',', '.') : val;
+                    input.value = cleanVal;
+                    input.dispatchEvent(new Event('input', { bubbles: true }));
+                    input.classList.remove('paste-highlight');
+                    void input.offsetWidth;
+                    input.classList.add('paste-highlight');
+                    samples[rowIdx][fieldName] = cleanVal;
+                }
+            }
+        }
+
+        // ─────────────────────────────────────────────
+        // MOUSE DRAG & HEADER COLUMN SELECTION EVENTS
+        // ─────────────────────────────────────────────
+        const inspectionTable = document.querySelector('.inspection-table');
+
+        if (inspectionTable) {
+            // 1. Column header click or drag to block columns
+            inspectionTable.querySelectorAll('thead th.th-col').forEach(th => {
+                th.addEventListener('mousedown', function (e) {
+                    if (e.which !== 1) return;
+                    const colAttr = this.dataset.col;
+                    const totalRows = sampleRows.children.length;
+                    const totalCols = innerOuterFieldOrder.length;
+
+                    if (colAttr === 'all') {
+                        selectionAnchor = { type: 'all', col: 0 };
+                        setInnerOuterSelection(0, 0, totalRows - 1, totalCols - 1);
+                    } else {
+                        const col = parseInt(colAttr);
+                        if (!isNaN(col)) {
+                            selectionAnchor = { type: 'col', col };
+                            isMouseDragging = true;
+                            setInnerOuterSelection(0, col, totalRows - 1, col);
+                        }
+                    }
+                });
+
+                th.addEventListener('mouseenter', function () {
+                    if (!isMouseDragging || !selectionAnchor || selectionAnchor.type !== 'col') return;
+                    const colAttr = this.dataset.col;
+                    const totalRows = sampleRows.children.length;
+                    const col = parseInt(colAttr);
+                    if (!isNaN(col)) {
+                        setInnerOuterSelection(0, selectionAnchor.col, totalRows - 1, col);
+                    }
+                });
+            });
+
+            // 2. Sample row number click to block row
+            sampleRows.addEventListener('mousedown', function (e) {
+                if (e.which !== 1) return;
+                const td = e.target.closest('td');
+                if (!td) return;
+
+                const totalCols = innerOuterFieldOrder.length;
+
+                if (td.classList.contains('sample-number')) {
+                    const tr = td.closest('tr');
+                    const row = Array.from(sampleRows.children).indexOf(tr);
+                    if (row !== -1) {
+                        selectionAnchor = { type: 'row', row };
+                        isMouseDragging = true;
+                        setInnerOuterSelection(row, 0, row, totalCols - 1);
+                    }
+                    return;
+                }
+
+                // Data cell click / drag
+                const coords = getInnerOuterCellCoords(td);
+                if (!coords || coords.col < 0) return;
+
+                if (e.target.closest('.option-radio, input')) {
+                    if (tableSelection && coords.row >= tableSelection.minRow && coords.row <= tableSelection.maxRow && coords.col >= tableSelection.minCol && coords.col <= tableSelection.maxCol) {
+                        return;
+                    }
+                }
+
+                if (e.shiftKey && selectionAnchor && selectionAnchor.type === 'cell') {
+                    e.preventDefault();
+                    setInnerOuterSelection(selectionAnchor.row, selectionAnchor.col, coords.row, coords.col);
+                } else {
+                    selectionAnchor = { type: 'cell', ...coords };
+                    isMouseDragging = true;
+                    setInnerOuterSelection(coords.row, coords.col, coords.row, coords.col);
+                }
+            });
+
+            sampleRows.addEventListener('mouseenter', function (e) {
+                if (!isMouseDragging || !selectionAnchor) return;
+                const td = e.target.closest('td');
+                if (!td) return;
+
+                const coords = getInnerOuterCellCoords(td);
+                if (!coords || coords.col < 0) return;
+
+                if (selectionAnchor.type === 'col') {
+                    const totalRows = sampleRows.children.length;
+                    setInnerOuterSelection(0, selectionAnchor.col, totalRows - 1, coords.col);
+                } else if (selectionAnchor.type === 'row') {
+                    const totalCols = innerOuterFieldOrder.length;
+                    setInnerOuterSelection(selectionAnchor.row, 0, coords.row, totalCols - 1);
+                } else if (selectionAnchor.type === 'cell') {
+                    setInnerOuterSelection(selectionAnchor.row, selectionAnchor.col, coords.row, coords.col);
+                }
+            }, true);
+        }
+
+        document.addEventListener('mouseup', function () {
+            isMouseDragging = false;
+        });
+
+        // Deselect if clicking outside table
+        document.addEventListener('mousedown', function (e) {
+            if (e.target.closest('.inspection-table, .swal2-container')) return;
+            clearInnerOuterSelection();
+        });
+
+        // Keyboard navigation (Ctrl+A, Delete, Backspace, Escape, Shift+Arrows)
+        document.addEventListener('keydown', function (e) {
+            const insideTable = e.target.closest && e.target.closest('.inspection-table');
+            const hasSelection = tableSelection !== null;
+            if (!insideTable && !hasSelection) return;
+
+            const totalRows = sampleRows.children.length;
+            const totalCols = innerOuterFieldOrder.length;
+
+            if ((e.ctrlKey || e.metaKey) && (e.key === 'a' || e.key === 'A') && insideTable) {
+                e.preventDefault();
+                selectionAnchor = { type: 'cell', row: 0, col: 0 };
+                setInnerOuterSelection(0, 0, totalRows - 1, totalCols - 1);
+                return;
+            }
+
+            if ((e.key === 'Delete' || e.key === 'Backspace') && tableSelection && (tableSelection.minRow !== tableSelection.maxRow || tableSelection.minCol !== tableSelection.maxCol)) {
+                if (e.target.tagName !== 'INPUT' || (e.target.selectionStart === 0 && e.target.selectionEnd === e.target.value.length)) {
+                    e.preventDefault();
+                    clearSelectedCellsContent();
+                    return;
+                }
+            }
+
+            if (e.key === 'Escape' && tableSelection) {
+                clearInnerOuterSelection();
+                return;
+            }
+
+            if (e.shiftKey && ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+                e.preventDefault();
+                const coords = getInnerOuterCellCoords(e.target) || (tableSelection ? { row: tableSelection.startRow, col: tableSelection.startCol } : { row: 0, col: 0 });
+                if (!selectionAnchor || selectionAnchor.type !== 'cell') {
+                    selectionAnchor = { type: 'cell', row: coords.row, col: coords.col };
+                }
+                let endRow = tableSelection ? tableSelection.endRow : coords.row;
+                let endCol = tableSelection ? tableSelection.endCol : coords.col;
+
+                if (e.key === 'ArrowDown') endRow = Math.min(totalRows - 1, endRow + 1);
+                if (e.key === 'ArrowUp') endRow = Math.max(0, endRow - 1);
+                if (e.key === 'ArrowRight') endCol = Math.min(totalCols - 1, endCol + 1);
+                if (e.key === 'ArrowLeft') endCol = Math.max(0, endCol - 1);
+
+                setInnerOuterSelection(selectionAnchor.row, selectionAnchor.col, endRow, endCol);
+                return;
+            }
+        });
+
+        // ─────────────────────────────────────────────
+        // GLOBAL CAPTURING PASTE LISTENER (Ctrl+V)
+        // ─────────────────────────────────────────────
+        window.addEventListener('paste', function (e) {
+            if (isSamplingLocked) return;
+
+            if (e.target && e.target.closest && e.target.closest('.modal')) return;
+
+            const insideTable = e.target && e.target.closest && e.target.closest('.inspection-table');
+            const hasSelection = (tableSelection !== null);
+
+            if (!insideTable && !hasSelection) return;
+
+            const clipboardData = (e.clipboardData || window.clipboardData);
+            if (!clipboardData) return;
+            const text = clipboardData.getData('text/plain') || clipboardData.getData('text') || '';
+            if (!text || !text.trim()) return;
+
+            e.preventDefault();
+            e.stopPropagation();
+
+            applyPastedInnerOuterData(text);
+        }, true);
+
         updateKetidaksesuaianFields();
 
         setupKeyboardNavigation(form);
     });
 </script>
+
+@include('app.rmpm.partials.pm-table-block-fill', ['isLocked' => $isLocked])
+@include('app.rmpm.partials.pm-sampling-modals', ['isLocked' => $isLocked])
 
 @endsection

@@ -366,6 +366,21 @@ class PackagingInnerOuterController extends Controller
                 $packagingIncoming->jumlah_sampel,
         ]);
 
+        if ($request->has('samples') && is_array($request->samples)) {
+            $normalizedSamples = $request->samples;
+            foreach ($normalizedSamples as &$s) {
+                if (is_array($s)) {
+                    foreach (['berat_gross', 'inside_core', 'lebar', 'thickness', 'bonding_strength', 'sealing_strength'] as $f) {
+                        if (isset($s[$f]) && is_string($s[$f])) {
+                            $s[$f] = str_replace(',', '.', trim($s[$f]));
+                        }
+                    }
+                }
+            }
+            unset($s);
+            $request->merge(['samples' => $normalizedSamples]);
+        }
+
         $rules = [
             'save_mode' => [
                 'required',
@@ -535,7 +550,7 @@ class PackagingInnerOuterController extends Controller
             'foto_pengecekan.*' => [
                 'image',
                 'mimes:jpg,jpeg,png,webp',
-                'max:2048',
+                'max:20480',
             ],
 
             'foto_ketidaksesuaian' => [
@@ -547,7 +562,7 @@ class PackagingInnerOuterController extends Controller
             'foto_ketidaksesuaian.*' => [
                 'image',
                 'mimes:jpg,jpeg,png,webp',
-                'max:2048',
+                'max:20480',
             ],
 
             'keterangan' => [
@@ -907,7 +922,14 @@ class PackagingInnerOuterController extends Controller
                 $sampling->save();
 
                 if (! $isFinal) {
+                    if (! $request->boolean('is_auto_save')) {
+                        $packagingIncoming->update(['waktu_sampling' => now()]);
+                    }
                     return $sampling;
+                }
+
+                if (empty($packagingIncoming->waktu_sampling)) {
+                    $packagingIncoming->update(['waktu_sampling' => now()]);
                 }
 
                 $sudahSamplingId =
@@ -967,8 +989,8 @@ class PackagingInnerOuterController extends Controller
             'redirect_url' =>
                 $isFinal
                     ? route(
-                        'rmpm.pm.inner-outer.resume',
-                        $packagingIncoming
+                        'doc-pm.index',
+                        ['id' => $packagingIncoming->id, 'type' => 'inner']
                     )
                     : route(
                         'rmpm.pm.inner-outer.sampling',
@@ -980,49 +1002,11 @@ class PackagingInnerOuterController extends Controller
 
     public function resume(
         PackagingIncoming $packagingIncoming
-    ): View {
-        $packagingIncoming->load([
-            'jenisIncoming',
-            'jenisMaterial',
-            'supplier',
-            'samplingStatus',
+    ) {
+        return redirect()->route('doc-pm.index', [
+            'id' => $packagingIncoming->id,
+            'type' => 'inner',
         ]);
-
-        $allowedJenis = [
-            'Inner',
-            'Outer',
-            'Inner / Outer',
-            'Outers',
-        ];
-
-        abort_unless(
-            in_array(
-                $packagingIncoming->jenisIncoming?->nama,
-                $allowedJenis,
-                true
-            ),
-            404,
-            'Data incoming bukan kategori Inner atau Outer.'
-        );
-
-        $sampling = PackagingInnerOuterSampling::query()
-            ->where(
-                'packaging_incoming_id',
-                $packagingIncoming->id
-            )
-            ->where(
-                'status_proses',
-                'final'
-            )
-            ->firstOrFail();
-
-        return view(
-            'app.rmpm.inner-outer-resume',
-            compact(
-                'packagingIncoming',
-                'sampling'
-            )
-        );
     }
 
     public function getQRCode(
@@ -1067,8 +1051,8 @@ class PackagingInnerOuterController extends Controller
 
         $qrText = $sampling
             ? route(
-                'rmpm.pm.inner-outer.resume',
-                $packagingIncoming
+                'doc-pm.index',
+                ['id' => $packagingIncoming->id, 'type' => 'inner']
             )
             : route(
                 'rmpm.pm.inner-outer.sampling',
@@ -1110,7 +1094,7 @@ class PackagingInnerOuterController extends Controller
     private function isForeman(): bool
     {
         return auth()->check()
-            && auth()->user()?->role === 'Foreman';
+            && in_array(auth()->user()?->role, ['Head Of Dapartement', 'Supervisor', 'Foreman'], true);
     }
 
     private function ensureFinalCanBeChanged(
@@ -1122,7 +1106,7 @@ class PackagingInnerOuterController extends Controller
         ) {
             abort(
                 403,
-                'Data sampling yang sudah final hanya dapat dikoreksi oleh Foreman.'
+                'Data sampling yang sudah final hanya dapat dikoreksi oleh Foreman, Supervisor, atau Head Of Dapartement.'
             );
         }
     }

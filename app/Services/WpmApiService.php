@@ -2,67 +2,27 @@
 
 namespace App\Services;
 
-use Illuminate\Support\Facades\Http;
-
 class WpmApiService
 {
-    private string $masterBarangUrl;
+    private WarehouseApiService $warehouseService;
 
-    public function __construct()
+    public function __construct(?WarehouseApiService $warehouseService = null)
     {
-        $this->masterBarangUrl = env(
-            'WPM_API_URL',
-            'http://10.11.10.130:8087/api/wpm/master-barang'
-        );
+        $this->warehouseService = $warehouseService ?? app(WarehouseApiService::class);
     }
 
     public function getMasterBarang(?string $query = null): array
     {
-        $queryParams = [];
-        $trimmedQuery = trim((string) $query);
+        return $this->warehouseService->getMasterBarang($query);
+    }
 
-        if ($trimmedQuery !== '') {
-            $queryParams['q'] = $trimmedQuery;
-        }
+    public function getVehicleBySpb(string $noSpb): array
+    {
+        return $this->warehouseService->getVehicleBySpb($noSpb);
+    }
 
-        $cacheKey = 'wpm_master_barang_' . md5(json_encode($queryParams));
-
-        try {
-            $response = Http::timeout(8)
-                ->withOptions([
-                    'proxy' => '',
-                    'curl' => [
-                        CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4,
-                    ],
-                ])
-                ->get($this->masterBarangUrl, $queryParams);
-
-            $response->throw();
-
-            $payload = $response->json();
-
-            $data = [];
-            if (isset($payload['data']['data']) && is_array($payload['data']['data'])) {
-                $data = $payload['data']['data'];
-            } elseif (isset($payload['data']) && is_array($payload['data'])) {
-                $data = $payload['data'];
-            } elseif (is_array($payload)) {
-                $data = $payload;
-            }
-
-            if (!empty($data)) {
-                cache()->put($cacheKey, $data, now()->addMinutes(15));
-            }
-
-            return $data;
-        } catch (\Throwable $exception) {
-            $cached = cache()->get($cacheKey);
-
-            if (!empty($cached) && is_array($cached)) {
-                return $cached;
-            }
-
-            throw $exception;
-        }
+    public function getVehiclesBySpbList(?string $area = null): array
+    {
+        return $this->warehouseService->getVehiclesBySpbList($area);
     }
 }

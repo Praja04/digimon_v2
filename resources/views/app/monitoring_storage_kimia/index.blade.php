@@ -156,7 +156,8 @@
             // Inisialisasi DataTable
             var table = $('#datatable').DataTable({
                 processing: true,
-                serverSide: true,
+                serverSide: false,
+                deferRender: true,
                 ajax: {
                     url: "{{ route('monitoring-storage-kimia.index') }}",
                     data: function(d) {

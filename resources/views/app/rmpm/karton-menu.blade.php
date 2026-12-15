@@ -1,4 +1,4 @@
-﻿@extends('layouts.component.main')
+@extends('layouts.component.main')
 
 @section('title')
     Menu Karton
@@ -279,20 +279,34 @@
                                                     }}
                                                 </td>
 
-                                                <td>
+                                                <td class="text-nowrap">
                                                     @if ($sudahSampling)
 
-                                                        <a
-                                                            href="{{ route(
-                                                                'rmpm.pm.karton.display',
-                                                                $incoming
-                                                            ) }}"
-                                                            class="btn btn-success btn-sm"
-                                                            title="Buka menu pemeriksaan Karton"
-                                                        >
-                                                            <i class="mdi mdi-view-dashboard-outline me-1"></i>
-                                                            Menu Pemeriksaan
-                                                        </a>
+                                                        <div class="d-inline-flex align-items-center flex-nowrap gap-1">
+                                                            <a
+                                                                href="{{ route(
+                                                                    'doc-pm.index',
+                                                                    ['id' => $incoming->id, 'type' => 'karton']
+                                                                ) }}"
+                                                                class="btn btn-success btn-sm d-inline-flex align-items-center gap-1 text-nowrap"
+                                                                title="Export / Form Laporan PM"
+                                                            >
+                                                                <i class="mdi mdi-file-document-outline"></i>
+                                                                <span>Export</span>
+                                                            </a>
+
+                                                            <a
+                                                                href="{{ route(
+                                                                    'rmpm.pm.karton.display',
+                                                                    $incoming
+                                                                ) }}"
+                                                                class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1 text-nowrap"
+                                                                title="Buka menu pemeriksaan Karton"
+                                                            >
+                                                                <i class="mdi mdi-view-dashboard-outline me-1"></i>
+                                                                Menu Pemeriksaan
+                                                            </a>
+                                                        </div>
 
                                                     @else
 

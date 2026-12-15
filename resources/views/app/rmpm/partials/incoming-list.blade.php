@@ -1,7 +1,7 @@
 @php
     $canManageIncoming =
         auth()->check()
-        && auth()->user()?->role === 'Foreman';
+        && in_array(auth()->user()?->role, ['Head Of Dapartement', 'Supervisor', 'Foreman'], true);
 @endphp
 
 <div class="card border-0 shadow-sm incoming-list-card">
@@ -190,18 +190,13 @@
                 <i class="process-dot process-dot-danger"></i>
                 Ditolak (Reject)
             </span>
-
-            <span>
-                <i class="process-dot process-dot-secondary"></i>
-                WIP
-            </span>
         </div>
 
         <div class="table-responsive">
             <table class="table table-bordered table-hover align-middle incoming-table">
                 <thead class="table-light">
                     <tr>
-                        <th style="width: 65px;">No.</th>
+                        <th style="width: 50px;" class="text-center">No.</th>
                         <th>No. SPB</th>
                         <th class="text-end">Quantity Incoming</th>
                         <th>Jenis Incoming</th>
@@ -210,12 +205,12 @@
                         <th>Jenis Material</th>
                         <th>Tanggal</th>
                         <th class="text-center">Status</th>
-                        <th class="text-center" style="min-width: 175px;">
+                        <th class="text-center" style="min-width: 155px;">
                             Proses
                         </th>
 
                         @if ($canManageIncoming)
-                            <th class="text-center" style="width: 105px;">
+                            <th class="text-center" style="min-width: 100px; width: 105px;">
                                 Kelola Data
                             </th>
                         @endif
@@ -279,10 +274,6 @@
                                     $statusName = $rekomendasi ?: 'Diterima';
                                     $statusClass = 'bg-success';
                                     $statusIcon = 'mdi-check-circle-outline';
-                                } elseif ($rekomendasiLower === 'wip') {
-                                    $statusName = 'WIP';
-                                    $statusClass = 'bg-secondary';
-                                    $statusIcon = 'mdi-progress-clock';
                                 } else {
                                     $statusName = $rekomendasi ?: ($databaseStatusName ?: 'Sudah Sampling');
                                     $statusClass = 'bg-success';
@@ -316,15 +307,10 @@
                                     'pouch'
                                 )
                             ) {
-                                $samplingUrl = $isFinished
-                                    ? route(
-                                        'rmpm.pm.pouch.resume',
-                                        $incoming
-                                    )
-                                    : route(
-                                        'rmpm.pm.pouch.sampling',
-                                        $incoming
-                                    );
+                                $samplingUrl = route(
+                                    'rmpm.pm.pouch.sampling',
+                                    $incoming
+                                );
 
                             /*
                             |--------------------------------------------------------------------------
@@ -342,7 +328,7 @@
                                 )
                             ) {
                                 $samplingUrl = route(
-                                    'rmpm.pm.karton.sampling',
+                                    'rmpm.pm.karton.display',
                                     $incoming
                                 );
 
@@ -361,15 +347,10 @@
                                     'outer'
                                 )
                             ) {
-                                $samplingUrl = $isFinished
-                                    ? route(
-                                        'rmpm.pm.inner-outer.resume',
-                                        $incoming
-                                    )
-                                    : route(
-                                        'rmpm.pm.inner-outer.sampling',
-                                        $incoming
-                                    );
+                                $samplingUrl = route(
+                                    'rmpm.pm.inner-outer.sampling',
+                                    $incoming
+                                );
                             }
 
                             /*
@@ -388,32 +369,14 @@
                                     'btn-warning';
 
                             } elseif ($isFinished) {
-                                $isResumeType =
-                                    str_contains(
-                                        $jenisName,
-                                        'pouch'
-                                    )
-                                    || str_contains(
-                                        $jenisName,
-                                        'inner'
-                                    )
-                                    || str_contains(
-                                        $jenisName,
-                                        'outer'
-                                    );
-
                                 $samplingLabel =
-                                    $isResumeType
-                                        ? 'Lihat Resume'
-                                        : 'Lihat Hasil';
+                                    'Lihat Sampling';
 
                                 $samplingIcon =
-                                    $isResumeType
-                                        ? 'mdi-file-document-outline'
-                                        : 'mdi-eye-outline';
+                                    'mdi-eye-outline';
 
                                 $samplingClass =
-                                    'btn-success';
+                                    'btn-outline-primary';
 
                             } else {
                                 $samplingLabel =
@@ -432,7 +395,7 @@
                                 'incoming-row-draft' => $isDraft,
                             ])
                         >
-                            <td>
+                            <td class="text-center">
                                 {{ $incomings->firstItem() + $loop->index }}
                             </td>
 
@@ -501,31 +464,42 @@
                                 </span>
                             </td>
 
-                            <td class="text-center">
-                                @if ($samplingUrl)
+                            <td class="text-center text-nowrap">
+                                <div class="d-inline-flex align-items-center justify-content-center gap-1">
+                                    @if ($samplingUrl)
+                                        <a
+                                            href="{{ $samplingUrl }}"
+                                            class="btn {{ $samplingClass }} btn-sm px-2 text-nowrap"
+                                            title="{{ $samplingLabel }}"
+                                        >
+                                            <i class="mdi {{ $samplingIcon }} me-1"></i>
+                                            {{ $samplingLabel }}
+                                        </a>
+                                    @else
+                                        <button
+                                            type="button"
+                                            class="btn btn-secondary btn-sm px-2 text-nowrap"
+                                            disabled
+                                        >
+                                            <i class="mdi mdi-alert-circle-outline me-1"></i>
+                                            Belum Tersedia
+                                        </button>
+                                    @endif
+
                                     <a
-                                        href="{{ $samplingUrl }}"
-                                        class="btn {{ $samplingClass }} btn-sm px-3"
-                                        title="{{ $samplingLabel }}"
+                                        href="{{ route('doc-pm.index', ['id' => $incoming->id]) }}"
+                                        class="btn btn-success btn-sm px-2 text-nowrap"
+                                        title="Export / Buka Form Laporan PM"
                                     >
-                                        <i class="mdi {{ $samplingIcon }} me-1"></i>
-                                        {{ $samplingLabel }}
+                                        <i class="mdi mdi-file-document-outline me-1"></i>
+                                        Export
                                     </a>
-                                @else
-                                    <button
-                                        type="button"
-                                        class="btn btn-secondary btn-sm"
-                                        disabled
-                                    >
-                                        <i class="mdi mdi-alert-circle-outline me-1"></i>
-                                        Belum Tersedia
-                                    </button>
-                                @endif
+                                </div>
                             </td>
 
                             @if ($canManageIncoming)
-                                <td class="text-center">
-                                    <div class="d-flex justify-content-center gap-1">
+                                <td class="text-center text-nowrap">
+                                    <div class="d-inline-flex align-items-center justify-content-center gap-1">
                                         <button
                                             type="button"
                                             class="btn btn-outline-warning btn-sm btnEdit"
@@ -538,27 +512,25 @@
                                             <i class="mdi mdi-pencil"></i>
                                         </button>
 
-                                        @if (! $isDraft && ! $isFinished)
-                                            <form
-                                                method="POST"
-                                                action="{{ route(
-                                                    'rmpm.pm.incoming.destroy',
-                                                    $incoming
-                                                ) }}"
-                                                class="deleteForm"
-                                            >
-                                                @csrf
-                                                @method('DELETE')
+                                        <form
+                                            method="POST"
+                                            action="{{ route(
+                                                'rmpm.pm.incoming.destroy',
+                                                $incoming
+                                            ) }}"
+                                            class="deleteForm d-inline m-0 p-0"
+                                        >
+                                            @csrf
+                                            @method('DELETE')
 
-                                                <button
-                                                    type="submit"
-                                                    class="btn btn-outline-danger btn-sm"
-                                                    title="Hapus Incoming"
-                                                >
-                                                    <i class="mdi mdi-delete"></i>
-                                                </button>
-                                            </form>
-                                        @endif
+                                            <button
+                                                type="submit"
+                                                class="btn btn-outline-danger btn-sm"
+                                                title="Hapus Incoming"
+                                            >
+                                                <i class="mdi mdi-delete"></i>
+                                            </button>
+                                        </form>
                                     </div>
                                 </td>
                             @endif
@@ -602,6 +574,11 @@
     overflow: hidden;
 }
 
+.incoming-table td {
+    white-space: nowrap;
+    vertical-align: middle;
+}
+
 .incoming-table thead th {
     white-space: nowrap;
     vertical-align: middle;
@@ -617,13 +594,10 @@
     background: #f8fafc;
 }
 
-.incoming-table td {
-    white-space: nowrap;
-}
-
 .incoming-table td:nth-child(6),
 .incoming-table td:nth-child(7) {
-    min-width: 130px;
+    min-width: 120px;
+    max-width: 180px;
     white-space: normal;
 }
 
@@ -687,9 +661,5 @@
 
 .process-dot-danger {
     background: #ef4444;
-}
-
-.process-dot-secondary {
-    background: #64748b;
 }
 </style>

@@ -18,6 +18,15 @@
     <link rel="stylesheet" href="https://cdn.datatables.net/buttons/2.2.2/css/buttons.dataTables.min.css">
     <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
 
+    <!-- Auto-adapt sidebar size for tablet screens (< 1025px) on first load -->
+    <script>
+        (function() {
+            var width = window.innerWidth || document.documentElement.clientWidth;
+            if (width < 1025 && width >= 768 && !sessionStorage.getItem("data-sidebar-size")) {
+                document.documentElement.setAttribute("data-sidebar-size", "sm");
+            }
+        })();
+    </script>
     <!-- Layout config Js -->
     <script src="{{ asset('assets') }}/js/layout.js"></script>
     <!-- Bootstrap Css -->
@@ -96,9 +105,9 @@
     <script src="https://cdn.datatables.net/buttons/2.2.2/js/dataTables.buttons.min.js"></script>
     <script src="https://cdn.datatables.net/buttons/2.2.2/js/buttons.print.min.js"></script>
     <script src="https://cdn.datatables.net/buttons/2.2.2/js/buttons.html5.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.1.53/vfs_fonts.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.1.53/pdfmake.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.1.3/jszip.min.js"></script>
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.1.53/vfs_fonts.js"></script>
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.1.53/pdfmake.min.js"></script>
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.1.3/jszip.min.js"></script>
 
     <!--select2 cdn-->
     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
@@ -122,11 +131,13 @@
                 async function loadNotifications() {
                     try {
                         const res = await fetch('/notifications/unread');
-                        const data = await res.json();
+                        const payload = await res.json();
+                        const items = Array.isArray(payload) ? payload : (payload.items || []);
+                        const totalCount = Array.isArray(payload) ? payload.length : (payload.count ?? items.length);
 
                         // Update badge
-                        if (data.length > 0) {
-                            notifBadge.textContent = data.length;
+                        if (totalCount > 0) {
+                            notifBadge.textContent = totalCount > 99 ? '99+' : totalCount;
                             notifBadge.classList.remove('d-none');
                         } else {
                             notifBadge.classList.add('d-none');
@@ -135,7 +146,7 @@
                         // Kosongkan container
                         notifContainer.innerHTML = '';
 
-                        if (!data || data.length === 0) {
+                        if (!items || items.length === 0) {
                             notifContainer.innerHTML = `
                     <div class="text-center p-4 text-muted">
                         <i class="bx bx-bell-off fs-22"></i>
@@ -145,7 +156,8 @@
                             return;
                         }
 
-                        data.forEach(n => {
+                        const frag = document.createDocumentFragment();
+                        items.forEach(n => {
                             const item = document.createElement('div');
                             item.className =
                                 'text-reset notification-item d-block dropdown-item position-relative';
@@ -184,8 +196,15 @@
                     </div>
                 `;
 
-                            notifContainer.appendChild(item);
+                            frag.appendChild(item);
                         });
+                        if (totalCount > items.length) {
+                            const more = document.createElement('div');
+                            more.className = 'text-center py-2 border-top';
+                            more.innerHTML = `<a href="/notifications" class="small fw-semibold text-primary">Lihat semua ${totalCount} notifikasi &rarr;</a>`;
+                            frag.appendChild(more);
+                        }
+                        notifContainer.appendChild(frag);
 
                     } catch (error) {
                         console.error('Error load notifications:', error);
@@ -307,6 +326,80 @@
                 }
             });
 
+            // ===== GLOBAL PREVENT DOUBLE SUBMIT & BUTTON LOADING STATE =====
+            $(document).on('submit', 'form', function(e) {
+                const $form = $(this);
+
+                // Jika form punya class no-auto-loading, abaikan
+                if ($form.hasClass('no-auto-loading')) return;
+
+                // Jika form sedang proses submit, cegah submit ulang
+                if ($form.data('submitting') === true) {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                    return false;
+                }
+
+                // Cari tombol submit
+                const $btn = $form.find('button[type="submit"]:not(.no-auto-loading), input[type="submit"]:not(.no-auto-loading)');
+                if ($btn.length && !$btn.prop('disabled')) {
+                    $form.data('submitting', true);
+
+                    if (!$btn.data('original-html')) {
+                        $btn.data('original-html', $btn.html());
+                    }
+
+                    const btnText = ($btn.text() || '').trim().toLowerCase();
+                    let loadingText = 'Memproses...';
+                    if (btnText.includes('simpan') || btnText.includes('save')) {
+                        loadingText = 'Menyimpan...';
+                    } else if (btnText.includes('kirim') || btnText.includes('send')) {
+                        loadingText = 'Mengirim...';
+                    } else if (btnText.includes('update') || btnText.includes('perbarui')) {
+                        loadingText = 'Memperbarui...';
+                    }
+
+                    $btn.prop('disabled', true).html(`<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> ${loadingText}`);
+                }
+            });
+
+            // Kembalikan tombol jika AJAX selesai dan form masih ada di DOM
+            $(document).ajaxComplete(function(event, xhr, settings) {
+                setTimeout(function() {
+                    $('form').each(function() {
+                        const $form = $(this);
+                        if ($form.data('submitting')) {
+                            $form.data('submitting', false);
+                            const $btn = $form.find('button[type="submit"], input[type="submit"]');
+                            if ($btn.data('original-html')) {
+                                $btn.prop('disabled', false).html($btn.data('original-html'));
+                            }
+                        }
+                    });
+                }, 400);
+            });
+
+            // Helper global untuk tombol non-form yang dipicu via JS/AJAX langsung
+            window.setButtonLoading = function($btn, loadingText = 'Menyimpan...') {
+                const btn = $($btn);
+                if (!btn.length || btn.prop('disabled')) return false;
+                if (!btn.data('original-html')) {
+                    btn.data('original-html', btn.html());
+                }
+                btn.prop('disabled', true).html(`<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> ${loadingText}`);
+                return true;
+            };
+
+            window.resetButtonLoading = function($btn) {
+                const btn = $($btn);
+                if (!btn.length) return;
+                if (btn.data('original-html')) {
+                    btn.prop('disabled', false).html(btn.data('original-html'));
+                } else {
+                    btn.prop('disabled', false);
+                }
+            };
+
             // Session / CSRF Token Keep-Alive (every 5 minutes)
             setInterval(function() {
                 $.getJSON("{{ route('csrf.token') }}")
@@ -366,6 +459,25 @@
                 });
             }
         })
+
+        // Helper terpusat: normalisasi tampilan status Kempu di seluruh modul (Warehouse, Produksi, QC, Report)
+        // Contoh: PROD_CUCI_KEMPU -> Prod Cuci Kempu, WPM_TRANSFER_OUT_TO_PROD -> WPM Transfer Out To Prod
+        window.normalizeKempuStatus = function(status) {
+            if (status === null || status === undefined) return '-';
+            const raw = String(status).trim();
+            if (!raw || raw === '-') return '-';
+
+            const titled = raw
+                .replace(/[_\-\s]+/g, ' ')
+                .toLowerCase()
+                .replace(/\b([a-z])/g, function(_, ch) {
+                    return ch.toUpperCase();
+                });
+
+            return titled.replace(/\b(Qc|Pm|Wpm|Wfg|Pas|Bas|Eng|Gr|Ba|Nti|Po|Fg)\b/g, function(m) {
+                return m.toUpperCase();
+            });
+        };
     </script>
 
     @yield('scripts')

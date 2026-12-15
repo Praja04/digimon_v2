@@ -3,9 +3,11 @@
 
 @section('content')
 @php
-    $jenisUpper = strtoupper(trim($identitas->jenis ?? ''));
-    $isGaram = ($jenisUpper === 'GARAM');
-    $isKelapaTebu = (str_contains($jenisUpper, 'KELAPA') || str_contains($jenisUpper, 'TEBU') || str_contains($jenisUpper, 'GULA'));
+    $matCategory = $identitas->material_category;
+    $isKelapaTebu = ($matCategory === 'kelapa-tebu');
+    $isGaram = ($matCategory === 'garam');
+    $isBahanKering = ($matCategory === 'kering');
+    $isBahanCair = ($matCategory === 'cair');
     $isGulaKristal = $isKelapaTebu;
 @endphp
 <div class="page-content">
@@ -24,6 +26,15 @@
                         </ol>
                     </div>
                 </div>
+            </div>
+        </div>
+
+        {{-- Tombol Kembali di bawah Form Analisa --}}
+        <div class="row mb-3">
+            <div class="col-12">
+                <a href="{{ route('rmpm.show', $identitas->id) }}" class="btn btn-light">
+                    <i class="ri-arrow-left-line align-bottom me-1"></i> Kembali
+                </a>
             </div>
         </div>
 
@@ -66,20 +77,38 @@
                                 <div class="col-md-12">
                                     <label class="form-label fw-semibold">Pilih Kategori / Jenis Analisa</label>
                                     <div class="row g-2">
-                                        <div class="col-md-6 col-12">
-                                            <input type="radio" class="btn-check" name="analisa_type" id="katSta" value="sta" checked>
+                                        <div class="col-md-3 col-6">
+                                            <input type="radio" class="btn-check" name="analisa_type" id="katIncoming" value="incoming" checked>
+                                            <label class="btn btn-outline-primary w-100 py-2 d-flex flex-column align-items-center justify-content-center" for="katIncoming">
+                                                <i class="ri-inbox-archive-line fs-5 mb-1"></i>
+                                                <span class="fw-bold">1. Incoming</span>
+                                                <small class="text-muted" style="font-size:11px;">Wajib Lengkap</small>
+                                                <span id="setupBadgeIncoming" class="badge bg-primary text-white mt-1" style="display:none; font-size:10px;"></span>
+                                            </label>
+                                        </div>
+                                        <div class="col-md-3 col-6">
+                                            <input type="radio" class="btn-check" name="analisa_type" id="katSta" value="sta">
                                             <label class="btn btn-outline-info w-100 py-2 d-flex flex-column align-items-center justify-content-center" for="katSta">
                                                 <i class="ri-flashlight-line fs-5 mb-1"></i>
-                                                <span class="fw-bold">1. STA</span>
+                                                <span class="fw-bold">2. STA</span>
                                                 <small class="text-muted" style="font-size:11px;">Short Term Analisa</small>
                                                 <span id="setupBadgeSta" class="badge bg-info text-white mt-1" style="display:none; font-size:10px;"></span>
                                             </label>
                                         </div>
-                                        <div class="col-md-6 col-12">
+                                        <div class="col-md-3 col-6">
+                                            <input type="radio" class="btn-check" name="analisa_type" id="katMonitoring" value="monitoring">
+                                            <label class="btn btn-outline-success w-100 py-2 d-flex flex-column align-items-center justify-content-center" for="katMonitoring">
+                                                <i class="ri-line-chart-line fs-5 mb-1"></i>
+                                                <span class="fw-bold">3. Monitoring</span>
+                                                <small class="text-muted" style="font-size:11px;">Pemantauan Berkala</small>
+                                                <span id="setupBadgeMonitoring" class="badge bg-success text-white mt-1" style="display:none; font-size:10px;"></span>
+                                            </label>
+                                        </div>
+                                        <div class="col-md-3 col-6">
                                             <input type="radio" class="btn-check" name="analisa_type" id="katLongTerm" value="long-term">
                                             <label class="btn btn-outline-dark w-100 py-2 d-flex flex-column align-items-center justify-content-center" for="katLongTerm">
                                                 <i class="ri-microscope-line fs-5 mb-1"></i>
-                                                <span class="fw-bold">2. Long Term</span>
+                                                <span class="fw-bold">4. Long Term</span>
                                                 <small class="text-muted" style="font-size:11px;">Uji Kristal</small>
                                                 <span id="setupBadgeLongTerm" class="badge bg-dark text-white mt-1" style="display:none; font-size:10px;"></span>
                                             </label>
@@ -91,10 +120,15 @@
                                 <div class="col-md-6" id="jumlahWrapper">
                                     <label class="form-label fw-semibold">Jumlah Sampel</label>
                                     <input type="number" class="form-control" id="jumlahData" min="1" max="50" placeholder="Jumlah Sampel" value="1">
+                                    @if (!$isKelapaTebu)
+                                    <div id="setupBadgeNonGulaWrapper" class="mt-2" style="display:none;">
+                                        <span id="setupBadgeNonGula" class="badge fs-7 px-2 py-1"></span>
+                                    </div>
+                                    @endif
                                 </div>
 
                                 <div class="col-md-3">
-                                    <button type="button" class="btn btn-primary w-100" id="btnMulai" onclick="handleMulai(event)">
+                                    <button type="button" class="btn btn-primary w-100" id="btnMulai">
                                         <i class="ri-play-line me-1"></i> Mulai Input
                                     </button>
                                 </div>
@@ -117,9 +151,6 @@
                             <div class="card bg-light border p-2 mb-3 rounded-3" id="categorySwitcherNav">
                                 <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
                                     <div class="d-flex align-items-center gap-1">
-                                        <a href="{{ route('rmpm.show', $identitas->id) }}" class="btn btn-light btn-sm border me-1" title="Kembali ke Detail Identitas">
-                                            <i class="ri-arrow-left-line me-1"></i> Kembali
-                                        </a>
                                         <button type="button" class="btn btn-outline-secondary btn-sm me-2" id="btnBackToSetup" title="Kembali ke pemilihan kategori">
                                             <i class="ri-arrow-left-line me-1"></i> Pilih Kategori Lain
                                         </button>
@@ -128,11 +159,17 @@
                                         </span>
                                     </div>
                                     <div class="btn-group btn-group-sm flex-wrap" role="group">
+                                        <button type="button" class="btn btn-outline-primary btn-category-switch" data-cat="incoming">
+                                            <i class="ri-inbox-archive-line me-1"></i> 1. Incoming <span id="badgeCatIncoming" class="badge bg-primary text-white ms-1" style="display:none;"></span>
+                                        </button>
                                         <button type="button" class="btn btn-outline-info btn-category-switch" data-cat="sta">
-                                            <i class="ri-flashlight-line me-1"></i> 1. STA <span id="badgeCatSta" class="badge bg-info text-white ms-1" style="display:none;"></span>
+                                            <i class="ri-flashlight-line me-1"></i> 2. STA <span id="badgeCatSta" class="badge bg-info text-white ms-1" style="display:none;"></span>
+                                        </button>
+                                        <button type="button" class="btn btn-outline-success btn-category-switch" data-cat="monitoring">
+                                            <i class="ri-line-chart-line me-1"></i> 3. Monitoring <span id="badgeCatMonitoring" class="badge bg-success text-white ms-1" style="display:none;"></span>
                                         </button>
                                         <button type="button" class="btn btn-outline-dark btn-category-switch" data-cat="long-term">
-                                            <i class="ri-microscope-line me-1"></i> 2. Long Term <span id="badgeCatLongTerm" class="ms-1" style="display:none;"></span>
+                                            <i class="ri-microscope-line me-1"></i> 4. Long Term <span id="badgeCatLongTerm" class="ms-1" style="display:none;"></span>
                                         </button>
                                     </div>
                                 </div>
@@ -145,18 +182,23 @@
                                     <span class="badge bg-primary fs-6" id="labelAnalisaType"></span>
                                     <div class="d-flex align-items-center gap-1" id="jumlahSampelBadgeWrapper">
                                         <span class="badge bg-secondary fs-6" id="labelJumlahSampel"></span>
-                                        <button class="btn btn-sm btn-outline-secondary py-0 px-2" id="btnEditJumlah" title="Edit jumlah sampel" style="font-size:12px;line-height:1.8;">
-                                            <i class="ri-edit-line"></i>
+                                        <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" id="btnEditJumlah" title="Ubah jumlah sampel" style="font-size:12px;line-height:1.8;">
+                                            <i class="ri-edit-line me-1"></i> Ubah Jumlah
                                         </button>
                                     </div>
                                     <span id="draftStatusBadge" class="badge bg-warning text-dark fs-6" style="display:none;">
-                                        <i class="mdi mdi-file-document-edit-outline me-1"></i> Status: Tersimpan Sementara (Draft)
+                                        <i class="mdi mdi-file-document-edit-outline me-1"></i> Status: Tersimpan Sementara (Draft)<span id="draftStatusAuthor"></span>
                                     </span>
                                     <span id="finalStatusBadge" class="badge bg-success text-white fs-6" style="display:none;">
                                         <i class="ri-lock-2-line me-1"></i> Status: Final (Terkunci)
                                     </span>
                                 </div>
-                                <div class="d-flex align-items-center gap-2">
+                                <div class="d-flex align-items-center gap-2 flex-wrap">
+                                    @if (auth()->check() && in_array(auth()->user()->role, ['Foreman', 'Supervisor', 'Head Of Dapartement'], true))
+                                        <a href="{{ route('master-fisik-rm.index') }}" target="_blank" class="btn btn-sm btn-outline-primary" title="Kelola Master Data Pilihan Fisik">
+                                            <i class="mdi mdi-cube-outline me-1"></i> Master Fisik
+                                        </a>
+                                    @endif
                                     <button type="button" class="btn btn-sm btn-outline-secondary btn-back-to-setup" title="Kembali ke setup jumlah sampel">
                                         <i class="ri-arrow-left-line me-1"></i> Setup
                                     </button>
@@ -166,15 +208,21 @@
                                 </div>
                             </div>
 
-                            {{-- Alert Banner for FINAL (LOCKED) --}}
+                            {{-- Alert Banner for FINAL (LOCKED / EDITABLE BY FOREMAN & SUPERVISOR) --}}
                             <div id="finalLockedAlert" class="alert alert-success border-success align-items-center mb-3" style="display:none;" role="alert">
                                 <div class="d-flex align-items-start gap-2">
-                                    <i class="ri-lock-2-fill fs-4 text-success flex-shrink-0 mt-0.5"></i>
+                                    <i id="finalLockedAlertIcon" class="ri-lock-2-fill fs-4 text-success flex-shrink-0 mt-0.5"></i>
                                     <div>
-                                        <strong class="fs-6">Data Analisa Sudah Final (Terkunci)</strong>
-                                        <div class="small mt-0.5 text-muted">
+                                        <strong class="fs-6" id="finalLockedAlertTitle">Data Analisa Sudah Final (Terkunci)</strong>
+                                        <div class="small mt-0.5 text-muted" id="finalLockedAlertDesc">
                                             Data analisa ini sudah disimpan secara final dan tidak dapat diubah lagi. Anda tetap dapat melihat seluruh riwayat dan lembar hasil perhitungan.
                                         </div>
+                                        @if (!empty($finalizedBy))
+                                        <div class="mt-1 small text-dark fw-medium">
+                                            <i class="ri-user-star-line text-success me-1"></i>
+                                            Disimpan Final Oleh: <span class="badge bg-success-subtle text-success border border-success-subtle">{{ $finalizedBy['role'] }}</span> <strong>{{ $finalizedBy['name'] }}</strong> &bull; <span class="text-muted small">{{ $finalizedBy['time'] }}</span>
+                                        </div>
+                                        @endif
                                     </div>
                                 </div>
                             </div>
@@ -188,17 +236,36 @@
                                         <div class="small mt-0.5 text-muted">
                                             Data analisa masih dalam tahapan simpan sementara. Anda masih dapat mengubah angka atau perhitungan, menyesuaikan sampel/tara, lalu menyimpannya kembali atau menyimpannya secara final.
                                         </div>
+                                        <div id="draftSavedByInfo" class="mt-1 small text-dark fw-medium" style="display:none;"></div>
                                     </div>
                                 </div>
                             </div>
+
+                            @if (auth()->check() && auth()->user()->role === 'Analis Field')
+                            <div class="alert alert-info border-info align-items-center mb-3" role="alert">
+                                <div class="d-flex align-items-start gap-2">
+                                    <i class="ri-information-line fs-4 text-info flex-shrink-0 mt-0.5"></i>
+                                    <div>
+                                        <strong class="fs-6">Akses Role Analis Field (QC Field)</strong>
+                                        <div class="small mt-0.5 text-muted">
+                                            @if ($hasGrossWeightParam ?? false)
+                                                Sesuai hak akses QC Field, seluruh data input analisa bahan baku bersifat <strong>Read Only</strong> kecuali bagian <strong>Gross Weight</strong>. Anda dapat mengisi nilai Gross Weight dan menyimpannya.
+                                            @else
+                                                Sesuai hak akses QC Field, seluruh data analisa bersifat <strong>Read Only</strong>. Material ini tidak memiliki parameter <strong>Gross Weight</strong> pada Master Standar Mutu.
+                                            @endif
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            @endif
 
                             {{-- Edit jumlah inline --}}
                             <div id="editJumlahWrapper" class="mb-3 p-3 bg-light rounded border" style="display:none;">
                                 <div class="d-flex align-items-center gap-2 flex-wrap">
                                     <label class="form-label mb-0 fw-semibold">Ubah Jumlah Sampel:</label>
                                     <input type="number" class="form-control form-control-sm" id="editJumlahInput" min="1" max="50" style="max-width:100px;">
-                                    <button class="btn btn-sm btn-primary" id="btnApplyJumlah">Terapkan</button>
-                                    <button class="btn btn-sm btn-light" id="btnCancelJumlah">Batal</button>
+                                    <button type="button" class="btn btn-sm btn-primary" id="btnApplyJumlah">Terapkan</button>
+                                    <button type="button" class="btn btn-sm btn-light" id="btnCancelJumlah">Batal</button>
                                 </div>
                                 <div class="form-text mt-1">
                                     <strong>
@@ -220,9 +287,6 @@
                                 <div id="analisaAccordion"></div>
 
                                 <div class="mt-4 d-flex gap-2 justify-content-end flex-wrap" id="mainFormActions">
-                                    <a href="{{ route('rmpm.show', $identitas->id) }}" class="btn btn-light">
-                                        <i class="ri-arrow-left-line me-1"></i> Kembali
-                                    </a>
                                     <button type="button" class="btn btn-warning px-3" id="btnSimpanDraft">
                                         <i class="mdi mdi-content-save-edit-outline me-1"></i> Simpan Sementara
                                     </button>
@@ -236,14 +300,23 @@
                     </div>
                 </div>
 
-                {{-- Detail Transaksi / History Analisa Long Term (Jika ada riwayat) --}}
-                @if (isset($histories) && $histories->isNotEmpty())
-                <div class="card shadow-sm mt-4">
-                    <div class="card-header bg-light d-flex justify-content-between align-items-center">
-                        <h5 class="mb-0 fw-semibold text-dark">
-                            <i class="ri-history-line text-primary me-1"></i> Riwayat & Detail Transaksi Analisa
-                        </h5>
-                        <span class="badge bg-info">{{ $histories->count() }} Riwayat</span>
+                {{-- DATA LOGGER SISTEM: Riwayat Input Per Data Analisis --}}
+                @if ((isset($loggers) && $loggers->isNotEmpty()) || (isset($histories) && $histories->isNotEmpty()))
+                <div class="card shadow-sm mt-4 border">
+                    <div class="card-header bg-light d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <div>
+                            <h5 class="mb-0 fw-semibold text-dark">
+                                <i class="mdi mdi-database-eye-outline text-primary me-1"></i> Data Logger Sistem — Riwayat Input Analisis
+                            </h5>
+                            <small class="text-muted">
+                                Rekam historis seluruh akun yang melakukan input data, waktu submit, dan rincian parameter.
+                            </small>
+                        </div>
+                        <div>
+                            <span class="badge bg-primary fs-7">
+                                {{ isset($loggers) && $loggers->isNotEmpty() ? $loggers->count() : $histories->count() }} Aktivitas Tercatat
+                            </span>
+                        </div>
                     </div>
                     <div class="card-body p-0">
                         <div class="table-responsive">
@@ -251,94 +324,202 @@
                                 <thead class="table-light text-muted small text-uppercase">
                                     <tr>
                                         <th style="width: 50px;">#</th>
-                                        <th>Waktu</th>
-                                        <th>User / Analis</th>
-                                        <th>Aksi</th>
-                                        <th>Uji Kristal</th>
-                                        <th>Disposisi</th>
-                                        <th>Group ABC</th>
-                                        <th>Lampiran Foto</th>
+                                        <th>Waktu Input</th>
+                                        <th>Akun / User</th>
+                                        <th>Kategori</th>
+                                        <th>Aksi Sistem</th>
+                                        <th>Disposisi & Group</th>
+                                        <th>Rincian Data yang Diinput</th>
                                         <th>Keterangan</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    @foreach ($histories as $h)
-                                    <tr>
-                                        <td>{{ $loop->iteration }}</td>
-                                        <td>
-                                            <div class="fw-semibold text-dark">
-                                                {{ \Carbon\Carbon::parse($h->created_at)->format('d M Y') }}
-                                            </div>
-                                            <small class="text-muted">
-                                                {{ \Carbon\Carbon::parse($h->created_at)->format('H:i') }} WIB
-                                            </small>
-                                        </td>
-                                        <td>
-                                            <span class="fw-medium text-dark">{{ $h->user->name ?? 'User' }}</span>
-                                            <div class="small text-muted">{{ $h->user->role ?? '-' }}</div>
-                                        </td>
-                                        <td>
-                                            @if ($h->action === 'Simpan Sementara')
-                                                <span class="badge bg-warning text-dark">
-                                                    <i class="mdi mdi-content-save-edit-outline me-1"></i> Draft
-                                                </span>
-                                            @elseif ($h->action === 'Update Disposisi')
-                                                <span class="badge bg-info">
-                                                    <i class="ri-edit-2-line me-1"></i> Update Disposisi
-                                                </span>
-                                            @else
-                                                <span class="badge bg-success">
-                                                    <i class="ri-checkbox-circle-line me-1"></i> Simpan Final
-                                                </span>
-                                            @endif
-                                        </td>
-                                        <td>
-                                            @if ($h->uji_kristal === 'positif')
-                                                <span class="badge bg-danger-subtle text-danger fw-semibold">Positif</span>
-                                            @elseif ($h->uji_kristal === 'negatif')
-                                                <span class="badge bg-success-subtle text-success fw-semibold">Negatif</span>
-                                            @else
-                                                <span class="text-muted">-</span>
-                                            @endif
-                                        </td>
-                                        <td>
-                                            @if ($h->disposisi === 'Release')
-                                                <span class="badge bg-success">{{ $h->disposisi }}</span>
-                                            @elseif ($h->disposisi === 'Release Bersyarat')
-                                                <span class="badge bg-warning text-dark">{{ $h->disposisi }}</span>
-                                            @elseif ($h->disposisi === 'Reject')
-                                                <span class="badge bg-danger">{{ $h->disposisi }}</span>
-                                            @else
-                                                <span class="text-muted">-</span>
-                                            @endif
-                                        </td>
-                                        <td>
-                                            @if (!empty($h->group))
-                                                <span class="badge bg-primary fs-7">{{ $h->group }}</span>
-                                            @else
-                                                <span class="text-muted">-</span>
-                                            @endif
-                                        </td>
-                                        <td>
-                                            @php $hPhotos = $h->photos; @endphp
-                                            @if (!empty($hPhotos))
-                                                <div class="d-flex flex-wrap gap-1 align-items-center">
-                                                    @foreach ($hPhotos as $pIdx => $photoPath)
-                                                        <a href="{{ asset('storage/uploads/attachment_analisa/' . $photoPath) }}" target="_blank" class="d-inline-block border rounded overflow-hidden" style="width: 36px; height: 36px;">
-                                                            <img src="{{ asset('storage/uploads/attachment_analisa/' . $photoPath) }}" alt="Foto" style="width: 100%; height: 100%; object-fit: cover;">
-                                                        </a>
-                                                    @endforeach
-                                                    <span class="badge bg-light text-muted border ms-1">{{ count($hPhotos) }} Foto</span>
+                                    @if (isset($loggers) && $loggers->isNotEmpty())
+                                        @foreach ($loggers as $log)
+                                        <tr>
+                                            <td>{{ $loop->iteration }}</td>
+                                            <td>
+                                                <div class="fw-semibold text-dark">
+                                                    {{ \Carbon\Carbon::parse($log->created_at)->format('d M Y') }}
                                                 </div>
-                                            @else
-                                                <span class="text-muted">-</span>
-                                            @endif
-                                        </td>
-                                        <td>
-                                            <span class="small text-muted">{{ $h->keterangan ?? '-' }}</span>
-                                        </td>
-                                    </tr>
-                                    @endforeach
+                                                <small class="text-muted">
+                                                    {{ \Carbon\Carbon::parse($log->created_at)->format('H:i') }} WIB
+                                                </small>
+                                            </td>
+                                            <td>
+                                                @php
+                                                    $uName = $log->user_name ?? ($log->user?->name ?? 'User');
+                                                    $uRole = $log->user_role ?? ($log->user?->role ?? '-');
+                                                    $roleBadge = match(strtolower($uRole)) {
+                                                        'foreman' => 'bg-primary-subtle text-primary border border-primary-subtle',
+                                                        'supervisor', 'head of dapartement' => 'bg-purple-subtle text-purple border border-purple-subtle',
+                                                        'analis field' => 'bg-info-subtle text-info border border-info-subtle',
+                                                        'analis rm', 'analis kimia', 'analis mikro' => 'bg-success-subtle text-success border border-success-subtle',
+                                                        default => 'bg-secondary-subtle text-secondary border border-secondary-subtle',
+                                                    };
+                                                @endphp
+                                                <span class="fw-medium text-dark">{{ $uName }}</span>
+                                                <div>
+                                                    <span class="badge {{ $roleBadge }}" style="font-size: 11px;">{{ $uRole }}</span>
+                                                </div>
+                                            </td>
+                                            <td>
+                                                @php
+                                                    $kat = strtolower($log->kategori ?? 'incoming');
+                                                    $katBadge = match($kat) {
+                                                        'sta' => 'bg-info text-white',
+                                                        'monitoring' => 'bg-success text-white',
+                                                        'long-term' => 'bg-dark text-white',
+                                                        default => 'bg-primary text-white',
+                                                    };
+                                                    $katLabel = match($kat) {
+                                                        'sta' => 'STA',
+                                                        'monitoring' => 'Monitoring',
+                                                        'long-term' => 'Long Term',
+                                                        default => 'Incoming',
+                                                    };
+                                                @endphp
+                                                <span class="badge {{ $katBadge }} px-2 py-1">
+                                                    {{ $katLabel }}
+                                                </span>
+                                            </td>
+                                            <td>
+                                                @if (stripos($log->action, 'final') !== false)
+                                                    <span class="badge bg-success">
+                                                        <i class="ri-checkbox-circle-line me-1"></i> {{ $log->action }}
+                                                    </span>
+                                                @elseif (stripos($log->action, 'gross') !== false)
+                                                    <span class="badge bg-info">
+                                                        <i class="ri-scales-3-line me-1"></i> {{ $log->action }}
+                                                    </span>
+                                                @elseif (stripos($log->action, 'disposisi') !== false)
+                                                    <span class="badge bg-primary">
+                                                        <i class="ri-edit-2-line me-1"></i> {{ $log->action }}
+                                                    </span>
+                                                @else
+                                                    <span class="badge bg-warning text-dark">
+                                                        <i class="mdi mdi-content-save-edit-outline me-1"></i> {{ $log->action }}
+                                                    </span>
+                                                @endif
+                                            </td>
+                                            <td>
+                                                @if (!empty($log->disposisi))
+                                                    @php
+                                                        $dispBadge = match($log->disposisi) {
+                                                            'Release' => 'bg-success',
+                                                            'Release Bersyarat', 'Diterima Bersyarat' => 'bg-warning text-dark',
+                                                            'Reject' => 'bg-danger',
+                                                            default => 'bg-secondary',
+                                                        };
+                                                    @endphp
+                                                    <span class="badge {{ $dispBadge }}">{{ $log->disposisi }}</span>
+                                                    @if (!empty($log->group))
+                                                        <span class="badge bg-primary fs-8 ms-1">{{ $log->group }}</span>
+                                                    @endif
+                                                @else
+                                                    <span class="text-muted small">-</span>
+                                                @endif
+                                            </td>
+                                            <td>
+                                                @php $pSummary = $log->parameter_summary; @endphp
+                                                @if (!empty($pSummary) && is_array($pSummary))
+                                                    <div class="d-flex flex-wrap gap-1" style="max-width: 340px;">
+                                                        @foreach ($pSummary as $paramName => $paramVal)
+                                                            <span class="badge bg-light text-dark border small" title="{{ $paramName }}: {{ is_array($paramVal) ? implode(', ', $paramVal) : $paramVal }}">
+                                                                <strong>{{ $paramName }}:</strong> {{ is_array($paramVal) ? implode(', ', array_slice($paramVal, 0, 3)) : $paramVal }}
+                                                            </span>
+                                                        @endforeach
+                                                    </div>
+                                                @else
+                                                    <span class="text-muted small">-</span>
+                                                @endif
+                                            </td>
+                                            <td>
+                                                <span class="small text-muted">{{ $log->keterangan ?? '-' }}</span>
+                                            </td>
+                                        </tr>
+                                        @endforeach
+                                    @elseif (isset($histories) && $histories->isNotEmpty())
+                                        @foreach ($histories as $h)
+                                        <tr>
+                                            <td>{{ $loop->iteration }}</td>
+                                            <td>
+                                                <div class="fw-semibold text-dark">
+                                                    {{ \Carbon\Carbon::parse($h->created_at)->format('d M Y') }}
+                                                </div>
+                                                <small class="text-muted">
+                                                    {{ \Carbon\Carbon::parse($h->created_at)->format('H:i') }} WIB
+                                                </small>
+                                            </td>
+                                            <td>
+                                                <span class="fw-medium text-dark">{{ $h->user->name ?? 'User' }}</span>
+                                                <div>
+                                                    <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle" style="font-size: 11px;">{{ $h->user->role ?? '-' }}</span>
+                                                </div>
+                                            </td>
+                                            <td><span class="badge bg-dark px-2 py-1">Long Term</span></td>
+                                            <td>
+                                                @if ($h->action === 'Simpan Sementara')
+                                                    <span class="badge bg-warning text-dark">
+                                                        <i class="mdi mdi-content-save-edit-outline me-1"></i> Draft
+                                                    </span>
+                                                @elseif ($h->action === 'Update Disposisi')
+                                                    <span class="badge bg-info">
+                                                        <i class="ri-edit-2-line me-1"></i> Update Disposisi
+                                                    </span>
+                                                @else
+                                                    <span class="badge bg-success">
+                                                        <i class="ri-checkbox-circle-line me-1"></i> Simpan Final
+                                                    </span>
+                                                @endif
+                                            </td>
+                                            <td>
+                                                @if ($h->disposisi === 'Release')
+                                                    <span class="badge bg-success">{{ $h->disposisi }}</span>
+                                                @elseif ($h->disposisi === 'Release Bersyarat' || $h->disposisi === 'Diterima Bersyarat')
+                                                    <span class="badge bg-warning text-dark">{{ $h->disposisi }}</span>
+                                                @elseif ($h->disposisi === 'Reject')
+                                                    <span class="badge bg-danger">{{ $h->disposisi }}</span>
+                                                @else
+                                                    <span class="text-muted">-</span>
+                                                @endif
+                                                @if (!empty($h->group))
+                                                    <span class="badge bg-primary fs-8 ms-1">{{ $h->group }}</span>
+                                                @endif
+                                            </td>
+                                            <td>
+                                                <div class="d-flex flex-wrap gap-1 align-items-center">
+                                                    <span class="badge bg-light text-dark border small">
+                                                        <strong>Uji Kristal:</strong> {{ $h->uji_kristal ?? '-' }}
+                                                    </span>
+                                                    @php $hPhotos = $h->photos; @endphp
+                                                    @if (!empty($hPhotos))
+                                                        @php
+                                                            $hUrls = array_map(function($p) { return asset('storage/uploads/attachment_analisa/' . $p); }, $hPhotos);
+                                                        @endphp
+                                                        @foreach ($hPhotos as $pIdx => $photoPath)
+                                                            @php
+                                                                $photoUrl = asset('storage/uploads/attachment_analisa/' . $photoPath);
+                                                            @endphp
+                                                            <a href="javascript:void(0)" 
+                                                               class="d-inline-block border rounded overflow-hidden btn-preview-photo position-relative shadow-sm" 
+                                                               style="width: 28px; height: 28px; cursor: pointer;"
+                                                               data-photos='@json($hUrls)'
+                                                               data-index="{{ $pIdx }}"
+                                                               data-title="Lampiran Kristal — Riwayat Analisa"
+                                                               title="Lihat Foto #{{ $pIdx + 1 }}">
+                                                                <img src="{{ $photoUrl }}" alt="Foto" style="width: 100%; height: 100%; object-fit: cover;">
+                                                            </a>
+                                                        @endforeach
+                                                    @endif
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <span class="small text-muted">{{ $h->keterangan ?? '-' }}</span>
+                                            </td>
+                                        </tr>
+                                        @endforeach
+                                    @endif
                                 </tbody>
                             </table>
                         </div>
@@ -349,6 +530,45 @@
             </div>
         </div>
 
+    </div>
+</div>
+
+<!-- Modal Universal Lightbox Preview Foto -->
+<div class="modal fade" id="modalUniversalImagePreview" tabindex="-1" aria-hidden="true" style="background-color: rgba(0, 0, 0, 0.85); backdrop-filter: blur(4px);">
+    <div class="modal-dialog modal-dialog-centered modal-xl" style="max-width: 920px;">
+        <div class="modal-content bg-dark text-white border-0 shadow-lg" style="border-radius: 12px; overflow: hidden;">
+            <div class="modal-header border-bottom border-secondary py-2 px-3 bg-black bg-opacity-50 d-flex justify-content-between align-items-center">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="ri-image-line fs-5 text-info"></i>
+                    <h6 class="modal-title mb-0 text-white fw-bold" id="universalImageModalTitle">Pratinjau Foto Lampiran</h6>
+                    <span class="badge bg-secondary ms-2" id="universalImageModalCounter">1 / 1</span>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <a href="#" id="universalImageDownloadBtn" target="_blank" download class="btn btn-sm btn-outline-light py-1 px-2" title="Unduh Foto">
+                        <i class="ri-download-2-line me-1"></i> Unduh
+                    </a>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+            </div>
+            <div class="modal-body p-0 position-relative text-center d-flex align-items-center justify-content-center" style="min-height: 400px; max-height: 72vh; background-color: #0b0f19;">
+                <!-- Nav Prev -->
+                <button type="button" id="universalImagePrevBtn" class="btn btn-dark bg-opacity-75 text-white position-absolute start-0 top-50 translate-middle-y ms-3 border border-secondary rounded-circle d-flex align-items-center justify-content-center shadow-lg" style="width: 44px; height: 44px; z-index: 10;" title="Foto Sebelumnya (Panah Kiri)">
+                    <i class="ri-arrow-left-s-line fs-2"></i>
+                </button>
+
+                <!-- Main Image -->
+                <img id="universalMainImage" src="" alt="Pratinjau Foto" class="img-fluid" style="max-height: 70vh; max-width: 95%; object-fit: contain; transition: transform 0.2s ease;">
+
+                <!-- Nav Next -->
+                <button type="button" id="universalImageNextBtn" class="btn btn-dark bg-opacity-75 text-white position-absolute end-0 top-50 translate-middle-y me-3 border border-secondary rounded-circle d-flex align-items-center justify-content-center shadow-lg" style="width: 44px; height: 44px; z-index: 10;" title="Foto Berikutnya (Panah Kanan)">
+                    <i class="ri-arrow-right-s-line fs-2"></i>
+                </button>
+            </div>
+            <!-- Bottom Thumbnail Strip -->
+            <div class="modal-footer border-top border-secondary py-2 px-3 bg-black bg-opacity-50 justify-content-center gap-2 overflow-auto" id="universalThumbnailsContainer" style="max-height: 80px;">
+                <!-- Dynamically populated thumbnails -->
+            </div>
+        </div>
     </div>
 </div>
 
@@ -557,8 +777,45 @@
     /* Short-term & Garam-Gula table styles */
     #analisaAccordion .short-term-table-wrapper {
         overflow-x: auto;
+        overflow-y: hidden;
+        -webkit-overflow-scrolling: touch;
+        touch-action: pan-x pan-y;
+        overscroll-behavior-x: contain;
+        scrollbar-width: thin;
         border-radius: 8px;
         border: 1px solid #dee2e6;
+        position: relative;
+    }
+
+    #analisaAccordion .short-term-table-wrapper::-webkit-scrollbar {
+        height: 8px;
+    }
+
+    #analisaAccordion .short-term-table-wrapper::-webkit-scrollbar-track {
+        background: #f1f5f9;
+        border-radius: 4px;
+    }
+
+    #analisaAccordion .short-term-table-wrapper::-webkit-scrollbar-thumb {
+        background: #94a3b8;
+        border-radius: 4px;
+    }
+
+    #analisaAccordion .short-term-table-wrapper::-webkit-scrollbar-thumb:hover {
+        background: #64748b;
+    }
+
+    #analisaAccordion .short-term-table-wrapper table,
+    #analisaAccordion .short-term-table-wrapper td,
+    #analisaAccordion .short-term-table-wrapper th,
+    #analisaAccordion .short-term-table-wrapper input,
+    #analisaAccordion .short-term-table-wrapper select {
+        touch-action: pan-x pan-y;
+    }
+
+    #analisaAccordion .short-term-table-wrapper.is-drag-scrolling {
+        cursor: grabbing !important;
+        user-select: none !important;
     }
 
     #analisaAccordion .analisa-table {
@@ -595,6 +852,11 @@
         color: #3d5afe;
         min-width: 70px;
         text-align: center;
+        position: sticky;
+        left: 0;
+        top: 0;
+        z-index: 4;
+        box-shadow: 2px 0 4px rgba(0, 0, 0, 0.06);
     }
 
     #analisaAccordion .analisa-table tbody tr {
@@ -621,6 +883,18 @@
         font-weight: 600;
         background: #f8f9fa;
         min-width: 70px;
+        position: sticky;
+        left: 0;
+        z-index: 2;
+        box-shadow: 2px 0 4px rgba(0, 0, 0, 0.05);
+    }
+
+    #analisaAccordion .analisa-table tfoot td:first-child {
+        position: sticky;
+        left: 0;
+        z-index: 2;
+        background: #f1f5f9;
+        box-shadow: 2px 0 4px rgba(0, 0, 0, 0.05);
     }
 
     #analisaAccordion .analisa-table tfoot td {
@@ -976,21 +1250,49 @@
 
 @section('scripts')
 <script>
-    const JENIS = '{{ $identitas->jenis }}';
-    const IDENTITAS_ID = '{{ $identitas->id }}';
+    const JENIS = @json($identitas->jenis ?? '');
+    const MAT_CATEGORY = @json($identitas->material_category ?? '');
+    const IDENTITAS_ID = @json((string) $identitas->id);
     const DRAFT_KEY = `rmpm_analisa_${IDENTITAS_ID}`;
-    const SERVER_EXISTING = @json($existingLongTerm ?? null);
-    const SERVER_SHORT_TERM = @json($existingShortTerm ?? []);
-    const SERVER_GARAM_GULA = @json($existingGaramGula ?? []);
+    let SERVER_EXISTING = @json($existingLongTerm ?? null);
+    let SERVER_SHORT_TERM = @json($existingShortTerm ?? []);
+    let SERVER_GARAM_GULA = @json($existingGaramGula ?? []);
+    let SERVER_BAHAN_KERING = @json($existingBahanKering ?? []);
+    let SERVER_BAHAN_CAIR = @json($existingBahanCair ?? []);
+    let SERVER_DRAFT_BY = @json($draftSavedBy ?? null);
+    let SERVER_DRAFT_BY_MAP = @json($draftSavedByMap ?? []);
     const SERVER_INITIAL_GLASSWARE = @json($initialGlassware ?? null);
     const SERVER_INITIAL_STANDARDS = @json($initialStandards ?? null);
     const SERVER_INITIAL_PARAMETERS = @json($initialParameters ?? null);
     const SERVER_DYNAMIC_FIELDS = @json($dynamicFields ?? []);
+    const USER_ROLE = @json(auth()->user()->role ?? '');
+    const IS_ANALIS_FIELD = (USER_ROLE === 'Analis Field');
+    const CAN_GIVE_DISPOSISI = @json($canGiveDisposisi ?? false);
+    const CAN_EDIT_FINAL = @json($canEditFinal ?? false);
+    const REQUIRED_ROLE_TEXT = @json($requiredRoleText ?? 'Foreman / Supervisor');
+    const IS_GULA_MATERIAL = @json($isGulaMaterial ?? false);
+    const AVAILABLE_GROUPS = @json($availableGroups ?? []);
+
+    function getGroupOptionsHtml() {
+        const groups = (Array.isArray(AVAILABLE_GROUPS) && AVAILABLE_GROUPS.length > 0)
+            ? AVAILABLE_GROUPS
+            : [
+                { id: 1, group: 'Group A' },
+                { id: 2, group: 'Group B' },
+                { id: 3, group: 'Group C' },
+                { id: 4, group: 'Group D' },
+                { id: 5, group: 'Group K' },
+                { id: 6, group: 'Group P' },
+            ];
+
+        return groups.map(g => {
+            const val = (typeof g === 'object' && g !== null) ? (g.group || g.grup) : g;
+            return `<option value="${val}">${val}</option>`;
+        }).join('');
+    }
 
     function isGulaKristalMaterial(jenisStr) {
-        if (!jenisStr) return false;
-        const j = jenisStr.toUpperCase().trim();
-        return j.includes('TEBU') || j.includes('KELAPA') || j.includes('GULA');
+        return MAT_CATEGORY === 'kelapa-tebu';
     }
 
     let currentType = null;
@@ -1002,7 +1304,9 @@
         'sta': 1,
         'monitoring': 1,
         'long-term': 1,
-        'garam-gula': 1
+        'garam-gula': 1,
+        'bahan-kering': 1,
+        'bahan-cair': 1
     };
     let selectedFiles = [];       // array of File objects for newly added photos
     let existingPhotos = [];      // array of string filenames from server draft/record
@@ -1016,7 +1320,7 @@
 
     function initCategorySampleCounts() {
         ['incoming', 'sta', 'monitoring'].forEach(cat => {
-            const matching = (SERVER_SHORT_TERM || []).filter(item => (item.kategori || 'incoming') === cat || (cat === 'sta' && (item.kategori || 'incoming') === 'incoming'));
+            const matching = (SERVER_SHORT_TERM || []).filter(item => (item.kategori || 'incoming') === cat);
             if (matching.length > 0) {
                 categorySampleCounts[cat] = matching.length;
                 return;
@@ -1041,6 +1345,12 @@
 
         if (SERVER_GARAM_GULA && SERVER_GARAM_GULA.length > 0) {
             categorySampleCounts['garam-gula'] = SERVER_GARAM_GULA.length;
+        }
+        if (SERVER_BAHAN_KERING && SERVER_BAHAN_KERING.length > 0) {
+            categorySampleCounts['bahan-kering'] = SERVER_BAHAN_KERING.length;
+        }
+        if (SERVER_BAHAN_CAIR && SERVER_BAHAN_CAIR.length > 0) {
+            categorySampleCounts['bahan-cair'] = SERVER_BAHAN_CAIR.length;
         }
     }
 
@@ -1114,19 +1424,23 @@
                         beaker_250: resp.beaker_250 || {},
                         cawan: resp.cawan || {},
                         total_today: resp.total_today || { beaker: 0, cawan: 0 },
+                        total_all_today: resp.total_all_today || resp.total_today || { beaker: 0, cawan: 0 },
                         usage: resp.usage || { beaker: {}, cawan: {} },
+                        usage_all: resp.usage_all || resp.usage || { beaker: {}, cawan: {} },
                         max_limits: resp.max_limits || { beaker: 8, cawan: 2 },
                         beaker_transactions: resp.beaker_transactions || [],
                         cawan_transactions: resp.cawan_transactions || []
                     };
                     updateGlasswareUsageDisplay();
+                    refreshGlasswareDropdownOptions();
 
-                    // Live re-sync tare labels and recalculate active rows
-                    if (currentType === 'short-term' && currentJumlah > 0) {
+                    // Live re-sync tare labels and recalculate active rows for all worksheet-enabled types
+                    if (currentType && currentType !== 'long-term' && currentJumlah > 0) {
                         for (let i = 0; i < currentJumlah; i++) {
-                            calculateRowKotoran(i);
-                            calculateRowKa(i);
+                            calculateRowKotoran(i, { skipStats: true });
+                            calculateRowKa(i, { skipStats: true });
                         }
+                        calculateStatistics();
                     }
                 }
                 if (typeof callback === 'function') callback();
@@ -1142,7 +1456,7 @@
         $.ajax({
             url: "{{ route('master-standar-rm.get-by-jenis') }}",
             type: "GET",
-            data: { jenis: JENIS },
+            data: { jenis: JENIS, identitas_id: IDENTITAS_ID },
             dataType: "json",
             success: function(resp) {
                 if (resp && resp.status && resp.standards) {
@@ -1192,6 +1506,11 @@
                         MASTER_DATA['default'].aroma = resp.data.aroma;
                         if (MASTER_DATA['Gula Kelapa']) MASTER_DATA['Gula Kelapa'].aroma = resp.data.aroma;
                         if (MASTER_DATA['Gula Tebu']) MASTER_DATA['Gula Tebu'].aroma = resp.data.aroma;
+                    }
+                    if (resp.data.fisik && resp.data.fisik.length > 0) {
+                        MASTER_DATA['default'].fisik = resp.data.fisik;
+                        if (MASTER_DATA['Gula Kelapa']) MASTER_DATA['Gula Kelapa'].fisik = resp.data.fisik;
+                        if (MASTER_DATA['Gula Tebu']) MASTER_DATA['Gula Tebu'].fisik = resp.data.fisik;
                     }
                     if (resp.data.organo && resp.data.organo.length > 0) {
                         const rawJenis = (JENIS || '').trim().toUpperCase();
@@ -1341,6 +1660,117 @@
         return html;
     }
 
+    function getNextAvailableGlasswareSequence(type, startNum, count) {
+        const isBeaker = (type === 'beaker');
+        const maxNo = isBeaker ? 90 : 240;
+        const maxLimit = isBeaker
+            ? (glasswareData.max_limits?.beaker || 8)
+            : (glasswareData.max_limits?.cawan || 2);
+        const usageMap = isBeaker
+            ? (glasswareData.usage?.beaker || {})
+            : (glasswareData.usage?.cawan || {});
+
+        const sequence = [];
+        const skippedFull = [];
+        const assignedSet = new Set([startNum.toString()]);
+        let cursor = startNum;
+
+        for (let k = 0; k < count; k++) {
+            let chosen = null;
+            for (let step = 1; step <= maxNo; step++) {
+                const cand = ((cursor - 1 + step) % maxNo) + 1;
+                const candStr = cand.toString();
+                if (assignedSet.has(candStr)) continue;
+                const used = usageMap[candStr] || 0;
+                if (used >= maxLimit) {
+                    if (!skippedFull.includes(candStr)) {
+                        skippedFull.push(candStr);
+                    }
+                    continue;
+                }
+                chosen = cand;
+                break;
+            }
+            if (chosen === null) {
+                // Fallback if every glassware is at maxLimit: advance sequentially without duplicating
+                for (let step = 1; step <= maxNo; step++) {
+                    const cand = ((cursor - 1 + step) % maxNo) + 1;
+                    const candStr = cand.toString();
+                    if (!assignedSet.has(candStr) || step === maxNo) {
+                        chosen = cand;
+                        break;
+                    }
+                }
+            }
+            const chosenStr = chosen.toString();
+            assignedSet.add(chosenStr);
+            sequence.push(chosenStr);
+            cursor = chosen;
+        }
+
+        return { sequence, skippedFull };
+    }
+
+    function applyGlasswareSequenceFromRow(type, startRowIdx, startPhys) {
+        const isBeaker = (type === 'beaker');
+        const startNum = parseInt(startPhys, 10);
+        if (isNaN(startNum)) return { skippedFull: [] };
+
+        const $rows = isBeaker ? $('#tableLembarKotoran tbody tr') : $('#tableLembarKa tbody tr');
+        const remainCount = $rows.length - 1 - startRowIdx;
+        if (remainCount <= 0) return { skippedFull: [] };
+
+        const { sequence, skippedFull } = getNextAvailableGlasswareSequence(type, startNum, remainCount);
+
+        isBroadcastingSelection = true;
+        try {
+            for (let idx = 0; idx < sequence.length; idx++) {
+                const rowIdx = startRowIdx + 1 + idx;
+                const nextPhys = sequence[idx];
+                const $nextTr = $rows.eq(rowIdx);
+                if (!$nextTr.length) continue;
+
+                if (isBeaker) {
+                    const $select = $nextTr.find('.select-no-beaker');
+                    $select.html(getBeakerOptions(nextPhys)).val(nextPhys);
+                    const t500 = (glasswareData.beaker_500 && glasswareData.beaker_500[nextPhys] !== undefined) ? glasswareData.beaker_500[nextPhys] : '';
+                    const t250 = (glasswareData.beaker_250 && glasswareData.beaker_250[nextPhys] !== undefined) ? glasswareData.beaker_250[nextPhys] : '';
+                    $nextTr.find('input[name="berat_beaker_500[]"]').val(t500);
+                    $nextTr.find('input[name="berat_beaker_250[]"]').val(t250);
+                    $nextTr.find('.val-tare-500').text(t500 ? t500 + 'g' : '-');
+                    $nextTr.find('.val-tare-250').text(t250 ? t250 + 'g' : '-');
+                    calculateRowKotoran(rowIdx, { skipStats: true });
+                } else {
+                    const $select = $nextTr.find('.select-no-cawan');
+                    $select.html(getCawanOptions(nextPhys)).val(nextPhys);
+                    const tCawan = (glasswareData.cawan && glasswareData.cawan[nextPhys] !== undefined) ? glasswareData.cawan[nextPhys] : '';
+                    $nextTr.find('input[name="berat_cawan[]"]').val(tCawan);
+                    $nextTr.find('.val-tare-cawan').text(tCawan ? tCawan + 'g' : '-');
+                    $nextTr.find('input[name="timbang_aa[]"]').attr('placeholder', tCawan ? (parseFloat(tCawan) + 4.95).toFixed(2) : '0.00');
+                    calculateRowKa(rowIdx, { skipStats: true });
+                }
+            }
+        } finally {
+            isBroadcastingSelection = false;
+        }
+
+        return { skippedFull };
+    }
+
+    function refreshGlasswareDropdownOptions() {
+        const activeEl = document.activeElement;
+        $('#tableLembarKotoran .select-no-beaker').each(function() {
+            if (this === activeEl) return;
+            const currentPhys = getPhysicalNoFromCode($(this).val());
+            $(this).html(getBeakerOptions(currentPhys)).val(currentPhys);
+        });
+        $('#tableLembarKa .select-no-cawan').each(function() {
+            if (this === activeEl) return;
+            const currentPhys = getPhysicalNoFromCode($(this).val());
+            $(this).html(getCawanOptions(currentPhys)).val(currentPhys);
+        });
+    }
+
     function getAromaPengotorOptions(selectedVal) {
         const list = ['OK', 'Bau Asam', 'Bau Sangit', 'Bau Apek', 'Bau Kimia', 'Lain-lain'];
         let html = '<option value="">-- Pilih Aroma --</option>';
@@ -1349,6 +1779,15 @@
             html += `<option value="${item}" ${isSelected ? 'selected' : ''}>${item}</option>`;
         });
         return html;
+    }
+
+    function formatCommaVal(rawVal) {
+        if (rawVal === undefined || rawVal === null || rawVal === '') return '';
+        const s = rawVal.toString().trim();
+        if (/^-?\d+\.\d+$/.test(s)) {
+            return s.replace('.', ',');
+        }
+        return s;
     }
 
     // Rapid Numeric Parser: Automatically divides by 100 for rapid typing without dot if >= 1000 (e.g. 22838 -> 228.38, 3985 -> 39.85)
@@ -1421,19 +1860,40 @@
         'default': {
             organo: [
                 { label: 'OK', value: 'OK', isCustom: false },
+                { label: 'Sesuai Standar', value: 'Sesuai Standar', isCustom: false },
                 { label: 'Tidak Sesuai', value: 'Tidak Sesuai', isCustom: false },
                 { label: 'Lain-lain (bisa input teks)', value: 'Lain-lain', isCustom: true }
             ],
             warna: [
+                'OK',
+                'OK, agak kuning',
+                'Kuning',
+                'Putih',
+                'Bening',
+                'Jernih',
+                'Standar',
                 'Coklat',
-                'Coklat tua',
                 'Coklat muda',
+                'Coklat tua',
                 'Gelap'
             ],
             aroma: [
                 'OK',
+                'Khas',
                 'Kurang',
                 'Tidak Ada',
+                'Tidak Sesuai'
+            ],
+            fisik: [
+                'OK',
+                'Normal',
+                'Sesuai Standar',
+                'Serbuk, Bersih, Kering',
+                'Bersih',
+                'Kering',
+                'Lembab',
+                'Gumpal',
+                'Bongkahan',
                 'Tidak Sesuai'
             ]
         }
@@ -1450,6 +1910,11 @@
             MASTER_DATA['default'].aroma = pData.aroma;
             if (MASTER_DATA['Gula Kelapa']) MASTER_DATA['Gula Kelapa'].aroma = pData.aroma;
             if (MASTER_DATA['Gula Tebu']) MASTER_DATA['Gula Tebu'].aroma = pData.aroma;
+        }
+        if (pData.fisik && pData.fisik.length > 0) {
+            MASTER_DATA['default'].fisik = pData.fisik;
+            if (MASTER_DATA['Gula Kelapa']) MASTER_DATA['Gula Kelapa'].fisik = pData.fisik;
+            if (MASTER_DATA['Gula Tebu']) MASTER_DATA['Gula Tebu'].fisik = pData.fisik;
         }
         if (pData.organo && pData.organo.length > 0) {
             const rawJenis = (JENIS || '').trim().toUpperCase();
@@ -1582,8 +2047,8 @@
 
     // Default Garam table fields definition (8 parameters of Garam)
     const DEFAULT_GARAM_GULA_FIELDS = [
-        { name: 'fisik', key: 'fisik[]', label: 'Fisik', type: 'text', unit: '' },
-        { name: 'kotoran', key: 'kotoran[]', label: 'Kotoran', type: 'number', unit: '' },
+        { name: 'fisik', key: 'fisik[]', label: 'Fisik', type: 'dropdown', masterKey: 'fisik', unit: '' },
+        { name: 'kotoran', key: 'kotoran[]', label: 'Kotoran', type: 'text', unit: '' },
         { name: '%ka', key: '%ka[]', label: '%KA', type: 'number', unit: '%' },
         { name: 'organo', key: 'organo[]', label: 'Organo', type: 'organo-select', unit: '' },
         { name: 'warna', key: 'warna[]', label: 'Warna', type: 'dropdown', masterKey: 'warna', unit: '' },
@@ -1608,7 +2073,7 @@
         ],
         'long-term': [
             { key: 'uji_kristal', label: 'Uji Kristal', type: 'crystal', unit: '' },
-            { key: 'disposisi', label: 'Disposisi & Group ABC', type: 'select-long', unit: '' },
+            { key: 'disposisi', label: 'Disposisi & Group', type: 'select-long', unit: '' },
         ],
         'garam-gula': [
             ...GARAM_GULA_FIELDS,
@@ -1618,7 +2083,7 @@
 
     // Helper to update visibility of main submit buttons based on active tab
     function updateMainFormActionsVisibility(explicitTarget = null) {
-        if (isCurrentFinal()) {
+        if (isCurrentLocked()) {
             $('#btnSimpan, #btnSimpanDraft').hide();
             $('.btn-draft-worksheet, .btn-apply-worksheet').hide();
             return;
@@ -1632,6 +2097,9 @@
             }
         } else {
             $('#mainFormActions').show();
+        }
+        if (isCurrentFinal() && CAN_EDIT_FINAL) {
+            $('#btnSimpanDraft, .btn-draft-worksheet').hide();
         }
     }
 
@@ -1665,9 +2133,24 @@
             }
         });
 
-        // Tab switching listener for main actions visibility
+        // Tab switching listener for main actions visibility & real-time Ringkasan sync
         $(document).on('shown.bs.tab', 'button[data-bs-toggle="tab"]', function(e) {
             const target = $(this).attr('data-bs-target') || $(this).data('bs-target');
+            if (target === '#paneRingkasan') {
+                $('#tableLembarKotoran tbody tr').each(function(idx) {
+                    const $r = $(this);
+                    if ($r.find('input[name="timbang_a[]"]').val() || $r.find('input[name="timbang_b[]"]').val()) {
+                        calculateRowKotoran(idx, { skipStats: true });
+                    }
+                });
+                $('#tableLembarKa tbody tr').each(function(idx) {
+                    const $r = $(this);
+                    if ($r.find('input[name="timbang_aa[]"]').val()) {
+                        calculateRowKa(idx, { skipStats: true });
+                    }
+                });
+                calculateStatistics();
+            }
             updateMainFormActionsVisibility(target);
             applyFormLockState();
         });
@@ -1684,15 +2167,85 @@
             e.preventDefault();
             const target = $(this).data('target'); // 'kotoran' or 'ka'
 
-            // Force recalculate all rows to ensure Tab 1 is 100% updated
+            // Blur active element to force immediate parsing & normalization
+            if (document.activeElement && typeof document.activeElement.blur === 'function') {
+                document.activeElement.blur();
+            }
+
+            let hasValidCalc = false;
+            let invalidReason = '';
+
             if (target === 'kotoran') {
                 $('#tableLembarKotoran tbody tr').each(function(idx) {
                     calculateRowKotoran(idx);
+                    const $inputRingkasan = $('#paneRingkasan tbody tr').eq(idx).find('.input-kotoran, input[name="kotoran[]"]');
+                    const val = $inputRingkasan.val();
+                    if (val && !isNaN(parseFloat(val.toString().replace(',', '.')))) {
+                        hasValidCalc = true;
+                    } else if (!invalidReason) {
+                        const $r = $(this);
+                        const beaker = $r.find('.select-no-beaker').val();
+                        const aStr = $r.find('input[name="timbang_a[]"]').val();
+                        const bStr = $r.find('input[name="timbang_b[]"]').val();
+                        const t500 = parseFloat($r.find('input[name="berat_beaker_500[]"]').val());
+                        const t250 = parseFloat($r.find('input[name="berat_beaker_250[]"]').val());
+                        const a = parseRapidNumericValue(aStr);
+                        const b = parseRapidNumericValue(bStr);
+                        if (!beaker) {
+                            invalidReason = 'Nomor beaker belum dipilih.';
+                        } else if (!aStr || !bStr) {
+                            invalidReason = 'Timbang Beaker 500g dan 250g belum lengkap diisi.';
+                        } else if (a <= t500) {
+                            invalidReason = `Timbang Beaker 500g (${a}g) harus lebih besar dari Tare B500 (${t500.toFixed(2)}g).`;
+                        } else if (b <= t250) {
+                            invalidReason = `Timbang Beaker 250g (${b}g) harus lebih besar dari Tare B250 (${t250.toFixed(2)}g).`;
+                        }
+                    }
                 });
+
+                if (!hasValidCalc) {
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'Hasil % Kotoran Belum Dapat Diterapkan',
+                        html: `${invalidReason || 'Periksa kembali isian No. Beaker dan Timbang Beaker 500g / 250g.'}<br><br><small class="text-muted">Pastikan timbang beaker lebih besar dari berat tara beaker.</small>`,
+                        confirmButtonText: 'Mengerti'
+                    });
+                    return;
+                }
             } else if (target === 'ka') {
                 $('#tableLembarKa tbody tr').each(function(idx) {
                     calculateRowKa(idx);
+                    const $inputRingkasan = $('#paneRingkasan tbody tr').eq(idx).find('.input-ka, input[name="%ka[]"], input[name="ka[]"]');
+                    const val = $inputRingkasan.val();
+                    if (val && !isNaN(parseFloat(val.toString().replace(',', '.')))) {
+                        hasValidCalc = true;
+                    } else if (!invalidReason) {
+                        const $r = $(this);
+                        const cawan = $r.find('.select-no-cawan').val();
+                        const aaStr = $r.find('input[name="timbang_aa[]"]').val();
+                        const aa = parseRapidNumericValue(aaStr);
+                        const tare = parseFloat($r.find('input[name="berat_cawan[]"]').val());
+                        if (!cawan) {
+                            invalidReason = 'Nomor cawan belum dipilih.';
+                        } else if (!aaStr) {
+                            invalidReason = 'Bobot Akhir (AA) belum diisi.';
+                        } else if (aa <= tare) {
+                            invalidReason = `Bobot Akhir (${aa}g) harus lebih besar dari Tare Cawan (${tare.toFixed(2)}g).<br><small class="text-muted">Bobot Akhir adalah berat cawan + sampel kering setelah di-oven (misal: ${(tare + 4.95).toFixed(2)}g).</small>`;
+                        } else if ((aa - tare) > 5.00) {
+                            invalidReason = `Net bobot sampel (${(aa - tare).toFixed(2)}g) melebihi berat awal 5.00g (Anomali).`;
+                        }
+                    }
                 });
+
+                if (!hasValidCalc) {
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'Hasil % Kadar Air Belum Dapat Diterapkan',
+                        html: `${invalidReason || 'Periksa kembali isian No. Cawan dan Bobot Akhir (AA).'}<br><br><small class="text-muted"><strong>Petunjuk:</strong> Bobot Akhir (AA) adalah berat cawan + sampel kering setelah di-oven (harus lebih besar dari berat cawan kosong).</small>`,
+                        confirmButtonText: 'Mengerti'
+                    });
+                    return;
+                }
             }
 
             calculateStatistics();
@@ -1706,9 +2259,8 @@
             }
 
             // Pulse highlight target input column in Ringkasan
-            const targetSelector = target === 'kotoran' ? 'input[name="kotoran[]"]' : (currentType === 'garam-gula' ? 'input[name="%ka[]"]' : 'input[name="ka[]"]');
-            const $targetTable = (currentType === 'garam-gula') ? $('#tableAnalisaGaramGula') : $('#tableAnalisaShortTerm');
-            const $targetInputs = $targetTable.find('tbody ' + targetSelector);
+            const targetSelector = target === 'kotoran' ? '.input-kotoran, input[name="kotoran[]"]' : '.input-ka, input[name="%ka[]"], input[name="ka[]"]';
+            const $targetInputs = $('#paneRingkasan').find(targetSelector);
             $targetInputs.closest('td').addClass('highlight-flash');
             setTimeout(() => {
                 $targetInputs.closest('td').removeClass('highlight-flash');
@@ -1727,9 +2279,10 @@
 
         // Glassware Selection & Calculation Handlers
         $(document).on('change', '.select-no-beaker', function() {
-            const $tr = $(this).closest('tr');
+            const $select = $(this);
+            const $tr = $select.closest('tr');
             const rowIdx = $tr.index();
-            const no = $(this).val();
+            const no = $select.val();
 
             if (no) {
                 const phys = getPhysicalNoFromCode(no);
@@ -1750,24 +2303,19 @@
                 $tr.find('.val-tare-500').text(tare500 ? tare500 + 'g' : '-');
                 $tr.find('.val-tare-250').text(tare250 ? tare250 + 'g' : '-');
 
-                // Auto-sequence subsequent rows if row 0 was changed
+                // Auto-sequence subsequent rows if row 0 was changed (skipping full/disabled beakers)
                 if (rowIdx === 0 && !isBroadcastingSelection) {
-                    const startNum = parseInt(phys, 10);
-                    if (!isNaN(startNum)) {
-                        const $allBeakerRows = $('#tableLembarKotoran tbody tr');
-                        for (let k = 1; k < $allBeakerRows.length; k++) {
-                            const nextPhys = (((startNum - 1 + k) % 90) + 1).toString();
-                            const $nextTr = $allBeakerRows.eq(k);
-                            const $select = $nextTr.find('.select-no-beaker');
-                            $select.val(nextPhys);
-                            const t500 = (glasswareData.beaker_500 && glasswareData.beaker_500[nextPhys] !== undefined) ? glasswareData.beaker_500[nextPhys] : '';
-                            const t250 = (glasswareData.beaker_250 && glasswareData.beaker_250[nextPhys] !== undefined) ? glasswareData.beaker_250[nextPhys] : '';
-                            $nextTr.find('input[name="berat_beaker_500[]"]').val(t500);
-                            $nextTr.find('input[name="berat_beaker_250[]"]').val(t250);
-                            $nextTr.find('.val-tare-500').text(t500 ? t500 + 'g' : '-');
-                            $nextTr.find('.val-tare-250').text(t250 ? t250 + 'g' : '-');
-                            calculateRowKotoran(k);
-                        }
+                    const { skippedFull } = applyGlasswareSequenceFromRow('beaker', 0, phys);
+                    if (skippedFull.length > 0) {
+                        const preview = skippedFull.slice(0, 4).join(', ') + (skippedFull.length > 4 ? ', ...' : '');
+                        Swal.fire({
+                            toast: true,
+                            position: 'top-end',
+                            icon: 'info',
+                            title: `Urutan beaker diperbarui (melewati penuh/cuci: No. ${preview})`,
+                            showConfirmButton: false,
+                            timer: 2600
+                        });
                     }
                 }
             } else {
@@ -1776,13 +2324,14 @@
                 $tr.find('.val-tare-500').text('-');
                 $tr.find('.val-tare-250').text('-');
             }
-            calculateRowKotoran(rowIdx);
+            calculateRowKotoran(rowIdx, { skipStats: true });
+            calculateStatistics();
             saveDraft();
         });
 
-        $(document).on('input change', '.calc-trigger-kotoran', function() {
+        $(document).on('keyup input change', '.calc-trigger-kotoran', function() {
             const rowIdx = $(this).closest('tr').index();
-            calculateRowKotoran(rowIdx);
+            calculateRowKotoran(rowIdx, { clearIfEmpty: true });
             saveDraft();
         });
 
@@ -1795,14 +2344,15 @@
                 }
             }
             const rowIdx = $(this).closest('tr').index();
-            calculateRowKotoran(rowIdx);
+            calculateRowKotoran(rowIdx, { clearIfEmpty: true });
             saveDraft();
         });
 
         $(document).on('change', '.select-no-cawan', function() {
-            const $tr = $(this).closest('tr');
+            const $select = $(this);
+            const $tr = $select.closest('tr');
             const rowIdx = $tr.index();
-            const no = $(this).val();
+            const no = $select.val();
 
             if (no) {
                 const phys = getPhysicalNoFromCode(no);
@@ -1819,35 +2369,36 @@
                 const tareCawan = (glasswareData.cawan && glasswareData.cawan[phys] !== undefined) ? glasswareData.cawan[phys] : '';
                 $tr.find('input[name="berat_cawan[]"]').val(tareCawan);
                 $tr.find('.val-tare-cawan').text(tareCawan ? tareCawan + 'g' : '-');
+                $tr.find('input[name="timbang_aa[]"]').attr('placeholder', tareCawan ? (parseFloat(tareCawan) + 4.95).toFixed(2) : '0.00');
 
-                // Auto-sequence subsequent rows if row 0 was changed
+                // Auto-sequence subsequent rows if row 0 was changed (skipping full/disabled cawans)
                 if (rowIdx === 0 && !isBroadcastingSelection) {
-                    const startNum = parseInt(phys, 10);
-                    if (!isNaN(startNum)) {
-                        const $allCawanRows = $('#tableLembarKa tbody tr');
-                        for (let k = 1; k < $allCawanRows.length; k++) {
-                            const nextPhys = (((startNum - 1 + k) % 240) + 1).toString();
-                            const $nextTr = $allCawanRows.eq(k);
-                            const $select = $nextTr.find('.select-no-cawan');
-                            $select.val(nextPhys);
-                            const tCawan = (glasswareData.cawan && glasswareData.cawan[nextPhys] !== undefined) ? glasswareData.cawan[nextPhys] : '';
-                            $nextTr.find('input[name="berat_cawan[]"]').val(tCawan);
-                            $nextTr.find('.val-tare-cawan').text(tCawan ? tCawan + 'g' : '-');
-                            calculateRowKa(k);
-                        }
+                    const { skippedFull } = applyGlasswareSequenceFromRow('cawan', 0, phys);
+                    if (skippedFull.length > 0) {
+                        const preview = skippedFull.slice(0, 4).join(', ') + (skippedFull.length > 4 ? ', ...' : '');
+                        Swal.fire({
+                            toast: true,
+                            position: 'top-end',
+                            icon: 'info',
+                            title: `Urutan cawan diperbarui (melewati penuh/cuci: No. ${preview})`,
+                            showConfirmButton: false,
+                            timer: 2600
+                        });
                     }
                 }
             } else {
                 $tr.find('input[name="berat_cawan[]"]').val('');
                 $tr.find('.val-tare-cawan').text('-');
+                $tr.find('input[name="timbang_aa[]"]').attr('placeholder', '0.00');
             }
-            calculateRowKa(rowIdx);
+            calculateRowKa(rowIdx, { skipStats: true });
+            calculateStatistics();
             saveDraft();
         });
 
-        $(document).on('input change', '.calc-trigger-ka', function() {
+        $(document).on('keyup input change', '.calc-trigger-ka', function() {
             const rowIdx = $(this).closest('tr').index();
-            calculateRowKa(rowIdx);
+            calculateRowKa(rowIdx, { clearIfEmpty: true });
             saveDraft();
         });
 
@@ -1860,11 +2411,66 @@
                 }
             }
             const rowIdx = $(this).closest('tr').index();
-            calculateRowKa(rowIdx);
+            calculateRowKa(rowIdx, { clearIfEmpty: true });
             saveDraft();
         });
 
         // Glassware Transaction Modal Handlers
+        $(document).on('click', '.btn-reset-glassware-quota', function() {
+            const type = $(this).data('type') || 'cawan';
+            const label = type === 'cawan' ? 'Cawan' : 'Beaker';
+            const maxNo = type === 'cawan' ? 240 : 90;
+
+            Swal.fire({
+                icon: 'question',
+                title: `Reset Kuota ${label}`,
+                html: `
+                    <p class="text-muted small mb-2">
+                        Reset kuota mengembalikan status <strong>${label}</strong> hari ini ke <strong>0 (Bersih)</strong> agar bisa dipakai lagi setelah dicuci, <strong>tanpa menghapus</strong> riwayat hasil analisa.
+                    </p>
+                    <input type="text" id="swalResetGwNomor" class="form-control form-control-sm text-center" placeholder="Kosongkan untuk reset SEMUA, atau isi nomor (misal: 19 atau 19, 20)">
+                    <div class="form-text text-muted" style="font-size:11px;">Rentang nomor ${label}: 1–${maxNo}.</div>
+                `,
+                showCancelButton: true,
+                confirmButtonText: `<i class="ri-refresh-line me-1"></i> Reset ${label}`,
+                cancelButtonText: 'Batal',
+                confirmButtonColor: '#d97706',
+                preConfirm: () => {
+                    return (document.getElementById('swalResetGwNomor')?.value || '').trim();
+                }
+            }).then((result) => {
+                if (!result.isConfirmed) return;
+                const nomor = result.value || '';
+
+                $.ajax({
+                    url: '{{ route("master-glassware.reset-usage") }}',
+                    type: 'POST',
+                    data: {
+                        _token: $('meta[name="csrf-token"]').attr('content'),
+                        type: type,
+                        nomor: nomor
+                    },
+                    success: function(res) {
+                        fetchActiveGlassware();
+                        Swal.fire({
+                            icon: 'success',
+                            title: `Reset ${label} Berhasil`,
+                            text: res.message || `Kuota ${label} berhasil di-reset.`,
+                            timer: 2200,
+                            showConfirmButton: false
+                        });
+                    },
+                    error: function(xhr) {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Gagal Reset',
+                            text: xhr.responseJSON?.message || `Gagal mereset kuota ${label}.`
+                        });
+                    }
+                });
+            });
+        });
+
         $(document).on('click', '.btn-open-glassware-modal', function() {
             const defFilter = $(this).data('default-filter') || 'all';
             currentGwFilter = defFilter;
@@ -1922,8 +2528,19 @@
         });
 
         $(document).on('click', '#btnQuickSetAllWarnaAroma', function() {
+            // Deteksi default warna yang sesuai material
+            const rawJenis = (typeof JENIS !== 'undefined' ? JENIS : '').trim().toUpperCase();
+            let defaultWarna = 'Coklat';
+            if (rawJenis.includes('FRUC') || rawJenis.includes('FRUKTOSA')) {
+                defaultWarna = 'OK, agak kuning';
+            } else if (rawJenis.includes('GARAM') || rawJenis.includes('MSG') || rawJenis.includes('RAFINASI') || rawJenis.includes('GLUKOSA')) {
+                defaultWarna = 'OK';
+            } else if (rawJenis.includes('KECAP') || rawJenis.includes('CARAMEL') || rawJenis.includes('KARAMEL')) {
+                defaultWarna = 'Coklat tua';
+            }
+
             $('select[name="warna[]"]').each(function() {
-                setSelectDropdownVal($(this), 'Coklat', 'warna');
+                setSelectDropdownVal($(this), defaultWarna, 'warna');
             });
             $('select[name="aroma[]"]').each(function() {
                 setSelectDropdownVal($(this), 'OK', 'aroma');
@@ -1934,7 +2551,7 @@
                 toast: true,
                 position: 'top-end',
                 icon: 'success',
-                title: 'Warna diset "Coklat" & Aroma diset "OK"',
+                title: `Warna diset "${defaultWarna}" & Aroma diset "OK"`,
                 showConfirmButton: false,
                 timer: 1800
             });
@@ -1962,13 +2579,16 @@
             $('#setupSection').slideDown(150);
 
             const isKelapaTebu = isGulaKristalMaterial(JENIS);
-            const isGaram = (JENIS.toUpperCase().trim() === 'GARAM');
             let showCount = 1;
             if (isKelapaTebu) {
-                const activeRadio = $('input[name="analisa_type"]:checked').val() || currentKategori || 'sta';
+                const activeRadio = $('input[name="analisa_type"]:checked').val() || currentKategori || 'incoming';
                 showCount = categorySampleCounts[activeRadio] || 1;
-            } else if (isGaram) {
+            } else if (MAT_CATEGORY === 'garam') {
                 showCount = currentJumlah || (SERVER_GARAM_GULA && SERVER_GARAM_GULA.length > 0 ? SERVER_GARAM_GULA.length : (categorySampleCounts['garam-gula'] || 1));
+            } else if (MAT_CATEGORY === 'kering') {
+                showCount = currentJumlah || (SERVER_BAHAN_KERING && SERVER_BAHAN_KERING.length > 0 ? SERVER_BAHAN_KERING.length : (categorySampleCounts['bahan-kering'] || 1));
+            } else if (MAT_CATEGORY === 'cair') {
+                showCount = currentJumlah || (SERVER_BAHAN_CAIR && SERVER_BAHAN_CAIR.length > 0 ? SERVER_BAHAN_CAIR.length : (categorySampleCounts['bahan-cair'] || 1));
             } else {
                 showCount = currentJumlah || (SERVER_SHORT_TERM && SERVER_SHORT_TERM.length > 0 ? SERVER_SHORT_TERM.length : (categorySampleCounts['incoming'] || 1));
             }
@@ -2152,7 +2772,7 @@
                 if (count > 1) {
                     const fields = getTableFields($table);
                     const field = fields[coords.col];
-                    const masterKey = field ? field.masterKey : (name.includes('warna') ? 'warna' : (name.includes('rasa') ? 'organo' : 'aroma'));
+                    const masterKey = field ? field.masterKey : (name.includes('warna') ? 'warna' : (name.includes('rasa') ? 'organo' : (name.includes('fisik') ? 'fisik' : 'aroma')));
 
                     isBroadcastingSelection = true;
                     try {
@@ -2195,6 +2815,28 @@
         // Long term dynamic handlers
         $(document).on('change', '#selectUjiKristal', handleCrystalChange);
         $(document).on('change', '#selectDisposisiLong', handleDisposisiLongChange);
+
+        // Short term & other materials dynamic disposisi & group handlers
+        $(document).on('change', 'select[name="disposisi"]:not(#selectDisposisiLong)', function() {
+            const val = $(this).val();
+            const $section = $(this).closest('.disposisi-section');
+            const $grpWrapper = $section.find('.group-short-wrapper');
+            const $ketCol = $section.find('.keterangan-short-col');
+            if (val === 'Release' || val === 'Release Bersyarat' || val === 'Diterima Bersyarat') {
+                $grpWrapper.slideDown(150);
+                $ketCol.removeClass('col-md-8').addClass('col-md-5');
+            } else {
+                $grpWrapper.slideUp(150);
+                $grpWrapper.find('select[name="group"]').val('');
+                $ketCol.removeClass('col-md-5').addClass('col-md-8');
+            }
+            saveDraft();
+        });
+
+        $(document).on('change', 'select[name="group"]:not(#selectGroupLong)', function() {
+            $(this).removeClass('is-invalid');
+            saveDraft();
+        });
 
         // Multi Photo Upload Handlers
         $(document).on('change', '#inputMultiAttachment', handlePhotoSelection);
@@ -2245,16 +2887,17 @@
             e.preventDefault();
         });
 
-        // Auto-sanitize numeric fields on typing / pasting (comma to dot, strip all non-numeric chars)
+        // Auto-sanitize numeric fields on typing / pasting (preserve comma or dot as decimal separator, strip non-numeric chars)
         $(document).on('input', '.numeric-clean-input', function() {
             let val = $(this).val();
             if (!val) return;
             const pos = this.selectionStart;
-            val = val.replace(/,/g, '.');
-            val = val.replace(/[^0-9.]/g, '');
-            const parts = val.split('.');
-            if (parts.length > 2) {
-                val = parts[0] + '.' + parts.slice(1).join('');
+            val = val.replace(/[^0-9.,]/g, '');
+            const firstSepIdx = val.search(/[.,]/);
+            if (firstSepIdx !== -1) {
+                const head = val.slice(0, firstSepIdx + 1);
+                const tail = val.slice(firstSepIdx + 1).replace(/[.,]/g, '');
+                val = head + tail;
             }
             if ($(this).val() !== val) {
                 $(this).val(val);
@@ -2309,6 +2952,39 @@
         $(document).on('mousedown', handleDocMouseDown);
         $(document).on('copy', handleTableCopy);
 
+        // Tablet / Simulator Horizontal Drag-to-Scroll on .short-term-table-wrapper
+        let tableDragScroll = null;
+        $(document).on('mousedown', '#analisaAccordion .short-term-table-wrapper', function(e) {
+            if (e.which !== 1) return;
+            const isTabletViewport = window.innerWidth <= 1024;
+            const isReadOnlyTable = IS_ANALIS_FIELD || isCurrentFinal();
+            if (!isTabletViewport && !isReadOnlyTable) return;
+            // Allow interactive clicks on active inputs/selects/buttons unless dragged
+            if ($(e.target).closest('button, a, .btn').length) return;
+            tableDragScroll = {
+                el: this,
+                startX: e.clientX,
+                startScrollLeft: this.scrollLeft,
+                moved: false
+            };
+        });
+        $(document).on('mousemove', function(e) {
+            if (!tableDragScroll) return;
+            const dx = e.clientX - tableDragScroll.startX;
+            if (!tableDragScroll.moved && Math.abs(dx) > 5) {
+                tableDragScroll.moved = true;
+                $(tableDragScroll.el).addClass('is-drag-scrolling');
+            }
+            if (tableDragScroll.moved) {
+                tableDragScroll.el.scrollLeft = tableDragScroll.startScrollLeft - dx;
+            }
+        });
+        $(document).on('mouseup mouseleave', function() {
+            if (!tableDragScroll) return;
+            $(tableDragScroll.el).removeClass('is-drag-scrolling');
+            tableDragScroll = null;
+        });
+
         // Quick Fill Down Column Button Handler
         $(document).on('click', '.btn-fill-col-down', function(e) {
             e.preventDefault();
@@ -2339,6 +3015,28 @@
                 return;
             }
 
+            if (field.key === 'no_beaker[]' || field.key === 'no_cawan[]') {
+                const gwType = (field.key === 'no_beaker[]') ? 'beaker' : 'cawan';
+                const startPhys = getPhysicalNoFromCode(firstVal);
+                const { skippedFull } = applyGlasswareSequenceFromRow(gwType, 0, startPhys);
+                calculateStatistics();
+                saveDraft();
+                clearSelection();
+
+                const skipNote = skippedFull.length > 0
+                    ? ` (melewati penuh/cuci: No. ${skippedFull.slice(0, 4).join(', ')}${skippedFull.length > 4 ? ', ...' : ''})`
+                    : '';
+                Swal.fire({
+                    toast: true,
+                    position: 'top-end',
+                    icon: 'success',
+                    title: `Urutan ${field.label} diisi otomatis dari No. ${startPhys}${skipNote}`,
+                    showConfirmButton: false,
+                    timer: 2000
+                });
+                return;
+            }
+
             for (let r = 1; r < currentJumlah; r++) {
                 const $row = $rows.eq(r);
                 applyFieldValueToCell($row, field, firstVal, $table);
@@ -2346,7 +3044,7 @@
 
             calculateStatistics();
             saveDraft();
-            setSelection(0, colIdx, currentJumlah - 1, colIdx, $table);
+            clearSelection();
 
             Swal.fire({
                 toast: true,
@@ -2404,9 +3102,48 @@
                 clearTimeout(autoSaveTimer);
                 autoSaveTimer = null;
             }
+
+            if (IS_ANALIS_FIELD) {
+                $('#saveAction').val('draft');
+                submitForm('draft', false);
+                return;
+            }
+
+            if (isCurrentFinal() && CAN_EDIT_FINAL) {
+                $('#saveAction').val('final');
+                submitForm('final', false);
+                return;
+            }
+
+            if (!CAN_GIVE_DISPOSISI) {
+                Swal.fire({
+                    icon: 'info',
+                    title: 'Otorisasi Disposisi',
+                    html: `Pemberian disposisi untuk material ${IS_GULA_MATERIAL ? '<strong>Gula Tebu / Gula Kelapa</strong>' : 'ini'} hanya dapat dilakukan oleh <strong>${REQUIRED_ROLE_TEXT}</strong>.<br><br>Data hasil analisa Anda akan disimpan sebagai <strong>Draft (Simpan Sementara)</strong>. Lanjutkan simpan?`,
+                    showCancelButton: true,
+                    confirmButtonText: '<i class="mdi mdi-content-save-edit-outline me-1"></i> Ya, Simpan Draft',
+                    cancelButtonText: 'Batal',
+                    confirmButtonColor: '#3085d6',
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        $('#saveAction').val('draft');
+                        submitForm('draft', false);
+                    }
+                });
+                return;
+            }
+
             $('#saveAction').val('final');
             submitForm('final', false);
         });
+
+        if (IS_ANALIS_FIELD) {
+            $('#btnReset').hide();
+            $('#btnSimpan').html('<i class="ri-save-line me-1"></i> Simpan Gross Weight');
+            $('#btnSimpanDraft').hide();
+        } else if (!CAN_GIVE_DISPOSISI) {
+            $('#btnSimpan').html('<i class="mdi mdi-content-save-edit-outline me-1"></i> Simpan Analisa (Draft)');
+        }
     });
 
     function populateExistingLongTerm() {
@@ -2472,9 +3209,17 @@
             if (!SERVER_GARAM_GULA || !SERVER_GARAM_GULA.length) return 'empty';
             return SERVER_GARAM_GULA.some(item => item.status === 'draft') ? 'draft' : 'final';
         }
+        if (t === 'bahan-kering') {
+            if (!SERVER_BAHAN_KERING || !SERVER_BAHAN_KERING.length) return 'empty';
+            return SERVER_BAHAN_KERING.some(item => item.status === 'draft') ? 'draft' : 'final';
+        }
+        if (t === 'bahan-cair') {
+            if (!SERVER_BAHAN_CAIR || !SERVER_BAHAN_CAIR.length) return 'empty';
+            return SERVER_BAHAN_CAIR.some(item => item.status === 'draft') ? 'draft' : 'final';
+        }
         if (t === 'short-term') {
             const cat = k || 'incoming';
-            const matching = (SERVER_SHORT_TERM || []).filter(item => (item.kategori || 'incoming') === (cat || 'incoming') || (cat === 'sta' && (item.kategori || 'incoming') === 'incoming'));
+            const matching = (SERVER_SHORT_TERM || []).filter(item => (item.kategori || 'incoming') === (cat || 'incoming'));
             if (!matching.length) return 'empty';
             return matching.some(item => item.status === 'draft') ? 'draft' : 'final';
         }
@@ -2485,24 +3230,82 @@
         return getAnalysisStatus() === 'final';
     }
 
+    function isCurrentLocked() {
+        if (IS_ANALIS_FIELD && $('input[name="gross_weight[]"]').length > 0) {
+            return false;
+        }
+        return isCurrentFinal() && !CAN_EDIT_FINAL;
+    }
+
     function isCurrentDraft() {
         return getAnalysisStatus() === 'draft';
     }
 
+    function renderDraftSavedByInfo() {
+        const key = (currentType === 'long-term') ? 'long-term' : (currentKategori || 'incoming');
+        const info = (SERVER_DRAFT_BY_MAP && (SERVER_DRAFT_BY_MAP[key] || SERVER_DRAFT_BY_MAP['default'])) || SERVER_DRAFT_BY;
+        if (info && info.name) {
+            const safeName = $('<div>').text(info.name).html();
+            const safeRole = $('<div>').text(info.role || '-').html();
+            const safeTime = $('<div>').text(info.time || '-').html();
+            $('#draftStatusAuthor').text(` — oleh ${info.name}`);
+            $('#draftSavedByInfo').html(
+                `<i class="ri-user-line text-warning me-1"></i> ` +
+                `Disimpan Draft Oleh: <span class="badge bg-warning-subtle text-dark border border-warning-subtle">${safeRole}</span> ` +
+                `<strong>${safeName}</strong> &bull; <span class="text-muted small">${safeTime}</span>`
+            ).show();
+        } else {
+            $('#draftStatusAuthor').text('');
+            $('#draftSavedByInfo').hide().empty();
+        }
+    }
+
     function applyFormLockState() {
         const status = getAnalysisStatus();
-        const isLocked = (status === 'final');
+        const isFinal = (status === 'final');
+        const isFieldGrossWeightMode = IS_ANALIS_FIELD && $('input[name="gross_weight[]"]').length > 0;
+        const isLocked = isFinal && !CAN_EDIT_FINAL && !isFieldGrossWeightMode;
+        const isEditableFinal = isFinal && CAN_EDIT_FINAL;
         const isDraft = (status === 'draft');
 
         // 1. Alerts & Status Badges
         if (isLocked) {
-            $('#finalLockedAlert').show();
-            $('#finalStatusBadge').show();
+            $('#finalLockedAlert')
+                .removeClass('alert-info border-info')
+                .addClass('alert-success border-success')
+                .show();
+            $('#finalLockedAlertIcon').attr('class', 'ri-lock-2-fill fs-4 text-success flex-shrink-0 mt-0.5');
+            $('#finalLockedAlertTitle').text('Data Analisa Sudah Final (Terkunci)');
+            $('#finalLockedAlertDesc').text('Data analisa ini sudah disimpan secara final dan tidak dapat diubah lagi. Anda tetap dapat melihat seluruh riwayat dan lembar hasil perhitungan.');
+            $('#finalStatusBadge')
+                .removeClass('bg-info text-white')
+                .addClass('bg-success text-white')
+                .html('<i class="ri-lock-2-line me-1"></i> Status: Final (Terkunci)')
+                .show();
+            $('#draftStatusAlert').hide();
+            $('#draftStatusBadge').hide();
+        } else if (isEditableFinal) {
+            $('#finalLockedAlert')
+                .removeClass('alert-success border-success')
+                .addClass('alert-info border-info')
+                .show();
+            $('#finalLockedAlertIcon').attr('class', 'ri-edit-2-fill fs-4 text-info flex-shrink-0 mt-0.5');
+            $('#finalLockedAlertTitle').text(`Data Analisa Sudah Final — Mode Edit Aktif (${USER_ROLE || 'Foreman / Supervisor'})`);
+            const dispNote = CAN_GIVE_DISPOSISI
+                ? 'Anda dapat memperbarui parameter analisa maupun disposisi, lalu klik Update Analisa (Final) untuk menyimpan perubahan.'
+                : 'Anda dapat memperbarui hasil analisa lalu klik Update Analisa (Final). Disposisi & Group material Gula Tebu/Kelapa dikelola oleh Supervisor dan tetap dipertahankan.';
+            $('#finalLockedAlertDesc').text(dispNote);
+            $('#finalStatusBadge')
+                .removeClass('bg-success')
+                .addClass('bg-info text-white')
+                .html(`<i class="ri-edit-2-line me-1"></i> Status: Final (Mode Edit ${USER_ROLE || 'Foreman'})`)
+                .show();
             $('#draftStatusAlert').hide();
             $('#draftStatusBadge').hide();
         } else if (isDraft) {
             $('#finalLockedAlert').hide();
             $('#finalStatusBadge').hide();
+            renderDraftSavedByInfo();
             $('#draftStatusAlert').show();
             $('#draftStatusBadge').show();
         } else {
@@ -2554,17 +3357,54 @@
                 $(this).prop('disabled', false).removeClass('select-disabled-locked');
             });
 
-            // Organoleptik cells
-            $('.organo-cell-container').removeClass('organo-locked').css('pointer-events', '');
+            // Re-enforce Disposisi & Group authorization locks if user cannot give disposisi
+            if (!CAN_GIVE_DISPOSISI) {
+                $('select[name="disposisi"], select[name="group"], #selectDisposisiLong, #selectGroupLong')
+                    .prop('disabled', true)
+                    .addClass('select-disabled-locked');
+            }
 
-            // Show action buttons
-            $('#btnSimpan, #btnSimpanDraft, #btnReset, #btnEditJumlah').show();
-            $('.btn-draft-worksheet, .btn-apply-worksheet').show();
-            $('.btn-fill-down, .btn-fill-col-down, .btn-autofill-beaker, .btn-autofill-cawan, .btn-quota-glassware').show();
+            // Re-enforce Analis Field (QC Field) read-only locks except Gross Weight
+            if (IS_ANALIS_FIELD) {
+                $form.find('input:not([type="hidden"]):not([name="gross_weight[]"]), textarea').prop('readonly', true).prop('disabled', true);
+                $form.find('select').prop('disabled', true).addClass('select-disabled-locked');
+                $('.organo-cell-container').addClass('organo-locked').css('pointer-events', 'none');
+                $('#btnSimpanDraft, #btnReset').hide();
+                if ($('input[name="gross_weight[]"]').length > 0) {
+                    $('#btnSimpan').show();
+                    if (!isCurrentFinal()) {
+                        $('#btnEditJumlah, .btn-back-to-setup').show();
+                    } else {
+                        $('#btnEditJumlah, .btn-back-to-setup').hide();
+                    }
+                } else {
+                    $('#btnSimpan, #btnEditJumlah').hide();
+                }
+            } else {
+                // Organoleptik cells
+                $('.organo-cell-container').removeClass('organo-locked').css('pointer-events', '');
 
-            // Attachment upload controls in Long Term
-            $('#attachmentWrapper .input-group, #attachmentWrapper .form-text, #btnClearPhotos').show();
-            $('.btn-remove-photo').show();
+                // Show action buttons & apply controls
+                $('#btnEditJumlah').show();
+                $('.btn-apply-worksheet').show();
+                $('.btn-fill-down, .btn-fill-col-down, .btn-autofill-beaker, .btn-autofill-cawan, .btn-quota-glassware').show();
+
+                if (isEditableFinal) {
+                    $('#btnSimpan').html('<i class="mdi mdi-content-save-edit-outline me-1"></i> Update Analisa (Final)').show();
+                    $('#btnSimpanDraft, .btn-draft-worksheet, #btnReset').hide();
+                } else {
+                    if (!CAN_GIVE_DISPOSISI) {
+                        $('#btnSimpan').html('<i class="mdi mdi-content-save-edit-outline me-1"></i> Simpan Analisa (Draft)').show();
+                    } else {
+                        $('#btnSimpan').html('<i class="ri-save-line me-1"></i> Simpan Analisa').show();
+                    }
+                    $('#btnSimpanDraft, .btn-draft-worksheet, #btnReset').show();
+                }
+
+                // Attachment upload controls in Long Term
+                $('#attachmentWrapper .input-group, #attachmentWrapper .form-text, #btnClearPhotos').show();
+                $('.btn-remove-photo').show();
+            }
         }
 
         // Update category switcher and setup badges
@@ -2577,9 +3417,54 @@
     }
 
     function updateSetupBadges() {
-        if (!isGulaKristalMaterial(JENIS)) return;
-        const sta = (SERVER_SHORT_TERM || []).filter(item => item.kategori === 'sta' || item.kategori === 'incoming');
+        if (!isGulaKristalMaterial(JENIS)) {
+            let records = [];
+            if (MAT_CATEGORY === 'garam') records = SERVER_GARAM_GULA || [];
+            else if (MAT_CATEGORY === 'kering') records = SERVER_BAHAN_KERING || [];
+            else if (MAT_CATEGORY === 'cair') records = SERVER_BAHAN_CAIR || [];
+            else records = SERVER_SHORT_TERM || [];
+
+            const validRecords = records.filter(item => (item.kategori || 'incoming') === 'incoming');
+            if (validRecords.length > 0) {
+                const isDraft = validRecords.some(item => item.status === 'draft');
+                if (isDraft) {
+                    $('#setupBadgeNonGula').html('<i class="mdi mdi-file-document-edit-outline me-1"></i> Status: Tersimpan Sementara (Draft - ' + validRecords.length + ' Sampel)').removeClass('bg-success text-white').addClass('bg-warning text-dark').show();
+                } else {
+                    $('#setupBadgeNonGula').html('<i class="ri-lock-2-line me-1"></i> Status: FINAL (' + validRecords.length + ' Sampel)').removeClass('bg-warning text-dark').addClass('bg-success text-white').show();
+                }
+                $('#setupBadgeNonGulaWrapper').show();
+            } else {
+                let draft;
+                try {
+                    const typeKey = (MAT_CATEGORY === 'garam') ? 'garam-gula' : (MAT_CATEGORY === 'kering' ? 'bahan-kering' : (MAT_CATEGORY === 'cair' ? 'bahan-cair' : 'incoming'));
+                    draft = JSON.parse(localStorage.getItem(getDraftKey(typeKey))) || JSON.parse(localStorage.getItem(getDraftKey('incoming')));
+                } catch (e) {}
+
+                if (draft && draft.fields && Object.keys(draft.fields).length > 0) {
+                    const draftCnt = draft.setup?.jumlah || 1;
+                    $('#setupBadgeNonGula').html('<i class="mdi mdi-file-document-edit-outline me-1"></i> Ada Draft Lokal (' + draftCnt + ' Sampel)').removeClass('bg-success text-white').addClass('bg-warning text-dark').show();
+                    $('#setupBadgeNonGulaWrapper').show();
+                } else {
+                    $('#setupBadgeNonGulaWrapper').hide();
+                }
+            }
+            return;
+        }
+        const incoming = (SERVER_SHORT_TERM || []).filter(item => (item.kategori || 'incoming') === 'incoming');
+        const sta = (SERVER_SHORT_TERM || []).filter(item => item.kategori === 'sta');
+        const monitoring = (SERVER_SHORT_TERM || []).filter(item => item.kategori === 'monitoring');
         const hasLongTerm = (SERVER_EXISTING && SERVER_EXISTING.id);
+
+        if (incoming.length > 0) {
+            const isDraft = (incoming[0].status === 'draft');
+            if (isDraft) {
+                $('#setupBadgeIncoming').html('<i class="mdi mdi-file-document-edit-outline me-1"></i> Draft (' + incoming.length + ')').removeClass('bg-primary bg-success').addClass('bg-warning text-dark').show();
+            } else {
+                $('#setupBadgeIncoming').html('<i class="ri-lock-2-line me-1"></i> Final (' + incoming.length + ')').removeClass('bg-primary bg-warning text-dark').addClass('bg-success text-white').show();
+            }
+        } else {
+            $('#setupBadgeIncoming').hide();
+        }
 
         if (sta.length > 0) {
             const isDraft = (sta[0].status === 'draft');
@@ -2590,6 +3475,17 @@
             }
         } else {
             $('#setupBadgeSta').hide();
+        }
+
+        if (monitoring.length > 0) {
+            const isDraft = (monitoring[0].status === 'draft');
+            if (isDraft) {
+                $('#setupBadgeMonitoring').html('<i class="mdi mdi-file-document-edit-outline me-1"></i> Draft (' + monitoring.length + ')').removeClass('bg-success text-white').addClass('bg-warning text-dark').show();
+            } else {
+                $('#setupBadgeMonitoring').html('<i class="ri-lock-2-line me-1"></i> Final (' + monitoring.length + ')').removeClass('bg-warning text-dark').addClass('bg-success text-white').show();
+            }
+        } else {
+            $('#setupBadgeMonitoring').hide();
         }
 
         if (hasLongTerm) {
@@ -2604,9 +3500,54 @@
         }
     }
 
+    function populateDynamicCustomFields(fields, rec, idx) {
+        const handledNames = new Set([
+            'brix', 'ph', 'kotoran', 'ka', '%ka', 'kadar_air', 'nacl', '%nacl', 'tn', '%tn',
+            'gross_weight', 'berat_jenis', 'suhu', 'aw', 'viskositas',
+            'fisik', 'warna', 'aroma', 'organo', 'rasa'
+        ]);
+        (fields || []).forEach(f => {
+            if (!f || f.disabled || f.type === 'readonly' || f.type === 'organo-select') return;
+            const baseKey = (f.key || '').replace('[]', '');
+            if (handledNames.has(f.name) || handledNames.has(baseKey)) return;
+
+            let rawVal = rec[f.name];
+            if ((rawVal === undefined || rawVal === null) && baseKey && rec[baseKey] !== undefined) {
+                rawVal = rec[baseKey];
+            }
+            if (rawVal === undefined || rawVal === null || rawVal === '') return;
+
+            const $el = $(`[name="${f.key}"]`).eq(idx);
+            if (!$el.length) return;
+            if ($el.is('select')) {
+                setSelectDropdownVal($el, rawVal, f.masterKey || f.name);
+            } else if (f.type === 'number') {
+                $el.val(formatCommaVal(rawVal));
+            } else {
+                $el.val(rawVal);
+            }
+        });
+    }
+
+    function collectDynamicFieldValues(fields, rowIdx, targetObj) {
+        (fields || []).forEach(f => {
+            if (!f || f.disabled || f.type === 'readonly' || f.type === 'organo-select' || !f.key) return;
+            const baseKey = f.key.replace('[]', '');
+            if (!f.name || targetObj[f.name] !== undefined) return;
+            const $els = $(`[name="${f.key}"]`);
+            if ($els.length) {
+                const val = $els.eq(rowIdx).val() || null;
+                targetObj[f.name] = val;
+                if (baseKey && baseKey !== f.name && targetObj[baseKey] === undefined) {
+                    targetObj[baseKey] = val;
+                }
+            }
+        });
+    }
+
     function populateExistingShortTerm(kategori, customJumlah = null) {
         if (!SERVER_SHORT_TERM || !SERVER_SHORT_TERM.length) return false;
-        const matching = SERVER_SHORT_TERM.filter(item => (item.kategori || 'incoming') === (kategori || 'incoming') || (kategori === 'sta' && (item.kategori || 'incoming') === 'incoming'));
+        const matching = SERVER_SHORT_TERM.filter(item => (item.kategori || 'incoming') === (kategori || 'incoming'));
         if (!matching.length) return false;
 
         const count = (customJumlah && customJumlah > 0) ? customJumlah : (categorySampleCounts[kategori] || (matching.length > 0 ? matching.length : 1));
@@ -2627,6 +3568,9 @@
             } else {
                 $('select[name="disposisi"]').val('').trigger('change');
             }
+            if (matching[0].group) {
+                $('select[name="group"]').val(matching[0].group);
+            }
             updateDraftBadgeStatus();
             if (matching[0].keterangan) {
                 $('textarea[name="keterangan"]').val(matching[0].keterangan);
@@ -2635,14 +3579,39 @@
             matching.forEach((rec, idx) => {
                 if (idx >= count) return;
                 if (rec.brix !== null && rec.brix !== undefined) {
-                    $('input[name="brix[]"]').eq(idx).val(rec.brix);
+                    $('input[name="brix[]"]').eq(idx).val(formatCommaVal(rec.brix));
                 }
                 if (rec.ph !== null && rec.ph !== undefined) {
-                    $('input[name="ph[]"]').eq(idx).val(rec.ph);
+                    $('input[name="ph[]"]').eq(idx).val(formatCommaVal(rec.ph));
+                }
+                if (rec.gross_weight !== null && rec.gross_weight !== undefined) {
+                    $('input[name="gross_weight[]"]').eq(idx).val(formatCommaVal(rec.gross_weight));
+                }
+                if (rec.berat_jenis !== null && rec.berat_jenis !== undefined) {
+                    $('input[name="berat_jenis[]"]').eq(idx).val(formatCommaVal(rec.berat_jenis));
+                }
+                if (rec.suhu !== null && rec.suhu !== undefined) {
+                    $('input[name="suhu[]"]').eq(idx).val(formatCommaVal(rec.suhu));
+                }
+                if (rec.aw !== null && rec.aw !== undefined) {
+                    $('input[name="aw[]"]').eq(idx).val(formatCommaVal(rec.aw));
+                }
+                if (rec.viskositas !== null && rec.viskositas !== undefined) {
+                    $('input[name="viskositas[]"]').eq(idx).val(formatCommaVal(rec.viskositas));
+                }
+                if (rec.nacl !== null && rec.nacl !== undefined) {
+                    $('input[name="%nacl[]"], input[name="nacl[]"]').eq(idx).val(formatCommaVal(rec.nacl));
+                }
+                if (rec.tn !== null && rec.tn !== undefined) {
+                    $('input[name="%tn[]"], input[name="tn[]"]').eq(idx).val(formatCommaVal(rec.tn));
+                }
+                if (rec.fisik !== null && rec.fisik !== undefined && rec.fisik !== '') {
+                    if ($('select[name="fisik[]"]').length) setSelectDropdownVal($('select[name="fisik[]"]').eq(idx), rec.fisik, 'fisik');
+                    if ($('input[name="fisik[]"]').length) $('input[name="fisik[]"]').eq(idx).val(rec.fisik);
                 }
                 if (rec.no_beaker) {
-                    $('select[name="no_beaker[]"]').eq(idx).html(getBeakerOptions(rec.no_beaker)).val(rec.no_beaker);
                     const phys = getPhysicalNoFromCode(rec.no_beaker);
+                    $('select[name="no_beaker[]"]').eq(idx).html(getBeakerOptions(phys)).val(phys);
                     const t500 = (glasswareData.beaker_500 && glasswareData.beaker_500[phys] !== undefined) ? glasswareData.beaker_500[phys] : rec.berat_beaker_500;
                     const t250 = (glasswareData.beaker_250 && glasswareData.beaker_250[phys] !== undefined) ? glasswareData.beaker_250[phys] : rec.berat_beaker_250;
                     $('input[name="berat_beaker_500[]"]').eq(idx).val(t500);
@@ -2651,13 +3620,13 @@
                     $('#tableLembarKotoran tbody tr').eq(idx).find('.val-tare-250').text(t250 ? t250 + 'g' : '-');
                 }
                 if (rec.timbang_a !== null && rec.timbang_a !== undefined) {
-                    $('input[name="timbang_a[]"]').eq(idx).val(rec.timbang_a);
+                    $('input[name="timbang_a[]"]').eq(idx).val(formatCommaVal(rec.timbang_a));
                 }
                 if (rec.timbang_b !== null && rec.timbang_b !== undefined) {
-                    $('input[name="timbang_b[]"]').eq(idx).val(rec.timbang_b);
+                    $('input[name="timbang_b[]"]').eq(idx).val(formatCommaVal(rec.timbang_b));
                 }
                 if (rec.kotoran !== null && rec.kotoran !== undefined) {
-                    $('input[name="kotoran[]"]').eq(idx).val(rec.kotoran);
+                    $('input[name="kotoran[]"]').eq(idx).val(formatCommaVal(rec.kotoran));
                 }
                 if (rec.rasa) {
                     $('select[name="rasa[]"]').eq(idx).val(rec.rasa);
@@ -2666,28 +3635,33 @@
                     $('select[name="aroma_pengotor[]"]').eq(idx).val(rec.aroma_pengotor);
                 }
                 if (rec.no_cawan) {
-                    $('select[name="no_cawan[]"]').eq(idx).html(getCawanOptions(rec.no_cawan)).val(rec.no_cawan);
                     const phys = getPhysicalNoFromCode(rec.no_cawan);
+                    $('select[name="no_cawan[]"]').eq(idx).html(getCawanOptions(phys)).val(phys);
                     const tCawan = (glasswareData.cawan && glasswareData.cawan[phys] !== undefined) ? glasswareData.cawan[phys] : rec.berat_cawan;
                     $('input[name="berat_cawan[]"]').eq(idx).val(tCawan);
                     $('#tableLembarKa tbody tr').eq(idx).find('.val-tare-cawan').text(tCawan ? tCawan + 'g' : '-');
+                    $('#tableLembarKa tbody tr').eq(idx).find('input[name="timbang_aa[]"]').attr('placeholder', tCawan ? (parseFloat(tCawan) + 4.95).toFixed(2) : '0.00');
                 }
                 if (rec.timbang_aa !== null && rec.timbang_aa !== undefined) {
-                    $('input[name="timbang_aa[]"]').eq(idx).val(rec.timbang_aa);
+                    $('input[name="timbang_aa[]"]').eq(idx).val(formatCommaVal(rec.timbang_aa));
                 }
                 if (rec.ka !== null && rec.ka !== undefined) {
-                    $('input[name="ka[]"]').eq(idx).val(rec.ka);
+                    $('input[name="ka[]"]').eq(idx).val(formatCommaVal(rec.ka));
                 }
                 if (rec.warna !== null && rec.warna !== undefined && rec.warna !== '') {
-                    setSelectDropdownVal($('select[name="warna[]"]').eq(idx), rec.warna, 'warna');
+                    if ($('select[name="warna[]"]').length) setSelectDropdownVal($('select[name="warna[]"]').eq(idx), rec.warna, 'warna');
+                    if ($('input[name="warna[]"]').length) $('input[name="warna[]"]').eq(idx).val(rec.warna);
                 }
                 if (rec.aroma !== null && rec.aroma !== undefined && rec.aroma !== '') {
-                    setSelectDropdownVal($('select[name="aroma[]"]').eq(idx), rec.aroma, 'aroma');
+                    if ($('select[name="aroma[]"]').length) setSelectDropdownVal($('select[name="aroma[]"]').eq(idx), rec.aroma, 'aroma');
+                    if ($('input[name="aroma[]"]').length) $('input[name="aroma[]"]').eq(idx).val(rec.aroma);
                 }
                 if (rec.organo) {
                     const $container = $('.organo-cell-container').eq(idx);
                     applyOrganoValueToCell($container, rec.organo);
                 }
+
+                populateDynamicCustomFields(SHORT_TERM_FIELDS, rec, idx);
 
                 calculateRowKotoran(idx);
                 calculateRowKa(idx);
@@ -2699,49 +3673,121 @@
         return true;
     }
 
-    function populateExistingGaramGula(customJumlah = null) {
-        if (!SERVER_GARAM_GULA || !SERVER_GARAM_GULA.length) return false;
+    function populateGgFamilyRecords(records, type, customJumlah = null) {
+        const validRecords = (records || []).filter(item => (item.kategori || 'incoming') === 'incoming');
+        if (!validRecords || !validRecords.length) return false;
 
-        const count = (customJumlah && customJumlah > 0) ? customJumlah : SERVER_GARAM_GULA.length;
-        currentType = 'garam-gula';
+        const count = (customJumlah && customJumlah > 0) ? customJumlah : validRecords.length;
+        currentType = type;
         currentKategori = 'incoming';
         currentJumlah = count;
 
         $('#jumlahData').val(count);
-        startForm('garam-gula', count, 'incoming');
+        startForm(type, count, 'incoming');
 
         setTimeout(() => {
-            if (SERVER_GARAM_GULA[0].disposisi) {
-                $('select[name="disposisi"]').val(SERVER_GARAM_GULA[0].disposisi).trigger('change');
+            if (validRecords[0].disposisi) {
+                $('select[name="disposisi"]').val(validRecords[0].disposisi).trigger('change');
             } else {
                 $('select[name="disposisi"]').val('').trigger('change');
             }
-            updateDraftBadgeStatus();
-            if (SERVER_GARAM_GULA[0].keterangan) {
-                $('textarea[name="keterangan"]').val(SERVER_GARAM_GULA[0].keterangan);
+            if (validRecords[0].group) {
+                $('select[name="group"]').val(validRecords[0].group);
             }
-            SERVER_GARAM_GULA.forEach((rec, idx) => {
+            updateDraftBadgeStatus();
+            if (validRecords[0].keterangan) {
+                $('textarea[name="keterangan"]').val(validRecords[0].keterangan);
+            }
+
+            validRecords.forEach((rec, idx) => {
                 if (idx >= count) return;
-                if (rec.fisik) $('input[name="fisik[]"]').eq(idx).val(rec.fisik);
-                if (rec.ka) $('input[name="%ka[]"]').eq(idx).val(rec.ka);
-                if (rec.kotoran) $('input[name="kotoran[]"]').eq(idx).val(rec.kotoran);
-                if (rec.nacl) $('input[name="%nacl[]"]').eq(idx).val(rec.nacl);
-                if (rec.gross_weight) $('input[name="gross_weight[]"]').eq(idx).val(rec.gross_weight);
+
+                // 1. Numeric Ringkasan Fields
+                if (rec.brix !== null && rec.brix !== undefined) $('input[name="brix[]"]').eq(idx).val(formatCommaVal(rec.brix));
+                if (rec.ph !== null && rec.ph !== undefined) $('input[name="ph[]"]').eq(idx).val(formatCommaVal(rec.ph));
+                if (rec.gross_weight !== null && rec.gross_weight !== undefined) $('input[name="gross_weight[]"]').eq(idx).val(formatCommaVal(rec.gross_weight));
+                if (rec.berat_jenis !== null && rec.berat_jenis !== undefined) $('input[name="berat_jenis[]"]').eq(idx).val(formatCommaVal(rec.berat_jenis));
+                if (rec.suhu !== null && rec.suhu !== undefined) $('input[name="suhu[]"]').eq(idx).val(formatCommaVal(rec.suhu));
+                if (rec.aw !== null && rec.aw !== undefined) $('input[name="aw[]"]').eq(idx).val(formatCommaVal(rec.aw));
+                if (rec.viskositas !== null && rec.viskositas !== undefined) $('input[name="viskositas[]"]').eq(idx).val(formatCommaVal(rec.viskositas));
+                if (rec.nacl !== null && rec.nacl !== undefined) $('input[name="%nacl[]"], input[name="nacl[]"]').eq(idx).val(formatCommaVal(rec.nacl));
+                if (rec.tn !== null && rec.tn !== undefined) $('input[name="%tn[]"], input[name="tn[]"]').eq(idx).val(formatCommaVal(rec.tn));
+
+                // 2. Dropdown / Categorical Fields
+                if (rec.fisik !== null && rec.fisik !== undefined && rec.fisik !== '') {
+                    if ($('select[name="fisik[]"]').length) setSelectDropdownVal($('select[name="fisik[]"]').eq(idx), rec.fisik, 'fisik');
+                    if ($('input[name="fisik[]"]').length) $('input[name="fisik[]"]').eq(idx).val(rec.fisik);
+                }
                 if (rec.warna !== null && rec.warna !== undefined && rec.warna !== '') {
-                    setSelectDropdownVal($('select[name="warna[]"]').eq(idx), rec.warna, 'warna');
+                    if ($('select[name="warna[]"]').length) setSelectDropdownVal($('select[name="warna[]"]').eq(idx), rec.warna, 'warna');
+                    if ($('input[name="warna[]"]').length) $('input[name="warna[]"]').eq(idx).val(rec.warna);
                 }
                 if (rec.aroma !== null && rec.aroma !== undefined && rec.aroma !== '') {
-                    setSelectDropdownVal($('select[name="aroma[]"]').eq(idx), rec.aroma, 'aroma');
+                    if ($('select[name="aroma[]"]').length) setSelectDropdownVal($('select[name="aroma[]"]').eq(idx), rec.aroma, 'aroma');
+                    if ($('input[name="aroma[]"]').length) $('input[name="aroma[]"]').eq(idx).val(rec.aroma);
                 }
                 if (rec.organo) {
                     const $container = $('.organo-cell-container').eq(idx);
                     applyOrganoValueToCell($container, rec.organo);
                 }
+
+                populateDynamicCustomFields(GARAM_GULA_FIELDS, rec, idx);
+
+                // 3. Tab 2: Lembar % Kotoran (Hitungan Beaker)
+                if (rec.no_beaker) {
+                    const phys = getPhysicalNoFromCode(rec.no_beaker);
+                    $('select[name="no_beaker[]"]').eq(idx).html(getBeakerOptions(phys)).val(phys);
+                    const t500 = (glasswareData.beaker_500 && glasswareData.beaker_500[phys] !== undefined) ? glasswareData.beaker_500[phys] : rec.berat_beaker_500;
+                    const t250 = (glasswareData.beaker_250 && glasswareData.beaker_250[phys] !== undefined) ? glasswareData.beaker_250[phys] : rec.berat_beaker_250;
+                    $('input[name="berat_beaker_500[]"]').eq(idx).val(t500);
+                    $('input[name="berat_beaker_250[]"]').eq(idx).val(t250);
+                    $('#tableLembarKotoran tbody tr').eq(idx).find('.val-tare-500').text(t500 ? t500 + 'g' : '-');
+                    $('#tableLembarKotoran tbody tr').eq(idx).find('.val-tare-250').text(t250 ? t250 + 'g' : '-');
+                }
+                if (rec.timbang_a !== null && rec.timbang_a !== undefined) $('input[name="timbang_a[]"]').eq(idx).val(formatCommaVal(rec.timbang_a));
+                if (rec.timbang_b !== null && rec.timbang_b !== undefined) $('input[name="timbang_b[]"]').eq(idx).val(formatCommaVal(rec.timbang_b));
+                if (rec.kotoran !== null && rec.kotoran !== undefined) {
+                    $('input[name="kotoran[]"]').eq(idx).val(formatCommaVal(rec.kotoran));
+                }
+                if (rec.rasa) $('select[name="rasa[]"]').eq(idx).val(rec.rasa);
+                if (rec.aroma_pengotor) $('select[name="aroma_pengotor[]"]').eq(idx).val(rec.aroma_pengotor);
+
+                // 4. Tab 3: Lembar % Kadar Air (Hitungan Cawan)
+                if (rec.no_cawan) {
+                    const phys = getPhysicalNoFromCode(rec.no_cawan);
+                    $('select[name="no_cawan[]"]').eq(idx).html(getCawanOptions(phys)).val(phys);
+                    const tCawan = (glasswareData.cawan && glasswareData.cawan[phys] !== undefined) ? glasswareData.cawan[phys] : rec.berat_cawan;
+                    $('input[name="berat_cawan[]"]').eq(idx).val(tCawan);
+                    $('#tableLembarKa tbody tr').eq(idx).find('.val-tare-cawan').text(tCawan ? tCawan + 'g' : '-');
+                    $('#tableLembarKa tbody tr').eq(idx).find('input[name="timbang_aa[]"]').attr('placeholder', tCawan ? (parseFloat(tCawan) + 4.95).toFixed(2) : '0.00');
+                }
+                if (rec.timbang_aa !== null && rec.timbang_aa !== undefined) $('input[name="timbang_aa[]"]').eq(idx).val(formatCommaVal(rec.timbang_aa));
+                if (rec.ka !== null && rec.ka !== undefined) {
+                    $('input[name="%ka[]"], input[name="ka[]"]').eq(idx).val(formatCommaVal(rec.ka));
+                }
+
+                // Recalculate row results
+                calculateRowKotoran(idx);
+                calculateRowKa(idx);
             });
+
             calculateStatistics();
             applyFormLockState();
+            updateDraftBadgeStatus();
         }, 100);
         return true;
+    }
+
+    function populateExistingGaramGula(customJumlah = null) {
+        return populateGgFamilyRecords(SERVER_GARAM_GULA, 'garam-gula', customJumlah);
+    }
+
+    function populateExistingBahanKering(customJumlah = null) {
+        return populateGgFamilyRecords(SERVER_BAHAN_KERING, 'bahan-kering', customJumlah);
+    }
+
+    function populateExistingBahanCair(customJumlah = null) {
+        return populateGgFamilyRecords(SERVER_BAHAN_CAIR, 'bahan-cair', customJumlah);
     }
 
     function initFormData() {
@@ -2755,6 +3801,88 @@
 
         const urlParams = new URLSearchParams(window.location.search);
         const reqKategori = urlParams.get('kategori');
+
+        // Check if material is non-kelapa-tebu (Garam, Gula Rafinasi/Bahan Kering, Sari Kecap/Bahan Cair)
+        if (!isGulaKristalMaterial(JENIS)) {
+            let targetType = 'short-term';
+            let serverRecords = [];
+            let catCountKey = 'incoming';
+
+            if (MAT_CATEGORY === 'garam') {
+                targetType = 'garam-gula';
+                serverRecords = (SERVER_GARAM_GULA || []).filter(i => (i.kategori || 'incoming') === 'incoming');
+                catCountKey = 'garam-gula';
+            } else if (MAT_CATEGORY === 'kering') {
+                targetType = 'bahan-kering';
+                serverRecords = (SERVER_BAHAN_KERING || []).filter(i => (i.kategori || 'incoming') === 'incoming');
+                catCountKey = 'bahan-kering';
+            } else if (MAT_CATEGORY === 'cair') {
+                targetType = 'bahan-cair';
+                serverRecords = (SERVER_BAHAN_CAIR || []).filter(i => (i.kategori || 'incoming') === 'incoming');
+                catCountKey = 'bahan-cair';
+            }
+
+            let draft;
+            try {
+                draft = JSON.parse(localStorage.getItem(getDraftKey(targetType))) || JSON.parse(localStorage.getItem(getDraftKey('incoming')));
+                if (!draft) {
+                    const legacy = JSON.parse(localStorage.getItem(DRAFT_KEY));
+                    if (legacy && legacy.setup && (legacy.setup.type === targetType || legacy.setup.kategori === 'incoming')) draft = legacy;
+                }
+            } catch (e) {}
+
+            const hasServerData = (serverRecords && serverRecords.length > 0);
+            const hasDraftData = !!(draft && draft.fields && Object.keys(draft.fields).length > 0);
+
+            // Auto-load hanya jika sudah ada data tersimpan di server atau URL punya ?kategori (jangan paksa skip Setup hanya karena localStorage draft kosong)
+            if (hasServerData || reqKategori) {
+                const sampleCount = hasServerData
+                    ? serverRecords.length
+                    : ((draft && draft.setup && draft.setup.jumlah) ? parseInt(draft.setup.jumlah) : (categorySampleCounts[catCountKey] || 1));
+
+                categorySampleCounts[catCountKey] = sampleCount;
+                $('#jumlahData').val(sampleCount);
+
+                if (targetType === 'garam-gula') {
+                    if (hasServerData && populateExistingGaramGula(sampleCount)) {
+                        return;
+                    }
+                    if (hasDraftData) {
+                        restoreFromDraft('garam-gula', sampleCount);
+                    } else {
+                        startForm('garam-gula', sampleCount, 'incoming');
+                    }
+                    return;
+                } else if (targetType === 'bahan-kering') {
+                    if (hasServerData && populateExistingBahanKering(sampleCount)) {
+                        return;
+                    }
+                    if (hasDraftData) {
+                        restoreFromDraft('bahan-kering', sampleCount);
+                    } else {
+                        startForm('bahan-kering', sampleCount, 'incoming');
+                    }
+                    return;
+                } else if (targetType === 'bahan-cair') {
+                    if (hasServerData && populateExistingBahanCair(sampleCount)) {
+                        return;
+                    }
+                    if (hasDraftData) {
+                        restoreFromDraft('bahan-cair', sampleCount);
+                    } else {
+                        startForm('bahan-cair', sampleCount, 'incoming');
+                    }
+                    return;
+                }
+            }
+
+            // Otherwise show setup section for fresh input
+            $('#setupSection').show();
+            $('#dividerForm, #analisaSection').hide();
+            const count = categorySampleCounts[catCountKey] || 1;
+            $('#jumlahData').val(count);
+            return;
+        }
 
         // Priority 1: If URL explicitly specifies a category (?kategori=sta or long-term)
         if (reqKategori) {
@@ -2771,9 +3899,9 @@
             }
 
             if (['incoming', 'sta', 'monitoring'].includes(reqKategori)) {
-                const targetKategori = isGulaKristalMaterial(JENIS) ? 'sta' : reqKategori;
+                const targetKategori = reqKategori;
                 if (isGulaKristalMaterial(JENIS)) {
-                    $(`input[name="analisa_type"][value="sta"]`).prop('checked', true);
+                    $(`input[name="analisa_type"][value="${targetKategori}"]`).prop('checked', true);
                 }
 
                 let draft;
@@ -2785,7 +3913,7 @@
                     }
                 } catch (e) {}
 
-                const matching = (SERVER_SHORT_TERM || []).filter(item => (item.kategori || 'incoming') === targetKategori || (targetKategori === 'sta' && (item.kategori || 'incoming') === 'incoming'));
+                const matching = (SERVER_SHORT_TERM || []).filter(item => (item.kategori || 'incoming') === targetKategori);
                 const draftCount = (draft && draft.setup && draft.setup.jumlah) ? parseInt(draft.setup.jumlah) : null;
                 const sampleCount = draftCount || (matching.length > 0 ? matching.length : (categorySampleCounts[targetKategori] || 1));
 
@@ -2810,17 +3938,26 @@
         $('#setupSection').show();
         $('#dividerForm, #analisaSection').hide();
 
-        const isKelapaTebu = isGulaKristalMaterial(JENIS);
-        const isGaram = (JENIS.toUpperCase().trim() === 'GARAM');
-
-        if (isKelapaTebu) {
-            const activeRadio = $('input[name="analisa_type"]:checked').val() || 'sta';
+        if (MAT_CATEGORY === 'kelapa-tebu') {
+            const activeRadio = $('input[name="analisa_type"]:checked').val() || 'incoming';
             $('#jumlahData').val(categorySampleCounts[activeRadio] || 1);
-        } else if (isGaram) {
+        } else if (MAT_CATEGORY === 'garam') {
             const count = (SERVER_GARAM_GULA && SERVER_GARAM_GULA.length > 0)
                 ? SERVER_GARAM_GULA.length
                 : (categorySampleCounts['garam-gula'] || 1);
             categorySampleCounts['garam-gula'] = count;
+            $('#jumlahData').val(count);
+        } else if (MAT_CATEGORY === 'kering') {
+            const count = (SERVER_BAHAN_KERING && SERVER_BAHAN_KERING.length > 0)
+                ? SERVER_BAHAN_KERING.length
+                : (categorySampleCounts['bahan-kering'] || 1);
+            categorySampleCounts['bahan-kering'] = count;
+            $('#jumlahData').val(count);
+        } else if (MAT_CATEGORY === 'cair') {
+            const count = (SERVER_BAHAN_CAIR && SERVER_BAHAN_CAIR.length > 0)
+                ? SERVER_BAHAN_CAIR.length
+                : (categorySampleCounts['bahan-cair'] || 1);
+            categorySampleCounts['bahan-cair'] = count;
             $('#jumlahData').val(count);
         } else {
             const count = (SERVER_SHORT_TERM && SERVER_SHORT_TERM.length > 0)
@@ -2833,13 +3970,18 @@
 
     function handleMulai(e) {
         if (e) e.preventDefault();
-        const isKelapaTebu = isGulaKristalMaterial(JENIS);
-        const isGaram = (JENIS.toUpperCase().trim() === 'GARAM');
-        let selectedVal = isKelapaTebu ? $('input[name="analisa_type"]:checked').val() : (isGaram ? 'garam-gula' : 'short-term');
-
-        if (isKelapaTebu && !selectedVal) {
-            selectedVal = 'sta';
-            $('input[name="analisa_type"][value="sta"]').prop('checked', true);
+        const isKelapaTebu = (MAT_CATEGORY === 'kelapa-tebu');
+        let selectedVal = 'incoming';
+        if (MAT_CATEGORY === 'kelapa-tebu') {
+            selectedVal = $('input[name="analisa_type"]:checked').val() || 'incoming';
+        } else if (MAT_CATEGORY === 'garam') {
+            selectedVal = 'garam-gula';
+        } else if (MAT_CATEGORY === 'kering') {
+            selectedVal = 'bahan-kering';
+        } else if (MAT_CATEGORY === 'cair') {
+            selectedVal = 'bahan-cair';
+        } else {
+            selectedVal = 'short-term';
         }
 
         const inputJumlah = parseInt($('#jumlahData').val()) || categorySampleCounts[selectedVal] || 1;
@@ -2867,21 +4009,62 @@
                 }
             } catch (e) {}
 
-            if (SERVER_GARAM_GULA && SERVER_GARAM_GULA.length > 0) {
-                populateExistingGaramGula(inputJumlah);
-                if (draft && draft.fields) loadFieldsFromDraft(draft.fields);
-            } else if (draft && draft.setup && draft.setup.type === 'garam-gula') {
-                draft.setup.jumlah = inputJumlah;
-                restoreFromDraft('garam-gula');
+            if (SERVER_GARAM_GULA && SERVER_GARAM_GULA.length > 0 && populateExistingGaramGula(inputJumlah)) {
+                return;
+            }
+            if (draft && draft.setup && draft.setup.type === 'garam-gula') {
+                restoreFromDraft('garam-gula', inputJumlah);
             } else {
                 startForm('garam-gula', inputJumlah, 'incoming');
             }
             return;
         }
 
-        // Short-term: sta (for Kelapa/Tebu) or incoming/short-term (for sisanya)
-        const catKey = isKelapaTebu ? (selectedVal || 'sta') : 'incoming';
-        const matching = SERVER_SHORT_TERM ? SERVER_SHORT_TERM.filter(item => (item.kategori || 'incoming') === catKey || (catKey === 'sta' && (item.kategori || 'incoming') === 'incoming')) : [];
+        if (selectedVal === 'bahan-kering') {
+            let draft;
+            try {
+                draft = JSON.parse(localStorage.getItem(getDraftKey('bahan-kering')));
+                if (!draft) {
+                    const legacy = JSON.parse(localStorage.getItem(DRAFT_KEY));
+                    if (legacy && legacy.setup && legacy.setup.type === 'bahan-kering') draft = legacy;
+                }
+            } catch (e) {}
+
+            if (SERVER_BAHAN_KERING && SERVER_BAHAN_KERING.length > 0 && populateExistingBahanKering(inputJumlah)) {
+                return;
+            }
+            if (draft && draft.setup && draft.setup.type === 'bahan-kering') {
+                restoreFromDraft('bahan-kering', inputJumlah);
+            } else {
+                startForm('bahan-kering', inputJumlah, 'incoming');
+            }
+            return;
+        }
+
+        if (selectedVal === 'bahan-cair') {
+            let draft;
+            try {
+                draft = JSON.parse(localStorage.getItem(getDraftKey('bahan-cair')));
+                if (!draft) {
+                    const legacy = JSON.parse(localStorage.getItem(DRAFT_KEY));
+                    if (legacy && legacy.setup && legacy.setup.type === 'bahan-cair') draft = legacy;
+                }
+            } catch (e) {}
+
+            if (SERVER_BAHAN_CAIR && SERVER_BAHAN_CAIR.length > 0 && populateExistingBahanCair(inputJumlah)) {
+                return;
+            }
+            if (draft && draft.setup && draft.setup.type === 'bahan-cair') {
+                restoreFromDraft('bahan-cair', inputJumlah);
+            } else {
+                startForm('bahan-cair', inputJumlah, 'incoming');
+            }
+            return;
+        }
+
+        // Short-term: incoming/sta/monitoring (for Kelapa/Tebu) or incoming/short-term (for sisanya)
+        const catKey = isKelapaTebu ? (selectedVal || 'incoming') : 'incoming';
+        const matching = SERVER_SHORT_TERM ? SERVER_SHORT_TERM.filter(item => (item.kategori || 'incoming') === catKey) : [];
 
         if (matching.length > 0) {
             const ok = populateExistingShortTerm(catKey, inputJumlah);
@@ -2900,8 +4083,7 @@
             } catch (e) {}
 
             if (draft && draft.setup && draft.setup.type === 'short-term' && draft.setup.kategori === catKey) {
-                draft.setup.jumlah = inputJumlah;
-                restoreFromDraft(catKey);
+                restoreFromDraft(catKey, inputJumlah);
             } else {
                 startForm('short-term', inputJumlah, catKey);
             }
@@ -2909,7 +4091,7 @@
     }
 
     function handleApplyJumlah() {
-        if (isCurrentFinal()) {
+        if (isCurrentLocked()) {
             return Swal.fire({
                 icon: 'warning',
                 title: 'Data Terkunci',
@@ -2926,6 +4108,9 @@
         const savedValues = collectArrayValues();
 
         categorySampleCounts[currentKategori] = newJumlah;
+        if (currentType) {
+            categorySampleCounts[currentType] = newJumlah;
+        }
         currentJumlah = newJumlah;
         $('#jumlahData').val(newJumlah);
         renderAccordion(currentType, currentJumlah);
@@ -3017,13 +4202,15 @@
             } else if (name === 'no_beaker[]') {
                 $('select[name="no_beaker[]"]').each(function(i) {
                     if (i < maxCount && values[i]) {
-                        $(this).html(getBeakerOptions(values[i])).val(values[i]);
+                        const phys = getPhysicalNoFromCode(values[i]);
+                        $(this).html(getBeakerOptions(phys)).val(phys);
                     }
                 });
             } else if (name === 'no_cawan[]') {
                 $('select[name="no_cawan[]"]').each(function(i) {
                     if (i < maxCount && values[i]) {
-                        $(this).html(getCawanOptions(values[i])).val(values[i]);
+                        const phys = getPhysicalNoFromCode(values[i]);
+                        $(this).html(getCawanOptions(phys)).val(phys);
                     }
                 });
             } else {
@@ -3097,8 +4284,8 @@
         const newUrl = new URL(window.location.href);
         if (type === 'long-term') {
             newUrl.searchParams.set('kategori', 'long-term');
-        } else if (type === 'short-term') {
-            newUrl.searchParams.set('kategori', kategori);
+        } else {
+            newUrl.searchParams.set('kategori', kategori || 'incoming');
         }
         window.history.replaceState({}, '', newUrl);
 
@@ -3117,23 +4304,22 @@
         }
         applyFormLockState();
         updateMainFormActionsVisibility();
-        if (!isCurrentFinal()) {
-            saveDraft();
-        }
     }
 
     function updateCategorySwitcherBadges() {
         if (!isGulaKristalMaterial(JENIS)) return;
 
         const categories = [
+            { key: 'incoming', badgeId: '#badgeCatIncoming' },
             { key: 'sta', badgeId: '#badgeCatSta' },
+            { key: 'monitoring', badgeId: '#badgeCatMonitoring' },
             { key: 'long-term', badgeId: '#badgeCatLongTerm' },
         ];
 
         categories.forEach(cat => {
             const status = (cat.key === 'long-term') 
                 ? getAnalysisStatus('long-term', 'long-term') 
-                : (getAnalysisStatus('short-term', 'sta') !== 'empty' ? getAnalysisStatus('short-term', 'sta') : getAnalysisStatus('short-term', 'incoming'));
+                : getAnalysisStatus('short-term', cat.key);
 
             if (status === 'final') {
                 $(cat.badgeId).html('<span class="badge bg-success text-white py-0 px-1" style="font-size:10px;"><i class="ri-lock-2-line"></i> Final</span>').show();
@@ -3211,15 +4397,15 @@
     function updateLabels() {
         let typeBadge = '';
         if (currentType === 'short-term') {
-            if (currentKategori === 'sta') {
+            if (currentKategori === 'incoming') {
+                typeBadge = '<i class="ri-inbox-archive-line me-1"></i> Incoming';
+                $('#labelAnalisaType').removeClass().addClass('badge bg-primary text-white fs-6').html(typeBadge);
+            } else if (currentKategori === 'sta') {
                 typeBadge = '<i class="ri-flashlight-line me-1"></i> STA (Short Term Analisa)';
                 $('#labelAnalisaType').removeClass().addClass('badge bg-info text-white fs-6').html(typeBadge);
             } else if (currentKategori === 'monitoring') {
                 typeBadge = '<i class="ri-line-chart-line me-1"></i> Monitoring Berkala';
                 $('#labelAnalisaType').removeClass().addClass('badge bg-success text-white fs-6').html(typeBadge);
-            } else if (isGulaKristalMaterial(JENIS)) {
-                typeBadge = '<i class="ri-flashlight-line me-1"></i> STA (Short Term Analisa)';
-                $('#labelAnalisaType').removeClass().addClass('badge bg-info text-white fs-6').html(typeBadge);
             } else {
                 typeBadge = '<i class="ri-flask-line me-1"></i> Short Term';
                 $('#labelAnalisaType').removeClass().addClass('badge bg-primary text-white fs-6').html(typeBadge);
@@ -3227,8 +4413,14 @@
         } else if (currentType === 'long-term') {
             typeBadge = '<i class="ri-microscope-line me-1"></i> Long Term';
             $('#labelAnalisaType').removeClass().addClass('badge bg-dark text-white fs-6').html(typeBadge);
+        } else if (currentType === 'bahan-kering') {
+            typeBadge = '<i class="ri-archive-line me-1"></i> Analisa Bahan Kering (' + JENIS + ')';
+            $('#labelAnalisaType').removeClass().addClass('badge bg-primary text-white fs-6').html(typeBadge);
+        } else if (currentType === 'bahan-cair') {
+            typeBadge = '<i class="ri-drop-line me-1"></i> Analisa Bahan Cair (' + JENIS + ')';
+            $('#labelAnalisaType').removeClass().addClass('badge bg-info text-white fs-6').html(typeBadge);
         } else {
-            typeBadge = 'Analisa Standar';
+            typeBadge = 'Analisa Standar (' + JENIS + ')';
             $('#labelAnalisaType').removeClass().addClass('badge bg-primary text-white fs-6').html(typeBadge);
         }
 
@@ -3252,7 +4444,7 @@
             return;
         }
 
-        if (type === 'garam-gula') {
+        if (type === 'garam-gula' || type === 'bahan-kering' || type === 'bahan-cair') {
             $('#analisaAccordion').html(renderGaramGulaTable(jumlah));
             calculateStatistics();
             updateMainFormActionsVisibility();
@@ -3287,7 +4479,7 @@
         $('#analisaAccordion').html(html);
     }
 
-    function renderOrganoCell(fieldKey, tabIndex = null) {
+    function renderOrganoCell(fieldKey, tabIndex = null, isDisabled = false) {
         const organoOpts = getMasterOptions('organo');
         let optHtml = `<option value="">-- Pilih Organo --</option>`;
         organoOpts.forEach(opt => {
@@ -3298,15 +4490,16 @@
         });
 
         const tabAttr = tabIndex ? `tabindex="${tabIndex}"` : '';
+        const disAttr = isDisabled ? 'disabled' : '';
 
         return `
             <div class="organo-cell-container">
-                <select class="form-select form-select-sm select-organo-dropdown calc-trigger" ${tabAttr}>
+                <select class="form-select form-select-sm select-organo-dropdown calc-trigger" ${tabAttr} ${disAttr}>
                     ${optHtml}
                 </select>
                 <div class="organo-custom-input-box mt-1" style="display:none;">
                     <div class="input-group input-group-sm">
-                        <input type="text" class="form-control form-control-sm input-organo-custom-text calc-trigger" ${tabAttr} placeholder="Tulis rincian..." />
+                        <input type="text" class="form-control form-control-sm input-organo-custom-text calc-trigger" ${tabAttr} ${disAttr} placeholder="Tulis rincian..." />
                         <button type="button" class="btn btn-outline-secondary btn-sm btn-close-organo-custom" title="Kembali ke pilihan dropdown">
                             <i class="ri-close-line"></i>
                         </button>
@@ -3316,9 +4509,17 @@
             </div>`;
     }
 
-    function renderDropdownCell(field, tabIndex = null) {
+    function renderDropdownCell(field, tabIndex = null, isDisabled = false) {
         const labelText = field.label || (field.masterKey ? (field.masterKey.charAt(0).toUpperCase() + field.masterKey.slice(1)) : 'Opsi');
-        const opts = getMasterOptions(field.masterKey);
+        const rawOpts = getMasterOptions(field.masterKey);
+        const opts = Array.isArray(rawOpts) ? [...rawOpts] : [];
+        if (field.target && typeof field.target === 'string' && field.target.trim() !== '') {
+            const targetVal = field.target.trim();
+            const exists = opts.some(o => (typeof o === 'object' ? o.value : o) === targetVal);
+            if (!exists) {
+                opts.unshift(targetVal);
+            }
+        }
         let optHtml = `<option value="">-- Pilih ${labelText} --</option>`;
         opts.forEach(opt => {
             const val = typeof opt === 'object' ? opt.value : opt;
@@ -3326,8 +4527,9 @@
             optHtml += `<option value="${val}">${label}</option>`;
         });
         const tabAttr = tabIndex ? `tabindex="${tabIndex}"` : '';
+        const disAttr = isDisabled ? 'disabled' : '';
         return `
-            <select class="form-select form-select-sm select-${field.key.replace('[]','')} calc-trigger" name="${field.key}" ${tabAttr}>
+            <select class="form-select form-select-sm select-${field.key.replace('[]','')} calc-trigger" name="${field.key}" ${tabAttr} ${disAttr}>
                 ${optHtml}
             </select>`;
     }
@@ -3355,6 +4557,9 @@
             let tds = `<td class="td-sampel"><span class="sampel-badge">${i}</span></td>`;
             SHORT_TERM_FIELDS.forEach((f, cIdx) => {
                 const tabIndex = (cIdx + 1) * 100 + i;
+                const isGw = (f.name === 'gross_weight' || f.key === 'gross_weight[]');
+                const isFieldDisabled = IS_ANALIS_FIELD && !isGw;
+
                 if (f.disabled || f.type === 'readonly') {
                     tds += `
                         <td style="min-width: 90px;">
@@ -3364,30 +4569,33 @@
                                 disabled>
                         </td>`;
                 } else if (f.type === 'organo-select') {
-                    tds += `<td style="min-width: 160px;">${renderOrganoCell(f.key, tabIndex)}</td>`;
+                    tds += `<td style="min-width: 160px;">${renderOrganoCell(f.key, tabIndex, isFieldDisabled)}</td>`;
                 } else if (f.type === 'dropdown') {
-                    tds += `<td style="min-width: 130px;">${renderDropdownCell(f, tabIndex)}</td>`;
+                    tds += `<td style="min-width: 130px;">${renderDropdownCell(f, tabIndex, isFieldDisabled)}</td>`;
                 } else if (f.type === 'text') {
+                    const placeholder = f.target ? f.target : `Kondisi ${f.label}...`;
                     tds += `
-                        <td>
+                        <td style="min-width: 140px;">
                             <input type="text"
-                                class="form-control form-control-sm"
+                                class="form-control form-control-sm upper-input ${isFieldDisabled ? 'bg-light text-muted' : ''}"
                                 name="${f.key}"
                                 tabindex="${tabIndex}"
-                                placeholder="Kondisi ${f.label}..."
-                                autocomplete="off">
+                                placeholder="${placeholder}"
+                                autocomplete="off"
+                                ${isFieldDisabled ? 'disabled' : ''}>
                         </td>`;
-                } else if (f.name === 'kotoran' || f.key === 'kotoran[]') {
+                } else if ((f.name === 'kotoran' || f.key === 'kotoran[]') && f.type === 'number') {
                     tds += `
                         <td style="min-width: 135px;">
                             <div class="input-group input-group-sm flex-nowrap">
                                 <input type="text"
                                     inputmode="decimal"
-                                    class="form-control form-control-sm calc-trigger numeric-clean-input input-kotoran"
+                                    class="form-control form-control-sm calc-trigger numeric-clean-input input-kotoran ${isFieldDisabled ? 'bg-light text-muted' : ''}"
                                     name="${f.key}"
                                     tabindex="${tabIndex}"
                                     placeholder="0.00"
-                                    autocomplete="off">
+                                    autocomplete="off"
+                                    ${isFieldDisabled ? 'disabled' : ''}>
                                 <span class="input-group-text px-1 text-muted" style="font-size:10px;" title="Terhitung otomatis dari Lembar % Kotoran">%</span>
                             </div>
                         </td>`;
@@ -3397,46 +4605,57 @@
                             <div class="input-group input-group-sm flex-nowrap">
                                 <input type="text"
                                     inputmode="decimal"
-                                    class="form-control form-control-sm calc-trigger numeric-clean-input input-ka"
+                                    class="form-control form-control-sm calc-trigger numeric-clean-input input-ka ${isFieldDisabled ? 'bg-light text-muted' : ''}"
                                     name="${f.key}"
                                     tabindex="${tabIndex}"
                                     placeholder="0.00"
-                                    autocomplete="off">
+                                    autocomplete="off"
+                                    ${isFieldDisabled ? 'disabled' : ''}>
                                 <span class="input-group-text px-1 text-muted" style="font-size:10px;" title="Terhitung otomatis dari Lembar % Kadar Air">%</span>
                             </div>
                         </td>`;
                 } else {
+                    const borderClass = (IS_ANALIS_FIELD && isGw) ? 'border-primary shadow-sm fw-bold' : '';
+                    const stdHint = f.target
+                        ? `Standar: ${f.target}`
+                        : ((f.min != null || f.max != null)
+                            ? `Standar: ${f.min != null ? 'Min ' + f.min : ''}${f.min != null && f.max != null ? ' - ' : ''}${f.max != null ? (f.min != null ? '' : 'Maks ') + f.max : ''}${f.unit ? ' ' + f.unit : ''}`
+                            : '');
+                    const titleAttr = stdHint ? `title="${stdHint}"` : '';
                     tds += `
                         <td style="min-width: 110px;">
                             <input type="text"
                                 inputmode="decimal"
-                                class="form-control form-control-sm calc-trigger numeric-clean-input input-${f.name}"
+                                class="form-control form-control-sm calc-trigger numeric-clean-input input-${f.name} ${isFieldDisabled ? 'bg-light text-muted' : ''} ${borderClass}"
                                 name="${f.key}"
                                 tabindex="${tabIndex}"
                                 placeholder="0.00"
-                                autocomplete="off">
+                                autocomplete="off"
+                                ${titleAttr}
+                                ${isFieldDisabled ? 'disabled' : ''}>
                         </td>`;
                 }
             });
             rowsRingkasan += `<tr>${tds}</tr>`;
 
             // 2. Tab 2: Lembar % Kotoran
+            const disAttrWorksheet = IS_ANALIS_FIELD ? 'disabled' : '';
             rowsKotoran += `
                 <tr>
                     <td class="td-sampel"><span class="sampel-badge">${i}</span></td>
                     <td style="min-width: 170px;">
-                        <select class="form-select form-select-sm select-no-beaker" name="no_beaker[]" tabindex="${100 + i}">
+                        <select class="form-select form-select-sm select-no-beaker" name="no_beaker[]" tabindex="${100 + i}" ${disAttrWorksheet}>
                             ${getBeakerOptions(defaultBeaker)}
                         </select>
                         <input type="hidden" name="berat_beaker_500[]" value="${tare500}">
                         <input type="hidden" name="berat_beaker_250[]" value="${tare250}">
                     </td>
                     <td style="min-width: 140px;">
-                        <input type="text" inputmode="decimal" class="form-control form-control-sm calc-trigger-kotoran numeric-clean-input" name="timbang_a[]" tabindex="${200 + i}" placeholder="0.00" autocomplete="off">
+                        <input type="text" inputmode="decimal" class="form-control form-control-sm calc-trigger-kotoran numeric-clean-input ${IS_ANALIS_FIELD ? 'bg-light text-muted' : ''}" name="timbang_a[]" tabindex="${200 + i}" placeholder="0.00" autocomplete="off" ${disAttrWorksheet}>
                         <small class="text-muted d-block" style="font-size:10px;margin-top:2px;">Tare B500: <span class="val-tare-500">${tare500 ? tare500 + 'g' : '-'}</span></small>
                     </td>
                     <td style="min-width: 140px;">
-                        <input type="text" inputmode="decimal" class="form-control form-control-sm calc-trigger-kotoran numeric-clean-input" name="timbang_b[]" tabindex="${300 + i}" placeholder="0.00" autocomplete="off">
+                        <input type="text" inputmode="decimal" class="form-control form-control-sm calc-trigger-kotoran numeric-clean-input ${IS_ANALIS_FIELD ? 'bg-light text-muted' : ''}" name="timbang_b[]" tabindex="${300 + i}" placeholder="0.00" autocomplete="off" ${disAttrWorksheet}>
                         <small class="text-muted d-block" style="font-size:10px;margin-top:2px;">Tare B250: <span class="val-tare-250">${tare250 ? tare250 + 'g' : '-'}</span></small>
                     </td>
                     <td style="min-width: 140px;" class="text-center align-middle">
@@ -3449,14 +4668,14 @@
                 <tr>
                     <td class="td-sampel"><span class="sampel-badge">${i}</span></td>
                     <td style="min-width: 170px;">
-                        <select class="form-select form-select-sm select-no-cawan" name="no_cawan[]" tabindex="${100 + i}">
+                        <select class="form-select form-select-sm select-no-cawan" name="no_cawan[]" tabindex="${100 + i}" ${disAttrWorksheet}>
                             ${getCawanOptions(defaultCawan)}
                         </select>
                         <input type="hidden" name="berat_cawan[]" value="${tareCawan}">
                     </td>
                     <td style="min-width: 150px;">
-                        <input type="text" inputmode="decimal" class="form-control form-control-sm calc-trigger-ka numeric-clean-input" name="timbang_aa[]" tabindex="${200 + i}" placeholder="0.00" autocomplete="off">
-                        <small class="text-muted d-block" style="font-size:10px;margin-top:2px;">Tare Cawan: <span class="val-tare-cawan">${tareCawan ? tareCawan + 'g' : '-'}</span></small>
+                        <input type="text" inputmode="decimal" class="form-control form-control-sm calc-trigger-ka numeric-clean-input ${IS_ANALIS_FIELD ? 'bg-light text-muted' : ''}" name="timbang_aa[]" tabindex="${200 + i}" placeholder="${tareCawan ? (parseFloat(tareCawan) + 4.95).toFixed(2) : '0.00'}" autocomplete="off" ${disAttrWorksheet}>
+                        <small class="text-muted d-block" style="font-size:10px;margin-top:2px;">Tare Cawan: <strong class="val-tare-cawan text-primary">${tareCawan ? tareCawan + 'g' : '-'}</strong> <span class="text-secondary" style="font-size:9.5px;">(AA = Cawan + sampel &gt; tare)</span></small>
                     </td>
                     <td style="min-width: 150px;" class="text-center align-middle">
                         <span class="badge badge-ka-calc bg-light text-muted fs-7">-%</span>
@@ -3475,26 +4694,65 @@
                     <i class="ri-checkbox-circle-fill text-success"></i> Keputusan Akhir Analisa
                 </h6>
                 <div class="row g-3">
-                    <div class="col-md-4">
+                    <div class="col-md-3">
                         <label class="form-label fw-semibold mb-1">
                             Disposisi <span class="text-danger">*</span>
                         </label>
-                        <select class="form-select" name="disposisi" required>
+                        <select class="form-select form-select-sm ${!CAN_GIVE_DISPOSISI ? 'select-disabled-locked' : ''}" name="disposisi" required ${(!CAN_GIVE_DISPOSISI || IS_ANALIS_FIELD) ? 'disabled' : ''}>
                             <option value="">-- Pilih Disposisi --</option>
                             <option value="Release">Release</option>
+                            <option value="Diterima Bersyarat">Diterima Bersyarat</option>
                             <option value="Reject">Reject</option>
                         </select>
+                        ${!CAN_GIVE_DISPOSISI ? `
+                            <div class="alert alert-warning py-1 px-2 mt-2 mb-0 d-flex align-items-center gap-1.5" style="font-size:11px; line-height: 1.3;">
+                                <i class="ri-shield-keyhole-line text-warning fs-6"></i>
+                                <div>
+                                    Disposisi material ${IS_GULA_MATERIAL ? '<strong>Gula Tebu / Gula Kelapa</strong>' : 'ini'} hanya dapat diambil oleh <strong>${REQUIRED_ROLE_TEXT}</strong>. Data disimpan sebagai <em>Draft</em>.
+                                </div>
+                            </div>
+                        ` : (IS_ANALIS_FIELD ? '<div class="form-text text-muted" style="font-size:11px;">Disposisi hanya dapat diisi oleh Foreman / Supervisor.</div>' : '')}
                     </div>
-                    <div class="col-md-8">
+                    <div class="col-md-3 group-short-wrapper" style="display:none;">
+                        <label class="form-label fw-semibold mb-1">
+                            Group <span class="text-danger">*</span>
+                        </label>
+                        <select class="form-select form-select-sm border-primary ${!CAN_GIVE_DISPOSISI ? 'select-disabled-locked' : ''}" name="group" id="selectGroupShort" ${(!CAN_GIVE_DISPOSISI || IS_ANALIS_FIELD) ? 'disabled' : ''}>
+                            <option value="">-- Pilih Group --</option>
+                            ${getGroupOptionsHtml()}
+                        </select>
+                        <div class="form-text text-muted" style="font-size:11px;">Group mutu untuk disposisi Release / Diterima Bersyarat.</div>
+                    </div>
+                    <div class="col-md-6 keterangan-short-col">
                         <label class="form-label fw-semibold mb-1">
                             Keterangan <span class="text-muted fw-normal" style="font-size:11px;">(opsional)</span>
                         </label>
-                        <textarea class="form-control" name="keterangan" rows="2" placeholder="Tambahkan catatan hasil analisa atau disposisi..."></textarea>
+                        <textarea class="form-control form-control-sm" name="keterangan" rows="2" placeholder="Tambahkan catatan hasil analisa atau disposisi..." ${IS_ANALIS_FIELD ? 'disabled' : ''}></textarea>
                     </div>
                 </div>
             </div>`;
 
-        return `
+        const hasKotoranTab = SHORT_TERM_FIELDS.some(f => (f.name === 'kotoran' || f.key === 'kotoran[]') && f.type === 'number');
+        const hasKaTab = SHORT_TERM_FIELDS.some(f => (f.name === 'ka' || f.name === '%ka' || f.name === 'kadar_air' || f.key === 'ka[]' || f.key === '%ka[]') && f.type === 'number');
+        const hasWorksheetTabs = hasKotoranTab || hasKaTab;
+
+        let navTabsHtml = '';
+        if (hasWorksheetTabs) {
+            let tabNum = 2;
+            let kotoranTabNav = hasKotoranTab ? `
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="tabKotoranBtn" data-bs-toggle="tab" data-bs-target="#paneKotoran" type="button" role="tab">
+                        <i class="ri-flask-line me-1"></i> ${tabNum++}. Lembar % Kotoran
+                    </button>
+                </li>` : '';
+            let kaTabNav = hasKaTab ? `
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="tabKadarAirBtn" data-bs-toggle="tab" data-bs-target="#paneKadarAir" type="button" role="tab">
+                        <i class="ri-drop-line me-1"></i> ${tabNum++}. Lembar % Kadar Air
+                    </button>
+                </li>` : '';
+
+            navTabsHtml = `
             <!-- Navigation Tabs -->
             <ul class="nav nav-worksheet mb-3" role="tablist">
                 <li class="nav-item" role="presentation">
@@ -3502,78 +4760,27 @@
                         <i class="ri-table-line me-1"></i> 1. Ringkasan & Parameter (Resume)
                     </button>
                 </li>
-                <li class="nav-item" role="presentation">
-                    <button class="nav-link" id="tabKotoranBtn" data-bs-toggle="tab" data-bs-target="#paneKotoran" type="button" role="tab">
-                        <i class="ri-flask-line me-1"></i> 2. Lembar % Kotoran
-                    </button>
-                </li>
-                <li class="nav-item" role="presentation">
-                    <button class="nav-link" id="tabKadarAirBtn" data-bs-toggle="tab" data-bs-target="#paneKadarAir" type="button" role="tab">
-                        <i class="ri-drop-line me-1"></i> 3. Lembar % Kadar Air
-                    </button>
-                </li>
-            </ul>
+                ${kotoranTabNav}
+                ${kaTabNav}
+            </ul>`;
+        }
 
-            <div class="tab-content" id="shortTermTabContent">
+        let quickBtnsHtml = '';
+        if (hasKotoranTab) {
+            quickBtnsHtml += `
+                <button type="button" class="btn btn-sm btn-outline-info btn-switch-tab" data-target-tab="#paneKotoran" title="Buka Lembar Kalkulasi % Kotoran">
+                    <i class="ri-flask-line me-1"></i> Lembar % Kotoran
+                </button>`;
+        }
+        if (hasKaTab) {
+            quickBtnsHtml += `
+                <button type="button" class="btn btn-sm btn-outline-success btn-switch-tab" data-target-tab="#paneKadarAir" title="Buka Lembar Kalkulasi % Kadar Air">
+                    <i class="ri-drop-line me-1"></i> Lembar % Kadar Air
+                </button>`;
+        }
 
-                <!-- TAB 1: Ringkasan & Parameter (Resume Table) -->
-                <div class="tab-pane fade show active" id="paneRingkasan" role="tabpanel">
-                    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
-                        <div class="d-flex align-items-center gap-2 flex-wrap">
-                            <button type="button" class="btn btn-sm btn-outline-info btn-switch-tab" data-target-tab="#paneKotoran" title="Buka Lembar Kalkulasi % Kotoran">
-                                <i class="ri-flask-line me-1"></i> Lembar % Kotoran
-                            </button>
-                            <button type="button" class="btn btn-sm btn-outline-success btn-switch-tab" data-target-tab="#paneKadarAir" title="Buka Lembar Kalkulasi % Kadar Air">
-                                <i class="ri-drop-line me-1"></i> Lembar % Kadar Air
-                            </button>
-                        </div>
-                        <div class="d-flex align-items-center gap-2 flex-wrap">
-                            <button type="button" class="btn btn-sm btn-outline-primary py-1 px-2.5" id="btnQuickSetAllOrganoOk" title="Set seluruh sampel Organo/Rasa menjadi 'OK'">
-                                <i class="ri-checkbox-circle-line me-1"></i> Set Rasa "OK"
-                            </button>
-                            <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2.5" id="btnQuickSetAllWarnaAroma" title="Set seluruh Warna ke standar dan Aroma ke 'OK'">
-                                <i class="ri-palette-line me-1"></i> Set Warna & Aroma
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="short-term-table-wrapper mb-3">
-                        <table class="analisa-table" id="tableAnalisaShortTerm">
-                            <thead>
-                                <tr>
-                                    <th class="th-sampel">Sampel</th>
-                                    ${SHORT_TERM_FIELDS.map((f, cIdx) => {
-                                        const unit = f.unit ? `<span class="unit-badge">${f.unit}</span>` : '';
-                                        const fillBtn = `<button type="button" class="btn btn-fill-col-down ms-1" data-col-idx="${cIdx}" title="Salin nilai baris 1 ke semua baris (${f.label})"><i class="ri-arrow-down-double-line"></i></button>`;
-                                        const isGroupCol = (f.name === 'kotoran' || f.name === 'ka' || f.name === '%ka' || f.key === 'kotoran[]' || f.key === '%ka[]' || f.name === 'kadar_air');
-                                        const colMinWidth = isGroupCol ? 'style="min-width: 135px;"' : '';
-                                        return `<th class="th-data-col" data-col-idx="${cIdx}" ${colMinWidth} title="Klik kolom untuk blok & copy-paste / Ctrl+D"><div class="d-flex align-items-center justify-content-between gap-1"><span>${f.label}${unit}</span>${fillBtn}</div></th>`;
-                                    }).join('')}
-                                </tr>
-                            </thead>
-                            <tbody>${rowsRingkasan}</tbody>
-                            <tfoot class="table-light">
-                                <tr class="fw-bold">
-                                    <td class="text-center"><span class="badge bg-primary px-2 py-1">AVERAGE</span></td>
-                                    ${SHORT_TERM_FIELDS.map(f => {
-                                        if (f.name === 'brix') return `<td><span id="tblAvgBrix" class="text-primary fw-bold">-</span></td>`;
-                                        if (f.name === 'ph') return `<td><span id="tblAvgPh" class="text-primary fw-bold">-</span></td>`;
-                                        if (f.name === 'kotoran') return `<td><span id="tblAvgKotoran" class="text-primary fw-bold">-</span></td>`;
-                                        if (f.name === 'ka' || f.name === '%ka') return `<td><span id="tblAvgKa" class="text-primary fw-bold">-</span></td>`;
-                                        if (f.name === 'organo') return `<td><div id="tblOrganoPercent" class="d-flex flex-wrap gap-1 align-items-center">-</div></td>`;
-                                        if (f.name === '%nacl') return `<td><span id="tblAvgNacl" class="text-primary fw-bold">-</span></td>`;
-                                        if (f.name === 'gross_weight') return `<td><span id="tblAvgWeight" class="text-primary fw-bold">-</span></td>`;
-                                        return `<td><span class="text-muted small">-</span></td>`;
-                                    }).join('')}
-                                </tr>
-                            </tfoot>
-                        </table>
-                    </div>
-
-                    ${disposisiHtml}
-                </div>
-
-                <!-- TAB 2: Lembar % Kotoran -->
+        const paneKotoranHtml = hasKotoranTab ? `
+                <!-- TAB: Lembar % Kotoran -->
                 <div class="tab-pane fade" id="paneKotoran" role="tabpanel">
                     <div class="card border shadow-sm mb-3">
                         <div class="card-header bg-white py-2.5 px-3 border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2">
@@ -3593,6 +4800,9 @@
                                 <button type="button" class="btn btn-sm btn-outline-info py-1 px-2.5 btn-open-glassware-modal" data-default-filter="beaker">
                                     <i class="ri-history-line me-1"></i> Log Transaksi Beaker
                                 </button>
+                                ${!IS_ANALIS_FIELD ? `<button type="button" class="btn btn-sm btn-outline-warning py-1 px-2.5 btn-reset-glassware-quota" data-type="beaker" title="Reset kuota Beaker yang sudah dicuci ke 0 (Bersih)">
+                                    <i class="ri-refresh-line me-1"></i> Reset Beaker
+                                </button>` : ''}
                                 <button type="button" class="btn btn-sm btn-primary py-1 px-2.5 btn-switch-tab" data-target-tab="#paneRingkasan">
                                     <i class="ri-arrow-left-line me-1"></i> Kembali ke Ringkasan
                                 </button>
@@ -3643,9 +4853,10 @@
                             </div>
                         </div>
                     </div>
-                </div>
+                </div>` : '';
 
-                <!-- TAB 3: Lembar % Kadar Air -->
+        const paneKaHtml = hasKaTab ? `
+                <!-- TAB: Lembar % Kadar Air -->
                 <div class="tab-pane fade" id="paneKadarAir" role="tabpanel">
                     <div class="card border shadow-sm mb-3">
                         <div class="card-header bg-white py-2.5 px-3 border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2">
@@ -3665,6 +4876,9 @@
                                 <button type="button" class="btn btn-sm btn-outline-info py-1 px-2.5 btn-open-glassware-modal" data-default-filter="cawan">
                                     <i class="ri-history-line me-1"></i> Log Transaksi Cawan
                                 </button>
+                                ${!IS_ANALIS_FIELD ? `<button type="button" class="btn btn-sm btn-outline-warning py-1 px-2.5 btn-reset-glassware-quota" data-type="cawan" title="Reset kuota Cawan yang sudah dicuci ke 0 (Bersih)">
+                                    <i class="ri-refresh-line me-1"></i> Reset Cawan
+                                </button>` : ''}
                                 <button type="button" class="btn btn-sm btn-primary py-1 px-2.5 btn-switch-tab" data-target-tab="#paneRingkasan">
                                     <i class="ri-arrow-left-line me-1"></i> Kembali ke Ringkasan
                                 </button>
@@ -3709,7 +4923,74 @@
                             </div>
                         </div>
                     </div>
+                </div>` : '';
+
+        return `
+            ${navTabsHtml}
+
+            <div class="tab-content" id="shortTermTabContent">
+
+                <!-- TAB 1: Ringkasan & Parameter (Resume Table) -->
+                <div class="tab-pane fade show active" id="paneRingkasan" role="tabpanel">
+                    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            ${quickBtnsHtml}
+                        </div>
+                        <div class="d-flex align-items-center gap-2 flex-wrap" ${IS_ANALIS_FIELD ? 'style="display:none !important;"' : ''}>
+                            <button type="button" class="btn btn-sm btn-outline-primary py-1 px-2.5" id="btnQuickSetAllOrganoOk" title="Set seluruh sampel Organo/Rasa menjadi 'OK'">
+                                <i class="ri-checkbox-circle-line me-1"></i> Set Rasa "OK"
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2.5" id="btnQuickSetAllWarnaAroma" title="Set seluruh Warna ke standar dan Aroma ke 'OK'">
+                                <i class="ri-palette-line me-1"></i> Set Warna & Aroma
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="short-term-table-wrapper mb-3">
+                        <table class="analisa-table" id="tableAnalisaShortTerm">
+                            <thead>
+                                <tr>
+                                    <th class="th-sampel">Sampel</th>
+                                    ${SHORT_TERM_FIELDS.map((f, cIdx) => {
+                                        const isGw = (f.name === 'gross_weight' || f.key === 'gross_weight[]');
+                                        const unit = f.unit ? `<span class="unit-badge">${f.unit}</span>` : '';
+                                        const fillBtn = (!IS_ANALIS_FIELD || isGw)
+                                            ? `<button type="button" class="btn btn-fill-col-down ms-1" data-col-idx="${cIdx}" title="Salin nilai baris 1 ke semua baris (${f.label})"><i class="ri-arrow-down-double-line"></i></button>`
+                                            : '';
+                                        const gwBadge = (IS_ANALIS_FIELD && isGw)
+                                            ? `<span class="badge bg-primary me-1"><i class="ri-scales-3-line"></i></span>`
+                                            : '';
+                                        const isGroupCol = ((f.name === 'kotoran' || f.key === 'kotoran[]') && f.type === 'number') || (f.name === 'ka' || f.name === '%ka' || f.key === 'ka[]' || f.key === '%ka[]' || f.name === 'kadar_air');
+                                        const colMinWidth = isGroupCol ? 'style="min-width: 135px;"' : '';
+                                        return `<th class="th-data-col" data-col-idx="${cIdx}" ${colMinWidth} title="Klik kolom untuk blok & copy-paste / Ctrl+D"><div class="d-flex align-items-center justify-content-between gap-1"><span>${gwBadge}${f.label}${unit}</span>${fillBtn}</div></th>`;
+                                    }).join('')}
+                                </tr>
+                            </thead>
+                            <tbody>${rowsRingkasan}</tbody>
+                            <tfoot class="table-light">
+                                <tr class="fw-bold">
+                                    <td class="text-center"><span class="badge bg-primary px-2 py-1">AVERAGE</span></td>
+                                    ${SHORT_TERM_FIELDS.map(f => {
+                                        if (f.name === 'brix') return `<td><span id="tblAvgBrix" class="text-primary fw-bold">-</span></td>`;
+                                        if (f.name === 'ph') return `<td><span id="tblAvgPh" class="text-primary fw-bold">-</span></td>`;
+                                        if (f.name === 'kotoran') return (f.type === 'number') ? `<td><span id="tblAvgKotoran" class="text-primary fw-bold">-</span></td>` : `<td><span class="text-muted small">-</span></td>`;
+                                        if (f.name === 'ka' || f.name === '%ka') return `<td><span id="tblAvgKa" class="text-primary fw-bold">-</span></td>`;
+                                        if (f.name === 'organo') return `<td><div id="tblOrganoPercent" class="d-flex flex-wrap gap-1 align-items-center">-</div></td>`;
+                                        if (f.name === '%nacl') return `<td><span id="tblAvgNacl" class="text-primary fw-bold">-</span></td>`;
+                                        if (f.name === 'gross_weight') return `<td><span id="tblAvgWeight" class="text-primary fw-bold">-</span></td>`;
+                                        if (f.type === 'number' && !f.disabled) return `<td><span id="tblAvgDyn_${String(f.name || '').replace(/[^a-zA-Z0-9_-]/g, '_')}" class="text-primary fw-bold">-</span></td>`;
+                                        return `<td><span class="text-muted small">-</span></td>`;
+                                    }).join('')}
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+
+                    ${disposisiHtml}
                 </div>
+
+                ${paneKotoranHtml}
+                ${paneKaHtml}
 
             </div>`;
     }
@@ -3720,14 +5001,20 @@
     function renderGaramGulaTable(jumlah) {
         let thCols = `<th class="th-sampel">Sampel</th>`;
         GARAM_GULA_FIELDS.forEach((f, cIdx) => {
+            const isGw = (f.name === 'gross_weight' || f.key === 'gross_weight[]');
             const unit = f.unit ? `<span class="unit-badge">${f.unit}</span>` : '';
             if (f.disabled || f.type === 'readonly') {
                 thCols += `<th class="text-center text-muted" style="min-width: 90px;" title="Parameter ${f.label} (NULL)">${f.label}</th>`;
             } else {
-                const fillBtn = `<button type="button" class="btn btn-fill-col-down ms-1" data-col-idx="${cIdx}" title="Salin nilai baris 1 ke semua baris (${f.label})"><i class="ri-arrow-down-double-line"></i></button>`;
+                const fillBtn = (!IS_ANALIS_FIELD || isGw)
+                    ? `<button type="button" class="btn btn-fill-col-down ms-1" data-col-idx="${cIdx}" title="Salin nilai baris 1 ke semua baris (${f.label})"><i class="ri-arrow-down-double-line"></i></button>`
+                    : '';
+                const gwBadge = (IS_ANALIS_FIELD && isGw)
+                    ? `<span class="badge bg-primary me-1"><i class="ri-scales-3-line"></i></span>`
+                    : '';
                 const isGroupCol = (f.name === 'kotoran' || f.name === 'ka' || f.name === '%ka' || f.key === 'kotoran[]' || f.key === '%ka[]' || f.name === 'kadar_air');
                 const colMinWidth = isGroupCol ? 'style="min-width: 135px;"' : '';
-                thCols += `<th class="th-data-col" data-col-idx="${cIdx}" ${colMinWidth} title="Klik kolom untuk blok & copy-paste / Ctrl+D"><div class="d-flex align-items-center justify-content-between gap-1"><span>${f.label}${unit}</span>${fillBtn}</div></th>`;
+                thCols += `<th class="th-data-col" data-col-idx="${cIdx}" ${colMinWidth} title="Klik kolom untuk blok & copy-paste / Ctrl+D"><div class="d-flex align-items-center justify-content-between gap-1"><span>${gwBadge}${f.label}${unit}</span>${fillBtn}</div></th>`;
             }
         });
 
@@ -3749,6 +5036,9 @@
             let tds = `<td class="td-sampel"><span class="sampel-badge">${i}</span></td>`;
             GARAM_GULA_FIELDS.forEach((f, cIdx) => {
                 const tabIndex = (cIdx + 1) * 100 + i;
+                const isGw = (f.name === 'gross_weight' || f.key === 'gross_weight[]');
+                const isFieldDisabled = IS_ANALIS_FIELD && !isGw;
+
                 if (f.disabled || f.type === 'readonly') {
                     tds += `
                         <td style="min-width: 90px;">
@@ -3759,30 +5049,33 @@
                                 title="Parameter ${f.label} tidak ada di standar mutu Garam (NULL)">
                         </td>`;
                 } else if (f.type === 'organo-select') {
-                    tds += `<td>${renderOrganoCell(f.key, tabIndex)}</td>`;
+                    tds += `<td>${renderOrganoCell(f.key, tabIndex, isFieldDisabled)}</td>`;
                 } else if (f.type === 'dropdown') {
-                    tds += `<td>${renderDropdownCell(f, tabIndex)}</td>`;
+                    tds += `<td>${renderDropdownCell(f, tabIndex, isFieldDisabled)}</td>`;
                 } else if (f.type === 'text') {
+                    const placeholder = f.target ? f.target : (f.label ? `Kondisi ${f.label}...` : '-');
                     tds += `
-                        <td>
+                        <td style="min-width: 140px;">
                             <input type="text"
-                                class="form-control form-control-sm upper-input"
+                                class="form-control form-control-sm upper-input ${isFieldDisabled ? 'bg-light text-muted' : ''}"
                                 name="${f.key}"
                                 tabindex="${tabIndex}"
-                                placeholder="-"
-                                autocomplete="off">
+                                placeholder="${placeholder}"
+                                autocomplete="off"
+                                ${isFieldDisabled ? 'disabled' : ''}>
                         </td>`;
-                } else if (f.key === 'kotoran[]' || f.name === 'kotoran') {
+                } else if ((f.key === 'kotoran[]' || f.name === 'kotoran') && f.type === 'number') {
                     tds += `
                         <td style="min-width: 135px;">
                             <div class="input-group input-group-sm flex-nowrap">
                                 <input type="text"
                                     inputmode="decimal"
-                                    class="form-control form-control-sm calc-trigger numeric-clean-input input-kotoran"
+                                    class="form-control form-control-sm calc-trigger numeric-clean-input input-kotoran ${isFieldDisabled ? 'bg-light text-muted' : ''}"
                                     name="kotoran[]"
                                     tabindex="${tabIndex}"
                                     placeholder="0.00"
-                                    autocomplete="off">
+                                    autocomplete="off"
+                                    ${isFieldDisabled ? 'disabled' : ''}>
                                 <span class="input-group-text px-1 text-muted" style="font-size:10px;" title="Terhitung otomatis dari Lembar % Kotoran">%</span>
                             </div>
                         </td>`;
@@ -3792,46 +5085,57 @@
                             <div class="input-group input-group-sm flex-nowrap">
                                 <input type="text"
                                     inputmode="decimal"
-                                    class="form-control form-control-sm calc-trigger numeric-clean-input input-ka"
+                                    class="form-control form-control-sm calc-trigger numeric-clean-input input-ka ${isFieldDisabled ? 'bg-light text-muted' : ''}"
                                     name="%ka[]"
                                     tabindex="${tabIndex}"
                                     placeholder="0.00"
-                                    autocomplete="off">
+                                    autocomplete="off"
+                                    ${isFieldDisabled ? 'disabled' : ''}>
                                 <span class="input-group-text px-1 text-muted" style="font-size:10px;" title="Terhitung otomatis dari Lembar % Kadar Air">%</span>
                             </div>
                         </td>`;
                 } else {
+                    const borderClass = (IS_ANALIS_FIELD && isGw) ? 'border-primary shadow-sm fw-bold' : '';
+                    const stdHint = f.target
+                        ? `Standar: ${f.target}`
+                        : ((f.min != null || f.max != null)
+                            ? `Standar: ${f.min != null ? 'Min ' + f.min : ''}${f.min != null && f.max != null ? ' - ' : ''}${f.max != null ? (f.min != null ? '' : 'Maks ') + f.max : ''}${f.unit ? ' ' + f.unit : ''}`
+                            : '');
+                    const titleAttr = stdHint ? `title="${stdHint}"` : '';
                     tds += `
                         <td>
                             <input type="text"
                                 inputmode="decimal"
-                                class="form-control form-control-sm calc-trigger numeric-clean-input"
+                                class="form-control form-control-sm calc-trigger numeric-clean-input ${isFieldDisabled ? 'bg-light text-muted' : ''} ${borderClass}"
                                 name="${f.key}"
                                 tabindex="${tabIndex}"
                                 placeholder="0.00"
-                                autocomplete="off">
+                                autocomplete="off"
+                                ${titleAttr}
+                                ${isFieldDisabled ? 'disabled' : ''}>
                         </td>`;
                 }
             });
             rowsRingkasan += `<tr>${tds}</tr>`;
 
             // 2. Tab 2: Lembar % Kotoran (Hitungan Beaker)
+            const disAttrWorksheetGG = IS_ANALIS_FIELD ? 'disabled' : '';
             rowsKotoran += `
                 <tr>
                     <td class="td-sampel"><span class="sampel-badge">${i}</span></td>
                     <td style="min-width: 170px;">
-                        <select class="form-select form-select-sm select-no-beaker" name="no_beaker[]" tabindex="${100 + i}">
+                        <select class="form-select form-select-sm select-no-beaker" name="no_beaker[]" tabindex="${100 + i}" ${disAttrWorksheetGG}>
                             ${getBeakerOptions(defaultBeaker)}
                         </select>
                         <input type="hidden" name="berat_beaker_500[]" value="${tare500}">
                         <input type="hidden" name="berat_beaker_250[]" value="${tare250}">
                     </td>
                     <td style="min-width: 140px;">
-                        <input type="text" inputmode="decimal" class="form-control form-control-sm calc-trigger-kotoran numeric-clean-input" name="timbang_a[]" tabindex="${200 + i}" placeholder="0.00" autocomplete="off">
+                        <input type="text" inputmode="decimal" class="form-control form-control-sm calc-trigger-kotoran numeric-clean-input ${IS_ANALIS_FIELD ? 'bg-light text-muted' : ''}" name="timbang_a[]" tabindex="${200 + i}" placeholder="0.00" autocomplete="off" ${disAttrWorksheetGG}>
                         <small class="text-muted d-block" style="font-size:10px;margin-top:2px;">Tare B500: <span class="val-tare-500">${tare500 ? tare500 + 'g' : '-'}</span></small>
                     </td>
                     <td style="min-width: 140px;">
-                        <input type="text" inputmode="decimal" class="form-control form-control-sm calc-trigger-kotoran numeric-clean-input" name="timbang_b[]" tabindex="${300 + i}" placeholder="0.00" autocomplete="off">
+                        <input type="text" inputmode="decimal" class="form-control form-control-sm calc-trigger-kotoran numeric-clean-input ${IS_ANALIS_FIELD ? 'bg-light text-muted' : ''}" name="timbang_b[]" tabindex="${300 + i}" placeholder="0.00" autocomplete="off" ${disAttrWorksheetGG}>
                         <small class="text-muted d-block" style="font-size:10px;margin-top:2px;">Tare B250: <span class="val-tare-250">${tare250 ? tare250 + 'g' : '-'}</span></small>
                     </td>
                     <td style="min-width: 140px;" class="text-center align-middle">
@@ -3844,14 +5148,14 @@
                 <tr>
                     <td class="td-sampel"><span class="sampel-badge">${i}</span></td>
                     <td style="min-width: 170px;">
-                        <select class="form-select form-select-sm select-no-cawan" name="no_cawan[]" tabindex="${100 + i}">
+                        <select class="form-select form-select-sm select-no-cawan" name="no_cawan[]" tabindex="${100 + i}" ${disAttrWorksheetGG}>
                             ${getCawanOptions(defaultCawan)}
                         </select>
                         <input type="hidden" name="berat_cawan[]" value="${tareCawan}">
                     </td>
                     <td style="min-width: 150px;">
-                        <input type="text" inputmode="decimal" class="form-control form-control-sm calc-trigger-ka numeric-clean-input" name="timbang_aa[]" tabindex="${200 + i}" placeholder="0.00" autocomplete="off">
-                        <small class="text-muted d-block" style="font-size:10px;margin-top:2px;">Tare Cawan: <span class="val-tare-cawan">${tareCawan ? tareCawan + 'g' : '-'}</span></small>
+                        <input type="text" inputmode="decimal" class="form-control form-control-sm calc-trigger-ka numeric-clean-input ${IS_ANALIS_FIELD ? 'bg-light text-muted' : ''}" name="timbang_aa[]" tabindex="${200 + i}" placeholder="${tareCawan ? (parseFloat(tareCawan) + 4.95).toFixed(2) : '0.00'}" autocomplete="off" ${disAttrWorksheetGG}>
+                        <small class="text-muted d-block" style="font-size:10px;margin-top:2px;">Tare Cawan: <strong class="val-tare-cawan text-primary">${tareCawan ? tareCawan + 'g' : '-'}</strong> <span class="text-secondary" style="font-size:9.5px;">(AA = Cawan + sampel &gt; tare)</span></small>
                     </td>
                     <td style="min-width: 150px;" class="text-center align-middle">
                         <span class="badge badge-ka-calc bg-light text-muted fs-7">-%</span>
@@ -3878,6 +5182,7 @@
                         if (f.name === 'organo') return `<td><div id="tblOrganoPercentGG" class="d-flex flex-wrap gap-1 align-items-center">-</div></td>`;
                         if (f.name === '%nacl') return `<td><span id="tblAvgNaclGG" class="text-primary fw-bold">-</span></td>`;
                         if (f.name === 'gross_weight') return `<td><span id="tblAvgWeightGG" class="text-primary fw-bold">-</span></td>`;
+                        if (f.type === 'number' && !f.disabled) return `<td><span id="tblAvgDyn_${String(f.name || '').replace(/[^a-zA-Z0-9_-]/g, '_')}" class="text-primary fw-bold">-</span></td>`;
                         return `<td><span class="text-muted small">-</span></td>`;
                     }).join('')}
                 </tr>
@@ -3889,26 +5194,65 @@
                     <i class="ri-checkbox-circle-fill text-success"></i> Keputusan Akhir Analisa
                 </h6>
                 <div class="row g-3">
-                    <div class="col-md-4">
+                    <div class="col-md-3">
                         <label class="form-label fw-semibold mb-1">
                             Disposisi <span class="text-danger">*</span>
                         </label>
-                        <select class="form-select form-select-sm" name="disposisi" required>
+                        <select class="form-select form-select-sm ${!CAN_GIVE_DISPOSISI ? 'select-disabled-locked' : ''}" name="disposisi" required ${(!CAN_GIVE_DISPOSISI || IS_ANALIS_FIELD) ? 'disabled' : ''}>
                             <option value="">-- Pilih Disposisi --</option>
                             <option value="Release">Release</option>
+                            <option value="Diterima Bersyarat">Diterima Bersyarat</option>
                             <option value="Reject">Reject</option>
                         </select>
+                        ${!CAN_GIVE_DISPOSISI ? `
+                            <div class="alert alert-warning py-1 px-2 mt-2 mb-0 d-flex align-items-center gap-1.5" style="font-size:11px; line-height: 1.3;">
+                                <i class="ri-shield-keyhole-line text-warning fs-6"></i>
+                                <div>
+                                    Disposisi material ${IS_GULA_MATERIAL ? '<strong>Gula Tebu / Gula Kelapa</strong>' : 'ini'} hanya dapat diambil oleh <strong>${REQUIRED_ROLE_TEXT}</strong>. Data disimpan sebagai <em>Draft</em>.
+                                </div>
+                            </div>
+                        ` : (IS_ANALIS_FIELD ? '<div class="form-text text-muted" style="font-size:11px;">Disposisi hanya dapat diisi oleh Foreman / Supervisor.</div>' : '')}
                     </div>
-                    <div class="col-md-8">
+                    <div class="col-md-3 group-short-wrapper" style="display:none;">
+                        <label class="form-label fw-semibold mb-1">
+                            Group <span class="text-danger">*</span>
+                        </label>
+                        <select class="form-select form-select-sm border-primary ${!CAN_GIVE_DISPOSISI ? 'select-disabled-locked' : ''}" name="group" id="selectGroupShort" ${(!CAN_GIVE_DISPOSISI || IS_ANALIS_FIELD) ? 'disabled' : ''}>
+                            <option value="">-- Pilih Group --</option>
+                            ${getGroupOptionsHtml()}
+                        </select>
+                        <div class="form-text text-muted" style="font-size:11px;">Group mutu untuk disposisi Release / Diterima Bersyarat.</div>
+                    </div>
+                    <div class="col-md-6 keterangan-short-col">
                         <label class="form-label fw-semibold mb-1">
                             Keterangan <span class="text-muted fw-normal" style="font-size:11px;">(opsional)</span>
                         </label>
-                        <textarea class="form-control form-control-sm" name="keterangan" rows="2" placeholder="Tambahkan catatan atau keterangan analisa..."></textarea>
+                        <textarea class="form-control form-control-sm" name="keterangan" rows="2" placeholder="Tambahkan catatan atau keterangan analisa..." ${IS_ANALIS_FIELD ? 'disabled' : ''}></textarea>
                     </div>
                 </div>
             </div>`;
 
-        return `
+        const hasKotoranTab = GARAM_GULA_FIELDS.some(f => (f.name === 'kotoran' || f.key === 'kotoran[]') && f.type === 'number');
+        const hasKaTab = GARAM_GULA_FIELDS.some(f => (f.name === 'ka' || f.name === '%ka' || f.name === 'kadar_air' || f.key === 'ka[]' || f.key === '%ka[]') && f.type === 'number');
+        const hasWorksheetTabs = hasKotoranTab || hasKaTab;
+
+        let navTabsHtml = '';
+        if (hasWorksheetTabs) {
+            let tabNum = 2;
+            let kotoranTabNav = hasKotoranTab ? `
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="tabKotoranBtn" data-bs-toggle="tab" data-bs-target="#paneKotoran" type="button" role="tab">
+                        <i class="ri-flask-line me-1"></i> ${tabNum++}. Lembar % Kotoran
+                    </button>
+                </li>` : '';
+            let kaTabNav = hasKaTab ? `
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="tabKadarAirBtn" data-bs-toggle="tab" data-bs-target="#paneKadarAir" type="button" role="tab">
+                        <i class="ri-drop-line me-1"></i> ${tabNum++}. Lembar % Kadar Air
+                    </button>
+                </li>` : '';
+
+            navTabsHtml = `
             <!-- Navigation Tabs -->
             <ul class="nav nav-worksheet mb-3" role="tablist">
                 <li class="nav-item" role="presentation">
@@ -3916,53 +5260,27 @@
                         <i class="ri-table-line me-1"></i> 1. Ringkasan & Parameter (Resume)
                     </button>
                 </li>
-                <li class="nav-item" role="presentation">
-                    <button class="nav-link" id="tabKotoranBtn" data-bs-toggle="tab" data-bs-target="#paneKotoran" type="button" role="tab">
-                        <i class="ri-flask-line me-1"></i> 2. Lembar % Kotoran
-                    </button>
-                </li>
-                <li class="nav-item" role="presentation">
-                    <button class="nav-link" id="tabKadarAirBtn" data-bs-toggle="tab" data-bs-target="#paneKadarAir" type="button" role="tab">
-                        <i class="ri-drop-line me-1"></i> 3. Lembar % Kadar Air
-                    </button>
-                </li>
-            </ul>
+                ${kotoranTabNav}
+                ${kaTabNav}
+            </ul>`;
+        }
 
-            <div class="tab-content" id="garamGulaTabContent">
+        let quickBtnsHtml = '';
+        if (hasKotoranTab) {
+            quickBtnsHtml += `
+                <button type="button" class="btn btn-sm btn-outline-info btn-switch-tab" data-target-tab="#paneKotoran" title="Buka Lembar Kalkulasi % Kotoran">
+                    <i class="ri-flask-line me-1"></i> Lembar % Kotoran
+                </button>`;
+        }
+        if (hasKaTab) {
+            quickBtnsHtml += `
+                <button type="button" class="btn btn-sm btn-outline-success btn-switch-tab" data-target-tab="#paneKadarAir" title="Buka Lembar Kalkulasi % Kadar Air">
+                    <i class="ri-drop-line me-1"></i> Lembar % Kadar Air
+                </button>`;
+        }
 
-                <!-- TAB 1: Ringkasan & Parameter (Resume Table) -->
-                <div class="tab-pane fade show active" id="paneRingkasan" role="tabpanel">
-                    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
-                        <div class="d-flex align-items-center gap-2 flex-wrap">
-                            <button type="button" class="btn btn-sm btn-outline-info btn-switch-tab" data-target-tab="#paneKotoran" title="Buka Lembar Kalkulasi % Kotoran">
-                                <i class="ri-flask-line me-1"></i> Lembar % Kotoran
-                            </button>
-                            <button type="button" class="btn btn-sm btn-outline-success btn-switch-tab" data-target-tab="#paneKadarAir" title="Buka Lembar Kalkulasi % Kadar Air">
-                                <i class="ri-drop-line me-1"></i> Lembar % Kadar Air
-                            </button>
-                        </div>
-                        <div class="d-flex align-items-center gap-2 flex-wrap">
-                            <button type="button" class="btn btn-sm btn-outline-primary py-1 px-2.5" id="btnQuickSetAllOrganoOk" title="Set seluruh sampel Organo/Rasa menjadi 'OK'">
-                                <i class="ri-checkbox-circle-line me-1"></i> Set Rasa "OK"
-                            </button>
-                            <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2.5" id="btnQuickSetAllWarnaAroma" title="Set seluruh Warna ke standar dan Aroma ke 'OK'">
-                                <i class="ri-palette-line me-1"></i> Set Warna & Aroma
-                            </button>
-                        </div>
-                    </div>
-                    <div class="short-term-table-wrapper">
-                        <table class="analisa-table" id="tableAnalisaGaramGula">
-                            <thead>
-                                <tr>${thCols}</tr>
-                            </thead>
-                            <tbody>${rowsRingkasan}</tbody>
-                            ${tfoot}
-                        </table>
-                    </div>
-                    ${disposisiHtml}
-                </div>
-
-                <!-- TAB 2: Lembar % Kotoran (Hitungan Beaker) -->
+        const paneKotoranHtml = hasKotoranTab ? `
+                <!-- TAB: Lembar % Kotoran (Hitungan Beaker) -->
                 <div class="tab-pane fade" id="paneKotoran" role="tabpanel">
                     <div class="card border shadow-sm mb-3">
                         <div class="card-header bg-white py-2.5 px-3 border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2">
@@ -3982,6 +5300,9 @@
                                 <button type="button" class="btn btn-sm btn-outline-info py-1 px-2.5 btn-open-glassware-modal" data-default-filter="beaker">
                                     <i class="ri-history-line me-1"></i> Log Transaksi Beaker
                                 </button>
+                                ${!IS_ANALIS_FIELD ? `<button type="button" class="btn btn-sm btn-outline-warning py-1 px-2.5 btn-reset-glassware-quota" data-type="beaker" title="Reset kuota Beaker yang sudah dicuci ke 0 (Bersih)">
+                                    <i class="ri-refresh-line me-1"></i> Reset Beaker
+                                </button>` : ''}
                                 <button type="button" class="btn btn-sm btn-primary py-1 px-2.5 btn-switch-tab" data-target-tab="#paneRingkasan">
                                     <i class="ri-arrow-left-line me-1"></i> Kembali ke Ringkasan
                                 </button>
@@ -4032,9 +5353,10 @@
                             </div>
                         </div>
                     </div>
-                </div>
+                </div>` : '';
 
-                <!-- TAB 3: Lembar % Kadar Air (Hitungan Cawan) -->
+        const paneKaHtml = hasKaTab ? `
+                <!-- TAB: Lembar % Kadar Air (Hitungan Cawan) -->
                 <div class="tab-pane fade" id="paneKadarAir" role="tabpanel">
                     <div class="card border shadow-sm mb-3">
                         <div class="card-header bg-white py-2.5 px-3 border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2">
@@ -4054,6 +5376,9 @@
                                 <button type="button" class="btn btn-sm btn-outline-info py-1 px-2.5 btn-open-glassware-modal" data-default-filter="cawan">
                                     <i class="ri-history-line me-1"></i> Log Transaksi Cawan
                                 </button>
+                                ${!IS_ANALIS_FIELD ? `<button type="button" class="btn btn-sm btn-outline-warning py-1 px-2.5 btn-reset-glassware-quota" data-type="cawan" title="Reset kuota Cawan yang sudah dicuci ke 0 (Bersih)">
+                                    <i class="ri-refresh-line me-1"></i> Reset Cawan
+                                </button>` : ''}
                                 <button type="button" class="btn btn-sm btn-primary py-1 px-2.5 btn-switch-tab" data-target-tab="#paneRingkasan">
                                     <i class="ri-arrow-left-line me-1"></i> Kembali ke Ringkasan
                                 </button>
@@ -4098,7 +5423,42 @@
                             </div>
                         </div>
                     </div>
+                </div>` : '';
+
+        return `
+            ${navTabsHtml}
+
+            <div class="tab-content" id="garamGulaTabContent">
+
+                <!-- TAB 1: Ringkasan & Parameter (Resume Table) -->
+                <div class="tab-pane fade show active" id="paneRingkasan" role="tabpanel">
+                    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            ${quickBtnsHtml}
+                        </div>
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <button type="button" class="btn btn-sm btn-outline-primary py-1 px-2.5" id="btnQuickSetAllOrganoOk" title="Set seluruh sampel Organo/Rasa menjadi 'OK'">
+                                <i class="ri-checkbox-circle-line me-1"></i> Set Rasa "OK"
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2.5" id="btnQuickSetAllWarnaAroma" title="Set seluruh Warna ke standar dan Aroma ke 'OK'">
+                                <i class="ri-palette-line me-1"></i> Set Warna & Aroma
+                            </button>
+                        </div>
+                    </div>
+                    <div class="short-term-table-wrapper">
+                        <table class="analisa-table" id="tableAnalisaGaramGula">
+                            <thead>
+                                <tr>${thCols}</tr>
+                            </thead>
+                            <tbody>${rowsRingkasan}</tbody>
+                            ${tfoot}
+                        </table>
+                    </div>
+                    ${disposisiHtml}
                 </div>
+
+                ${paneKotoranHtml}
+                ${paneKaHtml}
 
             </div>`;
     }
@@ -4125,28 +5485,51 @@
 
                                 <div id="disposisiManualWrapper" style="display:none;">
                                     <label class="form-label small fw-semibold">Pilih Disposisi <span class="text-danger">*</span></label>
-                                    <select class="form-select form-select-sm" name="disposisi" id="selectDisposisiLong">
+                                    <select class="form-select form-select-sm {{ !$canGiveDisposisi ? 'select-disabled-locked' : '' }}" name="disposisi" id="selectDisposisiLong" {{ !$canGiveDisposisi ? 'disabled' : '' }}>
                                         <option value="">-- Pilih Disposisi --</option>
                                         <option value="Release">Release</option>
+                                        <option value="Diterima Bersyarat">Diterima Bersyarat</option>
                                         <option value="Release Bersyarat">Release Bersyarat</option>
                                         <option value="Reject">Reject</option>
                                     </select>
                                     <div class="form-text text-muted">Wajib diisi karena uji kristal positif.</div>
                                 </div>
 
-                                {{-- Field Group ABC (Muncul jika Disposisi Release atau Release Bersyarat) --}}
+                                @if(!$canGiveDisposisi)
+                                <div class="alert alert-warning py-1.5 px-2.5 mt-2 mb-0 d-flex align-items-center gap-2" style="font-size:12px;">
+                                    <i class="ri-shield-keyhole-line text-warning fs-5 flex-shrink-0"></i>
+                                    <div>
+                                        <strong>Otorisasi Terbatas:</strong> Pemberian disposisi untuk material Gula Tebu dan Gula Kelapa hanya dapat dilakukan oleh <strong>Supervisor</strong>. Data yang diinput akan tersimpan sebagai <em>Draft</em>.
+                                    </div>
+                                </div>
+                                @endif
+
+                                {{-- Field Group (Muncul jika Disposisi Release atau Diterima Bersyarat / Release Bersyarat) --}}
                                 <div id="groupLongWrapper" class="mt-3 p-3 border border-primary-subtle rounded bg-light" style="display:none;">
                                     <label class="form-label small fw-semibold text-primary d-flex align-items-center mb-1">
-                                        <i class="ri-node-tree me-1 fs-6"></i> Group ABC <span class="text-danger ms-1">*</span>
+                                        <i class="ri-node-tree me-1 fs-6"></i> Group <span class="text-danger ms-1">*</span>
                                     </label>
-                                    <select class="form-select form-select-sm border-primary" name="group" id="selectGroupLong">
-                                        <option value="">-- Pilih Group ABC --</option>
-                                        <option value="Group A">Group A</option>
-                                        <option value="Group B">Group B</option>
-                                        <option value="Group C">Group C</option>
+                                    <select class="form-select form-select-sm border-primary {{ !$canGiveDisposisi ? 'select-disabled-locked' : '' }}" name="group" id="selectGroupLong" {{ !$canGiveDisposisi ? 'disabled' : '' }}>
+                                        <option value="">-- Pilih Group --</option>
+                                        @php
+                                            $groupsToDisplay = $availableGroups ?? [
+                                                ['id' => 1, 'group' => 'Group A'],
+                                                ['id' => 2, 'group' => 'Group B'],
+                                                ['id' => 3, 'group' => 'Group C'],
+                                                ['id' => 4, 'group' => 'Group D'],
+                                                ['id' => 5, 'group' => 'Group K'],
+                                                ['id' => 6, 'group' => 'Group P'],
+                                            ];
+                                        @endphp
+                                        @foreach($groupsToDisplay as $grp)
+                                            @php
+                                                $val = is_array($grp) ? ($grp['group'] ?? $grp['grup']) : (is_object($grp) ? ($grp->group ?? $grp->grup) : $grp);
+                                            @endphp
+                                            <option value="{{ $val }}" {{ (isset($existingLongTerm) && $existingLongTerm->group === $val) ? 'selected' : '' }}>{{ $val }}</option>
+                                        @endforeach
                                     </select>
                                     <div class="form-text small text-muted mt-1">
-                                        <i class="ri-information-line"></i> Group ABC muncul karena disposisi adalah Release / Release Bersyarat.
+                                        <i class="ri-information-line"></i> Group muncul karena disposisi adalah Release / Diterima Bersyarat.
                                     </div>
                                 </div>
                             </div>
@@ -4190,7 +5573,7 @@
                                     </button>
                                 </div>
                                 <div class="form-text small text-muted mb-2">
-                                    Maksimal 5 foto. Format: JPG/JPEG/PNG/WEBP (maks 5MB/foto).
+                                    Maksimal 5 foto. Format: JPG/JPEG/PNG/WEBP (maks 2MB/foto).
                                 </div>
 
                                 {{-- Container for preview thumbnails --}}
@@ -4213,8 +5596,8 @@
     function renderGlasswareTransactionsModal() {
         const beakers = glasswareData.beaker_transactions || [];
         const cawans = glasswareData.cawan_transactions || [];
-        const totalBeakerUsed = glasswareData.total_today?.beaker || 0;
-        const totalCawanUsed = glasswareData.total_today?.cawan || 0;
+        const totalBeakerUsed = glasswareData.total_all_today?.beaker ?? glasswareData.total_today?.beaker ?? 0;
+        const totalCawanUsed = glasswareData.total_all_today?.cawan ?? glasswareData.total_today?.cawan ?? 0;
         const beakerRemain = Math.max(0, 90 - totalBeakerUsed);
         const cawanRemain = Math.max(0, 240 - totalCawanUsed);
 
@@ -4318,8 +5701,11 @@
             }
             
             let toolBadge = '';
+            const toolPhysNo = getPhysicalNoFromCode(item.tool_no);
+            const usageBeakerMap = glasswareData.usage_all?.beaker || glasswareData.usage?.beaker || {};
+            const usageCawanMap = glasswareData.usage_all?.cawan || glasswareData.usage?.cawan || {};
             if (item.type === 'beaker') {
-                const used = (glasswareData.usage?.beaker && glasswareData.usage.beaker[item.tool_no]) ? glasswareData.usage.beaker[item.tool_no] : 1;
+                const used = usageBeakerMap[toolPhysNo] || usageBeakerMap[item.tool_no] || 1;
                 toolBadge = `
                     <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1 fs-7">
                         <i class="ri-flask-line me-1"></i> Beaker No. <strong>${item.tool_no}</strong>
@@ -4327,7 +5713,7 @@
                     <span class="badge bg-light text-muted border ms-1 font-monospace" style="font-size:10px;" title="Total pemakaian hari ini">[${used}/8x]</span>
                 `;
             } else {
-                const used = (glasswareData.usage?.cawan && glasswareData.usage.cawan[item.tool_no]) ? glasswareData.usage.cawan[item.tool_no] : 1;
+                const used = usageCawanMap[toolPhysNo] || usageCawanMap[item.tool_no] || 1;
                 toolBadge = `
                     <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 fs-7">
                         <i class="ri-contrast-drop-2-line me-1"></i> Cawan No. <strong>${item.tool_no}</strong>
@@ -4336,9 +5722,10 @@
                 `;
             }
 
-            const katBadge = item.kategori.toLowerCase() === 'incoming' 
-                ? '<span class="badge bg-info-subtle text-info border border-info-subtle">Incoming</span>' 
-                : `<span class="badge bg-secondary-subtle text-secondary border">${item.kategori}</span>`;
+            const katStr = (item.kategori || '-').toString();
+            const katBadge = katStr.toLowerCase() === 'incoming'
+                ? '<span class="badge bg-info-subtle text-info border border-info-subtle">Incoming</span>'
+                : `<span class="badge bg-secondary-subtle text-secondary border">${katStr}</span>`;
 
             const tr = `
                 <tr>
@@ -4370,7 +5757,9 @@
         });
     }
 
-    function calculateRowKotoran(rowIdx) {
+    function calculateRowKotoran(rowIdx, opts = {}) {
+        const skipStats = !!opts.skipStats;
+        const clearIfEmpty = !!opts.clearIfEmpty;
         const $tabKotoranRow = $('#tableLembarKotoran tbody tr').eq(rowIdx);
         if (!$tabKotoranRow.length) return;
 
@@ -4408,57 +5797,66 @@
         const b = parseRapidNumericValue(timbangBStr);
 
         const $badge = $tabKotoranRow.find('.badge-kotoran-calc');
-        const $tabRingkasanInput = (currentType === 'garam-gula')
-            ? $('#tableAnalisaGaramGula tbody tr').eq(rowIdx).find('input[name="kotoran[]"]')
-            : $('#tableAnalisaShortTerm tbody tr').eq(rowIdx).find('input[name="kotoran[]"]');
+        const $tabRingkasanInput = $('#paneRingkasan tbody tr').eq(rowIdx).find('.input-kotoran, input[name="kotoran[]"]');
         const maxKotoran = (dynamicStandards && dynamicStandards.kotoran && dynamicStandards.kotoran.max !== null) ? dynamicStandards.kotoran.max : 10.0;
         const maxKotoranLabel = (dynamicStandards && dynamicStandards.kotoran && dynamicStandards.kotoran.label) ? dynamicStandards.kotoran.label : `${maxKotoran}%`;
 
+        const setRingkasanVal = (val) => {
+            if ($tabRingkasanInput.length) {
+                $tabRingkasanInput.val(val);
+                $tabRingkasanInput[0].value = val;
+            }
+        };
+
         if (!isNaN(a) && !isNaN(b) && a > 0 && b > 0) {
             if (isNaN(t500) || t500 <= 0 || isNaN(t250) || t250 <= 0) {
-                $tabRingkasanInput.val('');
-                $badge.removeClass().addClass('badge bg-warning text-dark fs-7').html('<i class="ri-alert-line me-1"></i>Pilih No. Beaker');
+                setRingkasanVal('');
+                $badge.removeClass().addClass('badge badge-kotoran-calc bg-warning text-dark fs-7').html('<i class="ri-alert-line me-1"></i>Pilih No. Beaker');
             } else if (a <= t500) {
-                $tabRingkasanInput.val('');
-                $badge.removeClass().addClass('badge bg-warning text-dark fs-7').html(`<i class="ri-alert-line me-1"></i>Beaker 500g (${a}g) &le; Tare (${t500.toFixed(2)}g)`);
+                setRingkasanVal('');
+                $badge.removeClass().addClass('badge badge-kotoran-calc bg-warning text-dark fs-7').html(`<i class="ri-alert-line me-1"></i>Beaker 500g (${a}g) &le; Tare (${t500.toFixed(2)}g)`);
             } else if (b <= t250) {
-                $tabRingkasanInput.val('');
-                $badge.removeClass().addClass('badge bg-warning text-dark fs-7').html(`<i class="ri-alert-line me-1"></i>Beaker 250g (${b}g) &le; Tare (${t250.toFixed(2)}g)`);
+                setRingkasanVal('');
+                $badge.removeClass().addClass('badge badge-kotoran-calc bg-warning text-dark fs-7').html(`<i class="ri-alert-line me-1"></i>Beaker 250g (${b}g) &le; Tare (${t250.toFixed(2)}g)`);
             } else {
                 const netA = a - t500;
                 const netB = b - t250;
 
                 if (netA <= 0) {
-                    $tabRingkasanInput.val('');
-                    $badge.removeClass().addClass('badge bg-warning text-dark fs-7').text('Net Beaker 500g <= 0');
+                    setRingkasanVal('');
+                    $badge.removeClass().addClass('badge badge-kotoran-calc bg-warning text-dark fs-7').text('Net Beaker 500g <= 0');
                 } else if (netB > netA) {
-                    $tabRingkasanInput.val('');
-                    $badge.removeClass().addClass('badge bg-warning text-dark fs-7').html(`<i class="ri-alert-line me-1"></i>Anomali (Net B250 ${netB.toFixed(2)}g > Net B500 ${netA.toFixed(2)}g)`);
+                    setRingkasanVal('');
+                    $badge.removeClass().addClass('badge badge-kotoran-calc bg-warning text-dark fs-7').html(`<i class="ri-alert-line me-1"></i>Anomali (Net B250 ${netB.toFixed(2)}g > Net B500 ${netA.toFixed(2)}g)`);
                 } else {
                     const kotoranVal = ((netA - netB) / netA) * 100;
-                    const formatted = kotoranVal.toFixed(2);
+                    const formatted = kotoranVal.toFixed(2).replace('.', ',');
 
-                    $tabRingkasanInput.val(formatted);
+                    setRingkasanVal(formatted);
 
                     if (kotoranVal > maxKotoran) {
-                        $badge.removeClass().addClass('badge bg-danger fs-7').html(`<i class="ri-error-warning-line me-1"></i>${formatted}% (Over Limit > ${maxKotoranLabel})`);
+                        $badge.removeClass().addClass('badge badge-kotoran-calc bg-danger fs-7').html(`<i class="ri-error-warning-line me-1"></i>${formatted}% (Over Limit > ${maxKotoranLabel})`);
                     } else if (kotoranVal < 0) {
-                        $badge.removeClass().addClass('badge bg-warning text-dark fs-7').html(`<i class="ri-alert-line me-1"></i>${formatted}% (Anomali < 0%)`);
+                        $badge.removeClass().addClass('badge badge-kotoran-calc bg-warning text-dark fs-7').html(`<i class="ri-alert-line me-1"></i>${formatted}% (Anomali < 0%)`);
                     } else {
-                        $badge.removeClass().addClass('badge bg-success fs-7').html(`<i class="ri-checkbox-circle-line me-1"></i>${formatted}% (OK)`);
+                        $badge.removeClass().addClass('badge badge-kotoran-calc bg-success fs-7').html(`<i class="ri-checkbox-circle-line me-1"></i>${formatted}% (OK)`);
                     }
                 }
             }
         } else {
-            if (timbangAStr || timbangBStr) {
-                $tabRingkasanInput.val('');
+            if (clearIfEmpty || timbangAStr || timbangBStr) {
+                setRingkasanVal('');
             }
-            $badge.removeClass().addClass('badge bg-light text-muted fs-7').text('-%');
+            $badge.removeClass().addClass('badge badge-kotoran-calc bg-light text-muted fs-7').text('-%');
         }
-        calculateStatistics();
+        if (!skipStats) {
+            calculateStatistics();
+        }
     }
 
-    function calculateRowKa(rowIdx) {
+    function calculateRowKa(rowIdx, opts = {}) {
+        const skipStats = !!opts.skipStats;
+        const clearIfEmpty = !!opts.clearIfEmpty;
         const $tabKaRow = $('#tableLembarKa tbody tr').eq(rowIdx);
         if (!$tabKaRow.length) return;
 
@@ -4471,6 +5869,7 @@
                 tCawan = parseFloat(glasswareData.cawan[phys]);
                 $tabKaRow.find('input[name="berat_cawan[]"]').val(tCawan);
                 $tabKaRow.find('.val-tare-cawan').text(tCawan ? tCawan + 'g' : '-');
+                $tabKaRow.find('input[name="timbang_aa[]"]').attr('placeholder', tCawan ? (tCawan + 4.95).toFixed(2) : '0.00');
             }
         }
 
@@ -4483,73 +5882,97 @@
         const aa = parseRapidNumericValue(timbangAaStr);
 
         const $badge = $tabKaRow.find('.badge-ka-calc');
-        const $tabRingkasanInput = (currentType === 'garam-gula')
-            ? $('#tableAnalisaGaramGula tbody tr').eq(rowIdx).find('input[name="%ka[]"]')
-            : $('#tableAnalisaShortTerm tbody tr').eq(rowIdx).find('input[name="ka[]"]');
+        const $tabRingkasanInput = $('#paneRingkasan tbody tr').eq(rowIdx).find('.input-ka, input[name="%ka[]"], input[name="ka[]"]');
         const defaultKaMax = JENIS.toLowerCase().includes('garam') ? 8.0 : 3.0;
         const maxKa = (dynamicStandards && dynamicStandards.ka && dynamicStandards.ka.max !== null) ? dynamicStandards.ka.max : defaultKaMax;
         const maxKaLabel = (dynamicStandards && dynamicStandards.ka && dynamicStandards.ka.label) ? dynamicStandards.ka.label : `${maxKa}%`;
 
+        const setRingkasanVal = (val) => {
+            if ($tabRingkasanInput.length) {
+                $tabRingkasanInput.val(val);
+                $tabRingkasanInput[0].value = val;
+            }
+        };
+
         if (!isNaN(aa) && aa > 0) {
             if (isNaN(tCawan) || tCawan <= 0) {
-                $tabRingkasanInput.val('');
-                $badge.removeClass().addClass('badge bg-warning text-dark fs-7').html('<i class="ri-alert-line me-1"></i>Pilih No. Cawan');
+                setRingkasanVal('');
+                $badge.removeClass().addClass('badge badge-ka-calc bg-warning text-dark fs-7').html('<i class="ri-alert-line me-1"></i>Pilih No. Cawan');
             } else if (aa <= tCawan) {
-                $tabRingkasanInput.val('');
-                $badge.removeClass().addClass('badge bg-warning text-dark fs-7').html(`<i class="ri-alert-line me-1"></i>AA (${aa}g) &le; Tare (${tCawan.toFixed(2)}g)`);
+                setRingkasanVal('');
+                $badge.removeClass().addClass('badge badge-ka-calc bg-warning text-dark fs-7').html(`<i class="ri-alert-line me-1"></i>AA (${aa}g) &le; Tare (${tCawan.toFixed(2)}g)`);
             } else {
                 const netBobot = aa - tCawan;
                 if (netBobot > 5.00) {
-                    $tabRingkasanInput.val('');
-                    $badge.removeClass().addClass('badge bg-warning text-dark fs-7').html(`<i class="ri-alert-line me-1"></i>Anomali (Net ${netBobot.toFixed(2)}g > 5.00g)`);
+                    setRingkasanVal('');
+                    $badge.removeClass().addClass('badge badge-ka-calc bg-warning text-dark fs-7').html(`<i class="ri-alert-line me-1"></i>Anomali (Net ${netBobot.toFixed(2)}g > 5.00g)`);
                 } else {
                     const kaVal = ((5.00 - netBobot) / 5.00) * 100;
-                    const formatted = kaVal.toFixed(2);
+                    const formatted = kaVal.toFixed(2).replace('.', ',');
 
-                    $tabRingkasanInput.val(formatted);
+                    setRingkasanVal(formatted);
 
                     if (kaVal > maxKa) {
-                        $badge.removeClass().addClass('badge bg-danger fs-7').html(`<i class="ri-error-warning-line me-1"></i>${formatted}% (Over Limit > ${maxKaLabel})`);
+                        $badge.removeClass().addClass('badge badge-ka-calc bg-danger fs-7').html(`<i class="ri-error-warning-line me-1"></i>${formatted}% (Over Limit > ${maxKaLabel})`);
                     } else if (kaVal < 0) {
-                        $badge.removeClass().addClass('badge bg-warning text-dark fs-7').html(`<i class="ri-alert-line me-1"></i>${formatted}% (Anomali < 0%)`);
+                        $badge.removeClass().addClass('badge badge-ka-calc bg-warning text-dark fs-7').html(`<i class="ri-alert-line me-1"></i>${formatted}% (Anomali < 0%)`);
                     } else {
-                        $badge.removeClass().addClass('badge bg-success fs-7').html(`<i class="ri-checkbox-circle-line me-1"></i>${formatted}% (OK)`);
+                        $badge.removeClass().addClass('badge badge-ka-calc bg-success fs-7').html(`<i class="ri-checkbox-circle-line me-1"></i>${formatted}% (OK)`);
                     }
                 }
             }
         } else {
-            if (timbangAaStr) {
-                $tabRingkasanInput.val('');
+            if (clearIfEmpty || timbangAaStr) {
+                setRingkasanVal('');
             }
-            $badge.removeClass().addClass('badge bg-light text-muted fs-7').text('-%');
+            $badge.removeClass().addClass('badge badge-ka-calc bg-light text-muted fs-7').text('-%');
         }
-        calculateStatistics();
+        if (!skipStats) {
+            calculateStatistics();
+        }
     }
 
     // ─────────────────────────────────────────────
     // LIVE CALCULATIONS (AVERAGE & ORGANO %)
     // ─────────────────────────────────────────────
     function calculateStatistics() {
+        const fmt = (num, dec = 2) => num.toFixed(dec).replace('.', ',');
         if (currentType === 'short-term') {
             // 1. Average Brix
             const avgBrix = calcColumnAvg('brix[]');
-            $('#statAvgBrix').text(avgBrix !== null ? avgBrix.toFixed(2) : '-');
-            $('#tblAvgBrix').text(avgBrix !== null ? avgBrix.toFixed(2) : '-');
+            $('#statAvgBrix').text(avgBrix !== null ? fmt(avgBrix) : '-');
+            $('#tblAvgBrix').text(avgBrix !== null ? fmt(avgBrix) : '-');
 
             // 2. Average pH
             const avgPh = calcColumnAvg('ph[]');
-            $('#statAvgPh').text(avgPh !== null ? avgPh.toFixed(2) : '-');
-            $('#tblAvgPh').text(avgPh !== null ? avgPh.toFixed(2) : '-');
+            $('#statAvgPh').text(avgPh !== null ? fmt(avgPh) : '-');
+            $('#tblAvgPh').text(avgPh !== null ? fmt(avgPh) : '-');
 
             // 3. Average Kotoran
-            const avgKotoran = calcColumnAvg('kotoran[]');
-            $('#statAvgKotoran').text(avgKotoran !== null ? avgKotoran.toFixed(2) + '%' : '-');
-            $('#tblAvgKotoran').text(avgKotoran !== null ? avgKotoran.toFixed(2) + '%' : '-');
+            const isKotoranNumber = SHORT_TERM_FIELDS.some(f => (f.name === 'kotoran' || f.key === 'kotoran[]') && f.type === 'number');
+            if (isKotoranNumber) {
+                const avgKotoran = calcColumnAvg('kotoran[]');
+                $('#statAvgKotoran').text(avgKotoran !== null ? fmt(avgKotoran) + '%' : '-');
+                $('#tblAvgKotoran').text(avgKotoran !== null ? fmt(avgKotoran) + '%' : '-');
+            } else {
+                $('#statAvgKotoran').text('-');
+                $('#tblAvgKotoran').text('-');
+            }
 
             // 4. Average KA
             const avgKa = calcColumnAvg('ka[]');
-            $('#statAvgKa').text(avgKa !== null ? avgKa.toFixed(2) + '%' : '-');
-            $('#tblAvgKa').text(avgKa !== null ? avgKa.toFixed(2) + '%' : '-');
+            $('#statAvgKa').text(avgKa !== null ? fmt(avgKa) + '%' : '-');
+            $('#tblAvgKa').text(avgKa !== null ? fmt(avgKa) + '%' : '-');
+
+            // 4b. Average NaCl & Gross Weight (bila ada pada standar mutu material)
+            const avgNacl = calcColumnAvg('%nacl[]');
+            if ($('#tblAvgNacl').length) {
+                $('#tblAvgNacl').text(avgNacl !== null ? fmt(avgNacl) + '%' : '-');
+            }
+            const avgWeight = calcColumnAvg('gross_weight[]');
+            if ($('#tblAvgWeight').length) {
+                $('#tblAvgWeight').text(avgWeight !== null ? fmt(avgWeight) + ' kg' : '-');
+            }
 
             // 5. Organo Percentage Breakdown
             const organoStats = calcOrganoPercentage('organo[]');
@@ -4572,18 +5995,34 @@
                 $('#statOrganoPercent').html('<span class="text-muted">-</span>');
                 $('#tblOrganoPercent').html('<span class="text-muted small">-</span>');
             }
-        } else if (currentType === 'garam-gula') {
-            const avgKa = calcColumnAvg('%ka[]');
-            $('#tblAvgKaGG').text(avgKa !== null ? avgKa.toFixed(2) + '%' : '-');
+        } else if (currentType === 'garam-gula' || currentType === 'bahan-kering' || currentType === 'bahan-cair') {
+            const avgBrix = calcColumnAvg('brix[]');
+            $('#tblAvgBrixGG').text(avgBrix !== null ? fmt(avgBrix) : '-');
+            $('#statAvgBrix').text(avgBrix !== null ? fmt(avgBrix) : '-');
 
-            const avgKotoran = calcColumnAvg('kotoran[]');
-            $('#tblAvgKotoranGG').text(avgKotoran !== null ? avgKotoran.toFixed(2) + '%' : '-');
+            const avgPh = calcColumnAvg('ph[]');
+            $('#tblAvgPhGG').text(avgPh !== null ? fmt(avgPh) : '-');
+            $('#statAvgPh').text(avgPh !== null ? fmt(avgPh) : '-');
+
+            const avgKa = calcColumnAvg('%ka[]');
+            $('#tblAvgKaGG').text(avgKa !== null ? fmt(avgKa) + '%' : '-');
+            $('#statAvgKa').text(avgKa !== null ? fmt(avgKa) + '%' : '-');
+
+            const isKotoranNumberGG = GARAM_GULA_FIELDS.some(f => (f.name === 'kotoran' || f.key === 'kotoran[]') && f.type === 'number');
+            if (isKotoranNumberGG) {
+                const avgKotoran = calcColumnAvg('kotoran[]');
+                $('#tblAvgKotoranGG').text(avgKotoran !== null ? fmt(avgKotoran) + '%' : '-');
+                $('#statAvgKotoran').text(avgKotoran !== null ? fmt(avgKotoran) + '%' : '-');
+            } else {
+                $('#tblAvgKotoranGG').text('-');
+                $('#statAvgKotoran').text('-');
+            }
 
             const avgNacl = calcColumnAvg('%nacl[]');
-            $('#tblAvgNaclGG').text(avgNacl !== null ? avgNacl.toFixed(2) + '%' : '-');
+            $('#tblAvgNaclGG').text(avgNacl !== null ? fmt(avgNacl) + '%' : '-');
 
             const avgWeight = calcColumnAvg('gross_weight[]');
-            $('#tblAvgWeightGG').text(avgWeight !== null ? avgWeight.toFixed(2) + ' kg' : '-');
+            $('#tblAvgWeightGG').text(avgWeight !== null ? fmt(avgWeight) + ' kg' : '-');
 
             const organoStats = calcOrganoPercentage('organo[]');
             if (organoStats.total > 0) {
@@ -4596,16 +6035,42 @@
                     </span>`;
                 });
                 $('#tblOrganoPercentGG').html(summaryHtml);
+                $('#statOrganoPercent').html(summaryHtml);
             } else {
                 $('#tblOrganoPercentGG').html('<span class="text-muted small">-</span>');
+                $('#statOrganoPercent').html('<span class="text-muted small">-</span>');
             }
         }
+
+        // Dynamic numeric custom column averages (e.g. relative_index, suhu, berat_jenis, dll)
+        const activeFields = (currentType === 'short-term') ? SHORT_TERM_FIELDS : GARAM_GULA_FIELDS;
+        (activeFields || []).forEach(f => {
+            if (!f || f.type !== 'number' || f.disabled) return;
+            const safeDynId = 'tblAvgDyn_' + String(f.name || '').replace(/[^a-zA-Z0-9_-]/g, '_');
+            const targetEl = document.getElementById(safeDynId);
+            if (!targetEl) return;
+            const avgDyn = calcColumnAvg(f.key);
+            const unitSuffix = f.unit ? (f.unit === '%' ? '%' : ' ' + f.unit) : '';
+            targetEl.textContent = avgDyn !== null ? fmt(avgDyn) + unitSuffix : '-';
+        });
     }
 
     function calcColumnAvg(colName) {
         let sum = 0;
         let count = 0;
-        $(`[name="${colName}"]`).each(function() {
+        let $targets;
+        if (colName === '%ka[]' || colName === 'ka[]') {
+            $targets = $('#paneRingkasan').find('.input-ka, input[name="%ka[]"], input[name="ka[]"]');
+        } else if (colName === 'kotoran[]') {
+            $targets = $('#paneRingkasan').find('.input-kotoran, input[name="kotoran[]"]');
+        } else if (colName === '%nacl[]' || colName === 'nacl[]') {
+            $targets = $('#paneRingkasan').find('input[name="%nacl[]"], input[name="nacl[]"]');
+        } else if (colName === '%tn[]' || colName === 'tn[]') {
+            $targets = $('#paneRingkasan').find('input[name="%tn[]"], input[name="tn[]"]');
+        } else {
+            $targets = $(`[name="${colName}"]`);
+        }
+        $targets.each(function() {
             let val = $(this).val();
             if (val !== undefined && val !== null && val.toString().trim() !== '') {
                 val = val.toString().replace(/,/g, '.').trim();
@@ -4687,9 +6152,10 @@
         str = str.replace(/^["']|["']$/g, '').trim();
         // Replace commas with dots
         str = str.replace(/,/g, '.');
-        // Extract numeric digits with optional decimal point (e.g. "65.5 °Bx" -> "65.5", "pH 5.5" -> "5.5", "0.05%" -> "0.05")
+        // Extract numeric digits with optional decimal point (e.g. "65.5 °Bx" -> "65,5", "pH 5.5" -> "5,5", "0.05%" -> "0,05")
         const match = str.match(/-?\d+(?:\.\d+)?/);
-        return match ? match[0] : str.replace(/[^0-9.-]/g, '');
+        const cleaned = match ? match[0] : str.replace(/[^0-9.-]/g, '');
+        return formatCommaVal(cleaned);
     }
 
     function isHeaderRow(rowCols) {
@@ -4888,9 +6354,9 @@
                     }
                 }
                 if (field.key === 'timbang_a[]' || field.key === 'timbang_b[]') {
-                    calculateRowKotoran(r);
+                    calculateRowKotoran(r, { skipStats: true, clearIfEmpty: true });
                 } else if (field.key === 'timbang_aa[]') {
-                    calculateRowKa(r);
+                    calculateRowKa(r, { skipStats: true, clearIfEmpty: true });
                 }
             }
         }
@@ -4981,7 +6447,7 @@
         const col = coords ? coords.col : 0;
 
         // Block data modifying keys when form is FINAL (LOCKED)
-        if (isCurrentFinal()) {
+        if (isCurrentLocked()) {
             if ((e.ctrlKey || e.metaKey) && (e.key === 'd' || e.key === 'D')) {
                 e.preventDefault();
                 return false;
@@ -5150,6 +6616,7 @@
     // ─────────────────────────────────────────────
     function handleTableMouseDown(e) {
         if (e.which !== 1) return; // left click only
+        if (window.innerWidth <= 1024) return; // biarkan tablet/simulator geser horizontal tanpa diblok cell-selection
         const $target = $(this);
 
         // Ignore header click if clicking the fill-down button itself
@@ -5295,9 +6762,12 @@
                     if (field.type === 'organo-select') {
                         val = $td.find('.input-organo-final').val() || '';
                     } else if (field.type === 'readonly') {
-                        val = $td.find('.badge').text().replace(/[^0-9.-]/g, '') || $td.text().trim();
+                        val = $td.find('.badge').text().replace(/[^0-9.,-]/g, '') || $td.text().trim();
                     } else {
                         val = $td.find(`[name="${field.key}"]`).val() || '';
+                    }
+                    if (field.type === 'number' || field.type === 'readonly') {
+                        val = formatCommaVal(val);
                     }
                 }
                 rowVals.push(val);
@@ -5390,7 +6860,7 @@
     // DIRECT TABLE CELL PASTE LISTENER (Ctrl+V)
     // ─────────────────────────────────────────────
     function handleDirectTablePaste(e) {
-        if (isCurrentFinal()) {
+        if (isCurrentLocked()) {
             e.preventDefault();
             return;
         }
@@ -5662,7 +7132,7 @@
             $('#disposisiManualWrapper').show();
 
             const dispVal = $('#selectDisposisiLong').val();
-            if (dispVal === 'Release' || dispVal === 'Release Bersyarat') {
+            if (dispVal === 'Release' || dispVal === 'Release Bersyarat' || dispVal === 'Diterima Bersyarat') {
                 $('#groupLongWrapper').slideDown(150);
             } else {
                 $('#groupLongWrapper').hide();
@@ -5682,7 +7152,7 @@
 
     function handleDisposisiLongChange() {
         const dispVal = $(this).val();
-        if (dispVal === 'Release' || dispVal === 'Release Bersyarat') {
+        if (dispVal === 'Release' || dispVal === 'Release Bersyarat' || dispVal === 'Diterima Bersyarat') {
             $('#groupLongWrapper').slideDown(150);
         } else {
             $('#groupLongWrapper').slideUp(150);
@@ -5711,11 +7181,11 @@
                 break;
             }
 
-            if (file.size > 5 * 1024 * 1024) {
+            if (file.size > 2 * 1024 * 1024) {
                 Swal.fire({
                     icon: 'warning',
                     title: 'Ukuran Terlalu Besar',
-                    text: `File "${file.name}" melebihi ukuran maksimal 5MB.`
+                    text: `File "${file.name}" melebihi ukuran maksimal 2MB.`
                 });
                 continue;
             }
@@ -5770,7 +7240,7 @@
                 : `{{ asset('storage/uploads/attachment_analisa') }}/${cleanName}`;
             const html = `
                 <div class="photo-preview-item" title="${cleanName}">
-                    <a href="${url}" target="_blank">
+                    <a href="javascript:void(0)" class="btn-preview-uploaded-item" data-idx="${currentIdx - 1}">
                         <img src="${url}" alt="Foto ${currentIdx}">
                     </a>
                     <button type="button" class="btn-remove-photo btn-remove-existing-photo" data-index="${i}" title="Hapus foto ini">
@@ -5786,7 +7256,7 @@
             const blobUrl = URL.createObjectURL(file);
             const html = `
                 <div class="photo-preview-item" title="${file.name}">
-                    <a href="${blobUrl}" target="_blank">
+                    <a href="javascript:void(0)" class="btn-preview-uploaded-item" data-idx="${currentIdx - 1}">
                         <img src="${blobUrl}" alt="Foto ${currentIdx}">
                     </a>
                     <button type="button" class="btn-remove-photo btn-remove-new-photo" data-index="${i}" title="Hapus foto ini">
@@ -5798,7 +7268,7 @@
             currentIdx++;
         });
 
-        if (isCurrentFinal()) {
+        if (isCurrentLocked()) {
             $('.btn-remove-photo').hide();
             $('#attachmentWrapper .input-group, #attachmentWrapper .form-text, #btnClearPhotos').hide();
         }
@@ -5808,7 +7278,7 @@
     // SUBMIT (FINAL vs DRAFT vs AUTO-SAVE)
     // ─────────────────────────────────────────────
     function submitForm(actionType, isAutoSave = false) {
-        if (isCurrentFinal()) {
+        if (isCurrentLocked()) {
             if (!isAutoSave) {
                 Swal.fire({
                     icon: 'warning',
@@ -5818,7 +7288,16 @@
             }
             return;
         }
-        const isDraft = (actionType === 'draft');
+        let isDraft = (actionType === 'draft');
+        if (isCurrentFinal() && CAN_EDIT_FINAL) {
+            isDraft = false;
+            actionType = 'final';
+            $('#saveAction').val('final');
+        } else if (IS_ANALIS_FIELD) {
+            isDraft = true;
+            actionType = 'draft';
+            $('#saveAction').val('draft');
+        }
 
         if (!isDraft) {
             if (currentType === 'short-term') {
@@ -5855,12 +7334,26 @@
                 }
 
                 const $disp = $('select[name="disposisi"]');
-                if (!$disp.val()) {
-                    hasEmpty = true;
-                    emptyFields.add('Disposisi');
-                    $disp.addClass('is-invalid');
+                if (CAN_GIVE_DISPOSISI) {
+                    if (!$disp.val()) {
+                        hasEmpty = true;
+                        emptyFields.add('Disposisi');
+                        $disp.addClass('is-invalid');
+                    } else {
+                        $disp.removeClass('is-invalid');
+                    }
+
+                    const $grp = $('select[name="group"]:visible');
+                    if (['Release', 'Release Bersyarat', 'Diterima Bersyarat'].includes($disp.val()) && $grp.length && !$grp.val()) {
+                        hasEmpty = true;
+                        emptyFields.add('Group');
+                        $grp.addClass('is-invalid');
+                    } else {
+                        $grp.removeClass('is-invalid');
+                    }
                 } else {
                     $disp.removeClass('is-invalid');
+                    $('select[name="group"]:visible').removeClass('is-invalid');
                 }
 
                 if (hasEmpty) {
@@ -5874,18 +7367,36 @@
                         confirmButtonText: 'Oke',
                     });
                 }
-            } else if (currentType === 'garam-gula') {
+            } else if (currentType === 'garam-gula' || currentType === 'bahan-kering' || currentType === 'bahan-cair') {
                 const $disp = $('select[name="disposisi"]');
-                if (!$disp.val()) {
-                    $disp.addClass('is-invalid');
-                    return Swal.fire({
-                        icon: 'warning',
-                        title: 'Data belum lengkap',
-                        html: 'Pilih Disposisi (Release / Reject) terlebih dahulu.',
-                        confirmButtonText: 'Oke',
-                    });
+                const $grp = $('select[name="group"]:visible');
+                if (CAN_GIVE_DISPOSISI) {
+                    if (!$disp.val()) {
+                        $disp.addClass('is-invalid');
+                        return Swal.fire({
+                            icon: 'warning',
+                            title: 'Data belum lengkap',
+                            html: 'Pilih Disposisi (Release / Diterima Bersyarat / Reject) terlebih dahulu.',
+                            confirmButtonText: 'Oke',
+                        });
+                    } else {
+                        $disp.removeClass('is-invalid');
+                    }
+
+                    if (['Release', 'Release Bersyarat', 'Diterima Bersyarat'].includes($disp.val()) && $grp.length && !$grp.val()) {
+                        $grp.addClass('is-invalid');
+                        return Swal.fire({
+                            icon: 'warning',
+                            title: 'Data belum lengkap',
+                            html: 'Pilih Group terlebih dahulu untuk disposisi Release / Diterima Bersyarat.',
+                            confirmButtonText: 'Oke',
+                        });
+                    } else {
+                        $grp.removeClass('is-invalid');
+                    }
                 } else {
                     $disp.removeClass('is-invalid');
+                    $grp.removeClass('is-invalid');
                 }
             } else if (currentType === 'long-term') {
                 const ujiKristal = $('#selectUjiKristal').val();
@@ -5906,36 +7417,55 @@
                         });
                     }
 
-                    const disposisi = $('#selectDisposisiLong').val();
-                    if (!disposisi) {
-                        return Swal.fire({
-                            icon: 'warning',
-                            text: 'Pilih disposisi terlebih dahulu.'
-                        });
-                    }
-
-                    if (['Release', 'Release Bersyarat'].includes(disposisi)) {
-                        const group = $('#selectGroupLong').val();
-                        if (!group) {
+                    if (CAN_GIVE_DISPOSISI) {
+                        const disposisi = $('#selectDisposisiLong').val();
+                        if (!disposisi) {
                             return Swal.fire({
                                 icon: 'warning',
-                                text: 'Pilih Group ABC untuk disposisi Release / Release Bersyarat.'
+                                text: 'Pilih disposisi terlebih dahulu.'
                             });
                         }
+
+                        if (['Release', 'Release Bersyarat', 'Diterima Bersyarat'].includes(disposisi)) {
+                            const group = $('#selectGroupLong').val();
+                            if (!group) {
+                                return Swal.fire({
+                                    icon: 'warning',
+                                    text: 'Pilih Group untuk disposisi Release / Diterima Bersyarat.'
+                                });
+                            }
+                        }
                     }
-                } else if (ujiKristal === 'negatif') {
+                } else if (ujiKristal === 'negatif' && CAN_GIVE_DISPOSISI) {
                     const group = $('#selectGroupLong').val();
                     if (!group) {
                         return Swal.fire({
                             icon: 'warning',
-                            text: 'Pilih Group ABC untuk hasil analisa ini.'
+                            text: 'Pilih Group untuk hasil analisa ini.'
                         });
                     }
                 }
             }
         }
 
+        // Temporarily enable disabled inputs so FormData captures their values
+        const $disabledInputs = $('#formAnalisa').find(':disabled');
+        $disabledInputs.prop('disabled', false);
         const formData = new FormData(document.getElementById('formAnalisa'));
+        $disabledInputs.prop('disabled', true);
+
+        // Normalisasi koma ke titik di FormData saja agar input UI tetap menampilkan koma sesuai ketikan user
+        const numericFieldNames = new Set();
+        $('#formAnalisa').find('.numeric-clean-input').each(function() {
+            const fname = $(this).attr('name');
+            if (fname) numericFieldNames.add(fname);
+        });
+        numericFieldNames.forEach(function(fname) {
+            const vals = formData.getAll(fname);
+            formData.delete(fname);
+            vals.forEach(v => formData.append(fname, typeof v === 'string' ? v.replace(/,/g, '.') : v));
+        });
+
         formData.set('save_action', actionType);
         formData.set('is_auto_save', isAutoSave ? '1' : '0');
         formData.set('kategori', currentKategori);
@@ -5944,13 +7474,18 @@
             const ujiKristalVal = $('#selectUjiKristal').val();
             formData.set('uji_kristal', ujiKristalVal || '');
 
-            if (ujiKristalVal === 'negatif') {
-                formData.set('disposisi', 'Release');
+            if (CAN_GIVE_DISPOSISI) {
+                if (ujiKristalVal === 'negatif') {
+                    formData.set('disposisi', 'Release');
+                } else {
+                    formData.set('disposisi', $('#selectDisposisiLong').val() || '');
+                }
+                formData.set('group', $('#selectGroupLong').val() || '');
             } else {
-                formData.set('disposisi', $('#selectDisposisiLong').val() || '');
+                formData.set('disposisi', '');
+                formData.set('group', '');
             }
 
-            formData.set('group', $('#selectGroupLong').val() || '');
             formData.set('keterangan', $('#keteranganLong').val() || '');
 
             const cleanExisting = existingPhotos.map(p => {
@@ -5965,12 +7500,23 @@
             selectedFiles.forEach(file => {
                 formData.append('attachments[]', file);
             });
+        } else {
+            if (CAN_GIVE_DISPOSISI) {
+                const shortGroup = $('select[name="group"]:visible').val() || '';
+                formData.set('group', shortGroup);
+            } else {
+                formData.set('disposisi', '');
+                formData.set('group', '');
+            }
         }
 
         const urlMap = {
-            'short-term': "{{ route('rmpm.store.short-term') }}",
+            'sampel': "{{ route('rmpm.store.sampel') }}",
+            'short-term': "{{ route('rmpm.store.sampel') }}",
             'long-term': "{{ route('rmpm.store.long-term') }}",
-            'garam-gula': "{{ route('rmpm.store.garam-gula') }}",
+            'garam-gula': "{{ route('rmpm.store.sampel') }}",
+            'bahan-kering': "{{ route('rmpm.store.sampel') }}",
+            'bahan-cair': "{{ route('rmpm.store.sampel') }}",
         };
 
         if (!isAutoSave) {
@@ -5998,9 +7544,15 @@
                     'Accept': 'application/json'
                 },
                 success: function(resp) {
+                    if (resp && resp.saved_by) {
+                        const catKey = (currentType === 'long-term') ? 'long-term' : (currentKategori || 'incoming');
+                        SERVER_DRAFT_BY_MAP[catKey] = resp.saved_by;
+                        SERVER_DRAFT_BY = resp.saved_by;
+                    }
                     if (isAutoSave) {
                         isAutoSaving = false;
                         syncServerStateAfterDraftSave(currentType, currentKategori, currentJumlah);
+                        fetchGlasswareData();
                         if (pendingAutoSave) {
                             pendingAutoSave = false;
                             scheduleAutoSave();
@@ -6119,28 +7671,82 @@
             SERVER_SHORT_TERM = SERVER_SHORT_TERM.filter(item => (item.kategori || 'incoming') !== kategori);
 
             for (let i = 0; i < jumlah; i++) {
-                SERVER_SHORT_TERM.push({
+                const rowObj = {
                     kategori: kategori,
                     status: 'draft',
                     disposisi: $('select[name="disposisi"]').val() || null,
+                    group: $('select[name="group"]').val() || null,
                     keterangan: $('textarea[name="keterangan"]').val() || null,
                     brix: $('input[name="brix[]"]').eq(i).val() || null,
                     ph: $('input[name="ph[]"]').eq(i).val() || null,
-                });
+                    ka: $('input[name="%ka[]"], input[name="ka[]"]').eq(i).val() || null,
+                    kotoran: $('input[name="kotoran[]"]').eq(i).val() || null,
+                    nacl: $('input[name="%nacl[]"], input[name="nacl[]"]').eq(i).val() || null,
+                    tn: $('input[name="%tn[]"], input[name="tn[]"]').eq(i).val() || null,
+                    berat_jenis: $('input[name="berat_jenis[]"]').eq(i).val() || null,
+                    suhu: $('input[name="suhu[]"]').eq(i).val() || null,
+                    aw: $('input[name="aw[]"]').eq(i).val() || null,
+                    viskositas: $('input[name="viskositas[]"]').eq(i).val() || null,
+                    gross_weight: $('input[name="gross_weight[]"]').eq(i).val() || null,
+                    fisik: $('select[name="fisik[]"]').eq(i).val() || $('input[name="fisik[]"]').eq(i).val() || null,
+                    warna: $('select[name="warna[]"]').eq(i).val() || $('input[name="warna[]"]').eq(i).val() || null,
+                    aroma: $('select[name="aroma[]"]').eq(i).val() || $('input[name="aroma[]"]').eq(i).val() || null,
+                    organo: $('.organo-cell-container').eq(i).find('input.input-organo-final').val() || null,
+                    no_cawan: $('select[name="no_cawan[]"]').eq(i).val() || null,
+                    berat_cawan: $('input[name="berat_cawan[]"]').eq(i).val() || null,
+                    timbang_aa: $('input[name="timbang_aa[]"]').eq(i).val() || null,
+                    no_beaker: $('select[name="no_beaker[]"]').eq(i).val() || null,
+                    berat_beaker_500: $('input[name="berat_beaker_500[]"]').eq(i).val() || null,
+                    berat_beaker_250: $('input[name="berat_beaker_250[]"]').eq(i).val() || null,
+                    timbang_a: $('input[name="timbang_a[]"]').eq(i).val() || null,
+                    timbang_b: $('input[name="timbang_b[]"]').eq(i).val() || null,
+                };
+                collectDynamicFieldValues(SHORT_TERM_FIELDS, i, rowObj);
+                SERVER_SHORT_TERM.push(rowObj);
             }
-        } else if (type === 'garam-gula') {
-            if (!Array.isArray(SERVER_GARAM_GULA)) {
-                SERVER_GARAM_GULA = [];
-            }
-            SERVER_GARAM_GULA = [];
+        } else if (type === 'garam-gula' || type === 'bahan-kering' || type === 'bahan-cair') {
+            const arr = [];
             for (let i = 0; i < jumlah; i++) {
-                SERVER_GARAM_GULA.push({
+                const rowObj = {
+                    kategori: kategori || 'incoming',
                     status: 'draft',
                     disposisi: $('select[name="disposisi"]').val() || null,
+                    group: $('select[name="group"]').val() || null,
                     keterangan: $('textarea[name="keterangan"]').val() || null,
-                    fisik: $('input[name="fisik[]"]').eq(i).val() || null,
-                });
+                    brix: $('input[name="brix[]"]').eq(i).val() || null,
+                    ph: $('input[name="ph[]"]').eq(i).val() || null,
+                    ka: $('input[name="%ka[]"], input[name="ka[]"]').eq(i).val() || null,
+                    '%ka': $('input[name="%ka[]"], input[name="ka[]"]').eq(i).val() || null,
+                    kotoran: $('input[name="kotoran[]"]').eq(i).val() || null,
+                    nacl: $('input[name="%nacl[]"], input[name="nacl[]"]').eq(i).val() || null,
+                    '%nacl': $('input[name="%nacl[]"], input[name="nacl[]"]').eq(i).val() || null,
+                    tn: $('input[name="%tn[]"], input[name="tn[]"]').eq(i).val() || null,
+                    '%tn': $('input[name="%tn[]"], input[name="tn[]"]').eq(i).val() || null,
+                    berat_jenis: $('input[name="berat_jenis[]"]').eq(i).val() || null,
+                    suhu: $('input[name="suhu[]"]').eq(i).val() || null,
+                    aw: $('input[name="aw[]"]').eq(i).val() || null,
+                    viskositas: $('input[name="viskositas[]"]').eq(i).val() || null,
+                    gross_weight: $('input[name="gross_weight[]"]').eq(i).val() || null,
+                    fisik: $('select[name="fisik[]"]').eq(i).val() || $('input[name="fisik[]"]').eq(i).val() || null,
+                    warna: $('select[name="warna[]"]').eq(i).val() || $('input[name="warna[]"]').eq(i).val() || null,
+                    aroma: $('select[name="aroma[]"]').eq(i).val() || $('input[name="aroma[]"]').eq(i).val() || null,
+                    organo: $('.organo-cell-container').eq(i).find('input.input-organo-final').val() || null,
+                    rasa: $('.organo-cell-container').eq(i).find('input.input-organo-final').val() || null,
+                    no_cawan: $('select[name="no_cawan[]"]').eq(i).val() || null,
+                    berat_cawan: $('input[name="berat_cawan[]"]').eq(i).val() || null,
+                    timbang_aa: $('input[name="timbang_aa[]"]').eq(i).val() || null,
+                    no_beaker: $('select[name="no_beaker[]"]').eq(i).val() || null,
+                    berat_beaker_500: $('input[name="berat_beaker_500[]"]').eq(i).val() || null,
+                    berat_beaker_250: $('input[name="berat_beaker_250[]"]').eq(i).val() || null,
+                    timbang_a: $('input[name="timbang_a[]"]').eq(i).val() || null,
+                    timbang_b: $('input[name="timbang_b[]"]').eq(i).val() || null,
+                };
+                collectDynamicFieldValues(GARAM_GULA_FIELDS, i, rowObj);
+                arr.push(rowObj);
             }
+            if (type === 'garam-gula') SERVER_GARAM_GULA = arr;
+            if (type === 'bahan-kering') SERVER_BAHAN_KERING = arr;
+            if (type === 'bahan-cair') SERVER_BAHAN_CAIR = arr;
         } else if (type === 'long-term') {
             if (!SERVER_EXISTING) SERVER_EXISTING = {};
             SERVER_EXISTING.status = 'draft';
@@ -6181,6 +7787,9 @@
 
         // Save per category and to legacy key
         localStorage.setItem(getDraftKey(currentKategori), JSON.stringify(draftData));
+        if (currentType && currentType !== currentKategori) {
+            localStorage.setItem(getDraftKey(currentType), JSON.stringify(draftData));
+        }
         localStorage.setItem(DRAFT_KEY, JSON.stringify(draftData));
 
         // Schedule background auto-save to database server
@@ -6200,13 +7809,15 @@
                 } else if (name === 'no_beaker[]' && Array.isArray(value)) {
                     $('select[name="no_beaker[]"]').each(function(i) {
                         if (value[i]) {
-                            $(this).html(getBeakerOptions(value[i])).val(value[i]);
+                            const phys = getPhysicalNoFromCode(value[i]);
+                            $(this).html(getBeakerOptions(phys)).val(phys);
                         }
                     });
                 } else if (name === 'no_cawan[]' && Array.isArray(value)) {
                     $('select[name="no_cawan[]"]').each(function(i) {
                         if (value[i]) {
-                            $(this).html(getCawanOptions(value[i])).val(value[i]);
+                            const phys = getPhysicalNoFromCode(value[i]);
+                            $(this).html(getCawanOptions(phys)).val(phys);
                         }
                     });
                 } else {
@@ -6214,7 +7825,7 @@
                     if (!$els.length) continue;
                     if (Array.isArray(value)) {
                         $els.each(function(i) {
-                            if (value[i] !== undefined && value[i] !== null) {
+                            if (value[i] !== undefined && value[i] !== null && value[i].toString().trim() !== '') {
                                 if ($(this).is('select')) {
                                     setSelectDropdownVal($(this), value[i]);
                                 } else {
@@ -6222,7 +7833,7 @@
                                 }
                             }
                         });
-                    } else {
+                    } else if (value !== undefined && value !== null && value.toString().trim() !== '') {
                         if ($els.is('select')) {
                             setSelectDropdownVal($els, value);
                         } else {
@@ -6246,23 +7857,35 @@
         }, 150);
     }
 
-    function restoreFromDraft(targetCat = null) {
+    function restoreFromDraft(targetCat = null, overrideJumlah = null) {
         const cat = targetCat || currentKategori || 'incoming';
         let draft;
         try {
             draft = JSON.parse(localStorage.getItem(getDraftKey(cat)));
             if (!draft) {
                 const legacy = JSON.parse(localStorage.getItem(DRAFT_KEY));
-                if (legacy && legacy.setup && legacy.setup.kategori === cat) draft = legacy;
+                if (legacy && legacy.setup && (legacy.setup.kategori === cat || legacy.setup.type === cat)) {
+                    draft = legacy;
+                }
             }
         } catch (e) {
+            if (['garam-gula', 'bahan-kering', 'bahan-cair'].includes(cat)) {
+                startForm(cat, overrideJumlah || parseInt($('#jumlahData').val()) || 1, 'incoming');
+            }
             return;
         }
-        if (!draft?.setup?.type) return;
+        if (!draft?.setup?.type) {
+            if (['garam-gula', 'bahan-kering', 'bahan-cair'].includes(cat)) {
+                startForm(cat, overrideJumlah || parseInt($('#jumlahData').val()) || 1, 'incoming');
+            }
+            return;
+        }
 
         currentType = draft.setup.type;
-        currentKategori = draft.setup.kategori || cat;
-        currentJumlah = draft.setup.jumlah || categorySampleCounts[cat] || parseInt($('#jumlahData').val()) || 1;
+        currentKategori = draft.setup.kategori || (['garam-gula', 'bahan-kering', 'bahan-cair'].includes(cat) ? 'incoming' : cat);
+        currentJumlah = (overrideJumlah && overrideJumlah > 0)
+            ? overrideJumlah
+            : (draft.setup.jumlah || categorySampleCounts[cat] || parseInt($('#jumlahData').val()) || 1);
         categorySampleCounts[currentKategori] = currentJumlah;
 
         if (draft.existingPhotos && Array.isArray(draft.existingPhotos)) {
@@ -6287,10 +7910,140 @@
             localStorage.removeItem(getDraftKey(targetCat));
         } else {
             localStorage.removeItem(DRAFT_KEY);
-            ['incoming', 'sta', 'monitoring', 'long-term', 'garam-gula'].forEach(cat => {
+            ['incoming', 'sta', 'monitoring', 'long-term', 'garam-gula', 'bahan-kering', 'bahan-cair'].forEach(cat => {
                 localStorage.removeItem(getDraftKey(cat));
             });
         }
     }
+
+    // ── Universal Image Lightbox Preview ──
+    let activeGalleryPhotos = [];
+    let activeGalleryIndex = 0;
+
+    function showGalleryImage(index) {
+        if (!activeGalleryPhotos.length) return;
+        if (index < 0) index = activeGalleryPhotos.length - 1;
+        if (index >= activeGalleryPhotos.length) index = 0;
+        activeGalleryIndex = index;
+
+        const currentUrl = activeGalleryPhotos[activeGalleryIndex];
+        $('#universalMainImage').attr('src', currentUrl);
+        $('#universalImageDownloadBtn').attr('href', currentUrl);
+        $('#universalImageModalCounter').text(`${activeGalleryIndex + 1} / ${activeGalleryPhotos.length}`).show();
+
+        // Toggle nav buttons
+        if (activeGalleryPhotos.length <= 1) {
+            $('#universalImagePrevBtn, #universalImageNextBtn').hide();
+            $('#universalThumbnailsContainer').hide();
+        } else {
+            $('#universalImagePrevBtn, #universalImageNextBtn').show();
+            $('#universalThumbnailsContainer').show();
+        }
+
+        // Highlight thumbnail
+        $('#universalThumbnailsContainer .thumb-item')
+            .css({'opacity': '0.5', 'border': '2px solid transparent', 'transform': 'scale(1)'});
+        $(`#universalThumbnailsContainer .thumb-item[data-thumb-idx="${activeGalleryIndex}"]`)
+            .css({'opacity': '1', 'border': '2px solid #0dcaf0', 'transform': 'scale(1.08)'});
+    }
+
+    $(document).on('click', '.btn-preview-photo', function(e) {
+        e.preventDefault();
+        const photosData = $(this).attr('data-photos');
+        const title = $(this).attr('data-title') || 'Pratinjau Foto Lampiran';
+        const startIndex = parseInt($(this).attr('data-index') || 0);
+
+        try {
+            activeGalleryPhotos = JSON.parse(photosData);
+        } catch(err) {
+            activeGalleryPhotos = [];
+        }
+
+        if (!Array.isArray(activeGalleryPhotos) || activeGalleryPhotos.length === 0) {
+            const singleSrc = $(this).attr('data-src') || $(this).find('img').attr('src');
+            if (singleSrc) {
+                activeGalleryPhotos = [singleSrc];
+            } else {
+                return;
+            }
+        }
+
+        $('#universalImageModalTitle').text(title);
+
+        // Populate thumbnails
+        const thumbContainer = $('#universalThumbnailsContainer');
+        thumbContainer.empty();
+        if (activeGalleryPhotos.length > 1) {
+            activeGalleryPhotos.forEach((url, i) => {
+                const thumb = $(`
+                    <div class="thumb-item rounded overflow-hidden shadow-sm" 
+                         data-thumb-idx="${i}" 
+                         style="width: 48px; height: 48px; cursor: pointer; transition: all 0.2s ease; flex-shrink: 0; opacity: 0.5;">
+                        <img src="${url}" style="width: 100%; height: 100%; object-fit: cover;">
+                    </div>
+                `);
+                thumb.on('click', function() {
+                    showGalleryImage(i);
+                });
+                thumbContainer.append(thumb);
+            });
+        }
+
+        showGalleryImage(startIndex);
+        $('#modalUniversalImagePreview').modal('show');
+    });
+
+    $(document).on('click', '.btn-preview-uploaded-item', function(e) {
+        e.preventDefault();
+        const startIdx = parseInt($(this).attr('data-idx') || 0);
+        const allUrls = [];
+        $('#photoPreviewContainer img').each(function() {
+            allUrls.push($(this).attr('src'));
+        });
+        if (allUrls.length === 0) return;
+
+        activeGalleryPhotos = allUrls;
+        $('#universalImageModalTitle').text('Pratinjau Foto Lampiran');
+        
+        const thumbContainer = $('#universalThumbnailsContainer');
+        thumbContainer.empty();
+        if (activeGalleryPhotos.length > 1) {
+            activeGalleryPhotos.forEach((url, i) => {
+                const thumb = $(`
+                    <div class="thumb-item rounded overflow-hidden shadow-sm" 
+                         data-thumb-idx="${i}" 
+                         style="width: 48px; height: 48px; cursor: pointer; transition: all 0.2s ease; flex-shrink: 0; opacity: 0.5;">
+                        <img src="${url}" style="width: 100%; height: 100%; object-fit: cover;">
+                    </div>
+                `);
+                thumb.on('click', function() {
+                    showGalleryImage(i);
+                });
+                thumbContainer.append(thumb);
+            });
+        }
+        showGalleryImage(startIdx);
+        $('#modalUniversalImagePreview').modal('show');
+    });
+
+    $('#universalImagePrevBtn').on('click', function(e) {
+        e.preventDefault();
+        showGalleryImage(activeGalleryIndex - 1);
+    });
+
+    $('#universalImageNextBtn').on('click', function(e) {
+        e.preventDefault();
+        showGalleryImage(activeGalleryIndex + 1);
+    });
+
+    $(document).on('keydown', function(e) {
+        if ($('#modalUniversalImagePreview').is(':visible')) {
+            if (e.key === 'ArrowLeft') {
+                showGalleryImage(activeGalleryIndex - 1);
+            } else if (e.key === 'ArrowRight') {
+                showGalleryImage(activeGalleryIndex + 1);
+            }
+        }
+    });
 </script>
 @endsection

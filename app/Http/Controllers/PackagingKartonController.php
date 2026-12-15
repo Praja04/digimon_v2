@@ -7,6 +7,7 @@ use App\Models\PackagingKartonSampling;
 use App\Models\PackagingKartonSamplingDraft;
 use App\Models\SamplingStatus;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -185,8 +186,11 @@ class PackagingKartonController extends Controller
 
     public function sampling(
         PackagingIncoming $packagingIncoming
-    ): View {
-        return $this->berat($packagingIncoming);
+    ): RedirectResponse {
+        return redirect()->route(
+            'rmpm.pm.karton.display',
+            $packagingIncoming
+        );
     }
 
     public function storeSampling(
@@ -290,6 +294,21 @@ class PackagingKartonController extends Controller
                 'jenis_ketidaksesuaian' => [],
                 'jenis_ketidaksesuaian_lainnya' => null,
             ]);
+        }
+
+        if ($request->has('samples') && is_array($request->samples)) {
+            $normalizedSamples = $request->samples;
+            foreach ($normalizedSamples as &$s) {
+                if (is_array($s)) {
+                    foreach (['panjang', 'lebar', 'tinggi', 'bct', 'berat'] as $f) {
+                        if (isset($s[$f]) && is_string($s[$f])) {
+                            $s[$f] = str_replace(',', '.', trim($s[$f]));
+                        }
+                    }
+                }
+            }
+            unset($s);
+            $request->merge(['samples' => $normalizedSamples]);
         }
 
         $rules = [
@@ -485,7 +504,7 @@ class PackagingKartonController extends Controller
             'foto.*' => [
                 'image',
                 'mimes:jpg,jpeg,png,webp',
-                'max:2048',
+                'max:20480',
             ],
 
             'foto_ketidaksesuaian' => [
@@ -502,7 +521,7 @@ class PackagingKartonController extends Controller
             'foto_ketidaksesuaian.*' => [
                 'image',
                 'mimes:jpg,jpeg,png,webp',
-                'max:2048',
+                'max:20480',
             ],
 
             'keterangan' => [
@@ -841,6 +860,10 @@ class PackagingKartonController extends Controller
 
                     $draft->save();
 
+                    if (! $request->boolean('is_auto_save')) {
+                        $packagingIncoming->update(['waktu_sampling' => now()]);
+                    }
+
                     return [
                         'record' => $draft,
                         'mode' => 'draft',
@@ -862,6 +885,10 @@ class PackagingKartonController extends Controller
                 }
 
                 $sampling->save();
+
+                if (empty($packagingIncoming->waktu_sampling)) {
+                    $packagingIncoming->update(['waktu_sampling' => now()]);
+                }
 
                 $sudahSamplingId =
                     SamplingStatus::query()
@@ -1042,7 +1069,7 @@ class PackagingKartonController extends Controller
     private function isForeman(): bool
     {
         return auth()->check()
-            && auth()->user()?->role === 'Foreman';
+            && in_array(auth()->user()?->role, ['Head Of Dapartement', 'Supervisor', 'Foreman'], true);
     }
 
     private function ensureFinalCanBeChanged(
@@ -1054,7 +1081,7 @@ class PackagingKartonController extends Controller
         ) {
             abort(
                 403,
-                'Data sampling yang sudah final hanya dapat dikoreksi oleh Foreman.'
+                'Data sampling yang sudah final hanya dapat dikoreksi oleh Foreman, Supervisor, atau Head Of Dapartement.'
             );
         }
     }

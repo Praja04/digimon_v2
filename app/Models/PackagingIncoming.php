@@ -20,6 +20,7 @@ class PackagingIncoming extends Model
         'tanggal_kedatangan',
         'exp_date',
         'jam_kedatangan',
+        'waktu_sampling',
         'jumlah',
         'jumlah_sampel',
         'no_batch',
@@ -30,6 +31,7 @@ class PackagingIncoming extends Model
     protected $casts = [
         'tanggal_kedatangan' => 'date',
         'exp_date' => 'date',
+        'waktu_sampling' => 'datetime',
         'jumlah' => 'decimal:2',
         'jumlah_sampel' => 'integer',
     ];
@@ -82,10 +84,26 @@ class PackagingIncoming extends Model
         );
     }
 
+    public function packagingInnerOuterSamplingDraft()
+    {
+        return $this->hasOne(
+            PackagingInnerOuterSamplingDraft::class,
+            'packaging_incoming_id'
+        );
+    }
+
     public function packagingPouchSampling()
     {
         return $this->hasOne(
             PackagingPouchSampling::class,
+            'packaging_incoming_id'
+        );
+    }
+
+    public function packagingPouchSamplingDraft()
+    {
+        return $this->hasOne(
+            PackagingPouchSamplingDraft::class,
             'packaging_incoming_id'
         );
     }
@@ -102,6 +120,22 @@ class PackagingIncoming extends Model
     {
         return $this->hasOne(
             PackagingKartonSamplingDraft::class,
+            'packaging_incoming_id'
+        );
+    }
+
+    public function kartonBct()
+    {
+        return $this->hasOne(
+            PackagingKartonBct::class,
+            'packaging_incoming_id'
+        );
+    }
+
+    public function samplingCheck()
+    {
+        return $this->hasOne(
+            PackagingSamplingCheck::class,
             'packaging_incoming_id'
         );
     }

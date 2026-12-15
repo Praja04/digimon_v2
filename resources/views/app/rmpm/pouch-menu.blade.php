@@ -289,61 +289,81 @@
                                     <td>
                                         @if ($sudahSampling)
 
-                                            <div class="d-flex flex-wrap gap-2">
-                                                <a
-                                                    href="{{ route(
-                                                        'rmpm.pm.pouch.resume',
-                                                        $incoming
-                                                    ) }}"
-                                                    class="btn btn-success btn-sm"
-                                                >
-                                                    <i class="mdi mdi-file-document-outline me-1"></i>
-                                                    Lihat Resume
-                                                </a>
-
+                                            <div class="d-inline-flex align-items-center flex-nowrap gap-1">
                                                 <button
                                                     type="button"
-                                                    class="btn btn-primary btn-sm btnPouchQr"
+                                                    class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1 text-nowrap btnPouchQr"
                                                     data-url="{{ route(
                                                         'rmpm.pm.pouch.qrcode',
                                                         $incoming->id
                                                     ) }}"
                                                     data-spb="{{ $incoming->no_spb }}"
                                                 >
-                                                    <i class="mdi mdi-qrcode-scan me-1"></i>
-                                                    QR Code
+                                                    <i class="mdi mdi-qrcode-scan"></i>
+                                                    <span>QR Code</span>
                                                 </button>
+
+                                                <a
+                                                    href="{{ route('doc-pm.index', ['id' => $incoming->id, 'type' => 'pouch']) }}"
+                                                    class="btn btn-success btn-sm d-inline-flex align-items-center gap-1 text-nowrap"
+                                                    title="Export / Form Laporan PM"
+                                                >
+                                                    <i class="mdi mdi-file-document-outline"></i>
+                                                    <span>Export</span>
+                                                </a>
                                             </div>
 
                                         @elseif ($isDraft)
 
-                                            <a
-                                                href="{{ route(
-                                                    'rmpm.pm.pouch.sampling',
-                                                    $incoming
-                                                ) }}"
-                                                class="btn btn-primary btn-sm"
-                                            >
-                                                <i class="mdi mdi-progress-clock me-1"></i>
-                                                Lanjutkan
-                                            </a>
+                                            <div class="d-inline-flex align-items-center flex-nowrap gap-1">
+                                                <a
+                                                    href="{{ route(
+                                                        'rmpm.pm.pouch.sampling',
+                                                        $incoming
+                                                    ) }}"
+                                                    class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1 text-nowrap"
+                                                >
+                                                    <i class="mdi mdi-progress-clock"></i>
+                                                    <span>Lanjutkan</span>
+                                                </a>
 
-                                            <span class="badge bg-warning text-dark ms-1">
-                                                Draft
-                                            </span>
+                                                <a
+                                                    href="{{ route('doc-pm.index', ['id' => $incoming->id, 'type' => 'pouch']) }}"
+                                                    class="btn btn-success btn-sm d-inline-flex align-items-center gap-1 text-nowrap"
+                                                    title="Export / Form Laporan PM"
+                                                >
+                                                    <i class="mdi mdi-file-document-outline"></i>
+                                                    <span>Export</span>
+                                                </a>
+
+                                                <span class="badge bg-warning text-dark text-nowrap">
+                                                    Draft
+                                                </span>
+                                            </div>
 
                                         @else
 
-                                            <a
-                                                href="{{ route(
-                                                    'rmpm.pm.pouch.sampling',
-                                                    $incoming
-                                                ) }}"
-                                                class="btn btn-warning btn-sm"
-                                            >
-                                                <i class="mdi mdi-clock-outline me-1"></i>
-                                                Mulai Sampling
-                                            </a>
+                                            <div class="d-inline-flex align-items-center flex-nowrap gap-1">
+                                                <a
+                                                    href="{{ route(
+                                                        'rmpm.pm.pouch.sampling',
+                                                        $incoming
+                                                    ) }}"
+                                                    class="btn btn-warning btn-sm d-inline-flex align-items-center gap-1 text-nowrap"
+                                                >
+                                                    <i class="mdi mdi-clock-outline"></i>
+                                                    <span>Mulai Sampling</span>
+                                                </a>
+
+                                                <a
+                                                    href="{{ route('doc-pm.index', ['id' => $incoming->id, 'type' => 'pouch']) }}"
+                                                    class="btn btn-success btn-sm d-inline-flex align-items-center gap-1 text-nowrap"
+                                                    title="Export / Form Laporan PM"
+                                                >
+                                                    <i class="mdi mdi-file-document-outline"></i>
+                                                    <span>Export</span>
+                                                </a>
+                                            </div>
 
                                         @endif
                                     </td>
