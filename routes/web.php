@@ -704,6 +704,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/monitoring-storage-kimia/{id}', [App\Http\Controllers\MonitoringStorageKimiaController::class, 'show'])->name('monitoring-storage-kimia.show');
         Route::post('/monitoring-storage-kimia', [App\Http\Controllers\MonitoringStorageKimiaController::class, 'store'])->name('monitoring-storage-kimia.store');
         Route::post('/monitoring-storage-kimia/revisi', [App\Http\Controllers\MonitoringStorageKimiaController::class, 'storeRevisi'])->name('monitoring-storage-kimia.storeRevisi');
+        Route::post('/monitoring-storage-kimia/cetak-code/{id}', [App\Http\Controllers\MonitoringStorageKimiaController::class, 'cetakCode'])->name('monitoring-storage-kimia.cetak-code');
 
         Route::middleware([
             'user-access:Head Of Dapartement,Supervisor,Foreman',

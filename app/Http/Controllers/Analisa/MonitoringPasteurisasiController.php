@@ -773,11 +773,11 @@ class MonitoringPasteurisasiController extends Controller
 
     private function broadcastLatest(): void
     {
-        $items = MonitoringPasteurisasi::with([
-            'productionBatch:id,po_number,variant',
-            'user:id,name,email',
-        ])->latest()->get()->toArray();
-
-        broadcast(new MonitoringPasteurisasiUpdated($items));
+        try {
+            $items = \App\Http\Controllers\Api\MonitoringPasteurisasiController::getEnrichedItems();
+            broadcast(new MonitoringPasteurisasiUpdated($items));
+        } catch (\Throwable $e) {
+            Log::warning('MonitoringPasteurisasiUpdated broadcast failed: ' . $e->getMessage());
+        }
     }
 }

@@ -642,12 +642,68 @@
             btn.classList.add('btn-primary');
         });
 
-        function printActiveAidc(id) {
-            const qrPanel = document.getElementById('qr-' + id);
+        // Cetak Struk Thermal Direct ke Server Printer (Auto Direct dengan fallback ke Browser Print)
+        window.cetakThermalDirect = function(sampleId, sampleKind, codeType, fallbackPrintAreaId) {
+            Swal.fire({
+                title: 'Mengirim Ke Printer Server...',
+                text: 'Mohon tunggu sebentar',
+                allowOutsideClick: false,
+                didOpen: () => {
+                    Swal.showLoading();
+                }
+            });
+
+            $.ajax({
+                type: "POST",
+                url: "{{ route('monitoring-storage-kimia.cetak-code', '') }}/" + sampleId,
+                data: {
+                    type: sampleKind || 'kimia',
+                    code_type: codeType || 'qr'
+                },
+                dataType: "json",
+                success: function(response) {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Berhasil Dicetak',
+                        text: response.message,
+                        timer: 1800,
+                        showConfirmButton: false
+                    });
+                },
+                error: function(xhr) {
+                    Swal.close();
+                    if (fallbackPrintAreaId) {
+                        console.warn('Direct Thermal Print gagal, memicu browser print fallback:', xhr.responseJSON?.message || xhr.statusText);
+                        printQR(fallbackPrintAreaId);
+                    } else {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Gagal Cetak Printer',
+                            text: xhr.responseJSON?.message || 'Terjadi kesalahan saat mengirim perintah cetak ke printer.'
+                        });
+                    }
+                }
+            });
+        };
+
+        function printActiveAidc(aidcKey) {
+            const qrPanel = document.getElementById('qr-' + aidcKey);
             const isQR = qrPanel && qrPanel.style.display !== 'none';
-            const modal = (qrPanel || document.getElementById('barcode-' + id)).closest('.modal-body');
+            const modal = (qrPanel || document.getElementById('barcode-' + aidcKey)).closest('.modal-body');
             const printEl = modal.querySelector(isQR ? '[id^="qrPrint"]' : '[id^="barcodePrint"]');
-            if (printEl) printQR(printEl.id);
+
+            // aidcKey format: "sk-{sampleId}" (Kimia) atau "sm-{sampleId}" (Mikro)
+            const parts = String(aidcKey).split('-');
+            const prefix = parts[0];
+            const sampleId = parts[1];
+            const sampleKind = (prefix === 'sm') ? 'mikro' : 'kimia';
+            const codeType = isQR ? 'qr' : 'barcode';
+
+            if (sampleId) {
+                cetakThermalDirect(sampleId, sampleKind, codeType, printEl ? printEl.id : null);
+            } else if (printEl) {
+                printQR(printEl.id);
+            }
         }
 
         const allBatches = @json($filteredBatchGroups);
