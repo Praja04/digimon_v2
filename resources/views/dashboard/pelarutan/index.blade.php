@@ -278,6 +278,8 @@
         $(document).ready(function() {
             let chartInstances = {};
             let selectedRange = '7d';
+            let activeRequests = [];
+            let requestSeq = 0;
 
             function showLoading(selector) {
                 $(selector).html(`
@@ -325,6 +327,15 @@
             }
 
             function loadAll() {
+                // Batalkan request sebelumnya agar respons lama tidak menimpa hasil terbaru
+                activeRequests.forEach(req => {
+                    if (req && req.readyState !== 4) {
+                        req.abort();
+                    }
+                });
+                activeRequests = [];
+                const currentSeq = ++requestSeq;
+
                 showLoading('#chart-pelarutan1');
                 showLoading('#chart-pelarutan2');
                 showLoading('#disposition-pelarutan1');
@@ -334,8 +345,9 @@
                 const analisaUrl = "{{ route('api.dashboard.pelarutan.analisa') }}" + (qs ? `?${qs}` : '');
                 const dispUrl = "{{ route('api.dashboard.pelarutan.analisa.disposisi') }}" + (qs ? `?${qs}` : '');
 
-                const p1 = $.getJSON(analisaUrl)
+                const p1 = $.ajax({ url: analisaUrl, dataType: 'json', cache: false })
                     .done(function(response) {
+                        if (currentSeq !== requestSeq) return;
                         updateFilterBadge(response.meta);
                         const d1 = response.pelarutan1 || [];
                         const d2 = response.pelarutan2 || [];
@@ -344,7 +356,8 @@
                         renderChart('#chart-pelarutan1', d1, 'PELARUTAN 1');
                         renderChart('#chart-pelarutan2', d2, 'PELARUTAN 2');
                     })
-                    .fail(function(xhr) {
+                    .fail(function(xhr, status) {
+                        if (status === 'abort' || currentSeq !== requestSeq) return;
                         console.error('Error fetching pelarutan chart data:', xhr);
                         const errHtml = `
                             <div class="alert alert-danger d-flex align-items-center" role="alert">
@@ -355,12 +368,14 @@
                         $('#chart-pelarutan2').html(errHtml);
                     });
 
-                const p2 = $.getJSON(dispUrl)
+                const p2 = $.ajax({ url: dispUrl, dataType: 'json', cache: false })
                     .done(function(response) {
+                        if (currentSeq !== requestSeq) return;
                         renderDispositionChart('#disposition-pelarutan1', response.pelarutan1, 'PELARUTAN 1');
                         renderDispositionChart('#disposition-pelarutan2', response.pelarutan2, 'PELARUTAN 2');
                     })
-                    .fail(function(xhr) {
+                    .fail(function(xhr, status) {
+                        if (status === 'abort' || currentSeq !== requestSeq) return;
                         console.error('Error fetching pelarutan disposition data:', xhr);
                         const errHtml = `
                             <div class="alert alert-danger d-flex align-items-center" role="alert">
@@ -371,6 +386,7 @@
                         $('#disposition-pelarutan2').html(errHtml);
                     });
 
+                activeRequests.push(p1, p2);
                 return $.when(p1, p2);
             }
 
