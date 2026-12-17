@@ -97,18 +97,19 @@
                                     <p class="text-muted mb-0 small">Pilih rentang waktu (7 hari, 30 hari, atau Custom + Shift) dan Variant</p>
                                 </div>
                                 <div class="badge bg-soft-primary text-primary px-3 py-2" id="active-filter-badge">
-                                    <i class="ri-calendar-check-line me-1"></i>7 Hari Terakhir
+                                    <i class="ri-calendar-check-line me-1"></i>Hari Ini
                                 </div>
                             </div>
                         </div>
                         <div class="card-body pt-3">
                             <div class="row g-3 align-items-end">
-                                <div class="col-md-4 col-lg-3">
+                                <div class="col-md-5 col-lg-4">
                                     <label class="form-label fw-semibold small">
                                         <i class="ri-time-line me-1"></i>Rentang Waktu
                                     </label>
                                     <div class="btn-group w-100 range-btn-group" role="group">
-                                        <button type="button" class="btn btn-outline-primary btn-sm range-btn active" data-range="7d">7 Hari</button>
+                                        <button type="button" class="btn btn-outline-primary btn-sm range-btn active" data-range="today">Hari Ini</button>
+                                        <button type="button" class="btn btn-outline-primary btn-sm range-btn" data-range="7d">7 Hari</button>
                                         <button type="button" class="btn btn-outline-primary btn-sm range-btn" data-range="30d">30 Hari</button>
                                         <button type="button" class="btn btn-outline-primary btn-sm range-btn" data-range="custom">Custom</button>
                                     </div>
@@ -277,7 +278,7 @@
     <script>
         $(document).ready(function() {
             let chartInstances = {};
-            let selectedRange = '7d';
+            let selectedRange = 'today';
             let activeRequests = [];
             let requestSeq = 0;
 
@@ -330,7 +331,9 @@
             function updateFilterBadge(meta) {
                 if (!meta) return;
                 let text = '';
-                if (meta.range === '7d') {
+                if (meta.range === 'today') {
+                    text = `Hari Ini (${meta.start_date})`;
+                } else if (meta.range === '7d') {
                     text = `7 Hari Terakhir (${meta.start_date} s/d ${meta.end_date})`;
                 } else if (meta.range === '30d') {
                     text = `30 Hari Terakhir (${meta.start_date} s/d ${meta.end_date})`;
@@ -720,9 +723,9 @@
 
             // Reset filter
             $('#reset-filter').on('click', function() {
-                selectedRange = '7d';
+                selectedRange = 'today';
                 $('.range-btn').removeClass('active');
-                $('.range-btn[data-range="7d"]').addClass('active');
+                $('.range-btn[data-range="today"]').addClass('active');
                 $('.custom-filter-field').addClass('d-none');
                 $('#start_date').val('');
                 $('#end_date').val('');
