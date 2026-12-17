@@ -281,6 +281,23 @@
             let activeRequests = [];
             let requestSeq = 0;
 
+            function getLocalToday() {
+                const now = new Date();
+                const y = now.getFullYear();
+                const m = String(now.getMonth() + 1).padStart(2, '0');
+                const d = String(now.getDate()).padStart(2, '0');
+                return `${y}-${m}-${d}`;
+            }
+
+            function destroyAllCharts() {
+                Object.keys(chartInstances).forEach(key => {
+                    if (chartInstances[key]) {
+                        try { chartInstances[key].destroy(); } catch (e) {}
+                        delete chartInstances[key];
+                    }
+                });
+            }
+
             function showLoading(selector) {
                 $(selector).html(`
                     <div class="d-flex justify-content-center align-items-center" style="height: 300px;">
@@ -336,6 +353,9 @@
                 activeRequests = [];
                 const currentSeq = ++requestSeq;
 
+                destroyAllCharts();
+                $('#count-pelarutan1').text('Loading...');
+                $('#count-pelarutan2').text('Loading...');
                 showLoading('#chart-pelarutan1');
                 showLoading('#chart-pelarutan2');
                 showLoading('#disposition-pelarutan1');
@@ -676,10 +696,11 @@
                 if (selectedRange === 'custom') {
                     $('.custom-filter-field').removeClass('d-none');
                     if (!$('#start_date').val()) {
-                        const today = new Date().toISOString().split('T')[0];
+                        const today = getLocalToday();
                         $('#start_date').val(today);
                         $('#end_date').val(today);
                     }
+                    loadAll();
                 } else {
                     $('.custom-filter-field').addClass('d-none');
                     $('#shift').val('');

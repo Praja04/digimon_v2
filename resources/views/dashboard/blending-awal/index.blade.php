@@ -302,6 +302,27 @@
             let activeAbortController = null;
             let requestSeq = 0;
 
+            function getLocalToday() {
+                const now = new Date();
+                const y = now.getFullYear();
+                const m = String(now.getMonth() + 1).padStart(2, "0");
+                const d = String(now.getDate()).padStart(2, "0");
+                return `${y}-${m}-${d}`;
+            }
+
+            function destroyAllCharts() {
+                if (chartDisposition) {
+                    try { chartDisposition.destroy(); } catch (e) {}
+                    chartDisposition = null;
+                }
+                Object.keys(paramCharts).forEach(key => {
+                    if (paramCharts[key]) {
+                        try { paramCharts[key].destroy(); } catch (e) {}
+                        paramCharts[key] = null;
+                    }
+                });
+            }
+
             function showLoading(selector) {
                 const el = document.querySelector(selector);
                 if (el) {
@@ -703,6 +724,9 @@
                 if (activeAbortController) {
                     activeAbortController.abort();
                 }
+                destroyAllCharts();
+                $totalRecordsBadge.innerHTML = '<i class="ri-loader-4-line spin me-1"></i>Loading...';
+                $withoutDispBadge.classList.add("d-none");
                 activeAbortController = new AbortController();
                 const seq = ++requestSeq;
                 await Promise.all([
@@ -722,10 +746,11 @@
                     if (selectedRange === "custom") {
                         customFields.forEach(el => el.classList.remove("d-none"));
                         if (!$start.value) {
-                            const today = new Date().toISOString().split("T")[0];
+                            const today = getLocalToday();
                             $start.value = today;
                             $end.value = today;
                         }
+                        loadAll();
                     } else {
                         customFields.forEach(el => el.classList.add("d-none"));
                         $shift.value = "";
