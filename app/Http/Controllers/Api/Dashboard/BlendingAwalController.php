@@ -4,16 +4,28 @@ namespace App\Http\Controllers\Api\Dashboard;
 
 use App\Http\Controllers\Controller;
 use App\Models\BlendingAwal;
-use Carbon\Carbon;
+use App\Support\DashboardDateFilter;
 use Illuminate\Http\Request;
 
 class BlendingAwalController extends Controller
 {
-
-    private function baseQuery($startDate, $endDate, $variant = null)
+    /**
+     * Query semua data Blending Awal (revisi NULL atau 0) sesuai filter range/shift/variant.
+     * Tidak lagi memakai groupBy + firstWhere yang sebelumnya menghilangkan baris revisi=NULL
+     * yang memiliki production_batch_id & batch_range sama.
+     */
+    private function baseQuery(Request $request, array &$filterMeta)
     {
-        $query = BlendingAwal::with(['productionBatch:id,po_number,variant'])
-            ->whereBetween('created_at', [$startDate, $endDate]);
+        $variant = $request->input('variant');
+
+        $query = BlendingAwal::with([
+            'productionBatch:id,po_number,variant',
+            'color:id,name,code',
+        ])->where(function ($q) {
+            $q->whereNull('revisi')->orWhere('revisi', 0);
+        });
+
+        $filterMeta = DashboardDateFilter::apply($query, $request, 'created_at', '7d');
 
         if ($variant) {
             $query->whereHas('productionBatch', function ($q) use ($variant) {
@@ -21,114 +33,84 @@ class BlendingAwalController extends Controller
             });
         }
 
-        return $query;
-    }
-
-    private function classifyData($rawData)
-    {
-        $grouped = $rawData->groupBy(fn($item) => $item->production_batch_id . '_' . $item->batch_range);
-
-        $blendingAwal = collect();
-        $blendingAfterAdjust = collect();
-
-        foreach ($grouped as $group) {
-            $awal = $group->firstWhere('revisi', null) ?? $group->firstWhere('revisi', 0);
-
-            if ($awal) {
-                $blendingAwal->push($awal);
-
-                $revisis = $group->where('revisi', '>', 0)->sortByDesc('revisi')->values();
-
-                foreach ($revisis as $rev) {
-                    if ($awal->disposition === 'Adjustment') {
-                        $blendingAfterAdjust->push($rev);
-                    } else {
-                        $blendingAwal->push($rev);
-                    }
-                }
-            }
-        }
-
-        return [$blendingAwal, $blendingAfterAdjust];
+        return $query->orderBy('created_at');
     }
 
     private function transformData($collection)
     {
         return $collection->map(function ($item) {
             return [
-                'id'                   => $item->id,
-                'production_batch_id'  => $item->production_batch_id,
-                'batch_range'          => $item->batch_range,
-                'disposition'          => $item->disposition,
-                'created_at'           => $item->created_at,
-                'nomor_blending'       => $item->nomor_blending,
-                'volume'               => $item->volume,
-                'brix'                 => $item->brix,
-                'nacl'                 => $item->nacl,
-                'bj'                   => $item->bj,
-                'visco'                => $item->visco,
-                'aw'                   => $item->aw,
-                'buih'                 => $item->buih,
-                'organo'               => $item->organo,
-                'ph'                   => $item->ph,
-                'endapan'              => $item->endapan,
-                'warna'                => $item->warna,
-                'adjustment_qty_air'   => $item->adjustment_qty_air,
-                'adjustment_qty_garam' => $item->adjustment_qty_garam,
-                'adjustment_qty_gula'  => $item->adjustment_qty_gula,
-                'disposition_remarks'  => $item->disposition_remarks,
-                'revisi'               => $item->revisi,
-                'is_adjustment'        => $item->is_adjustment,
-                'updated_at'           => $item->updated_at,
-                'not_standar'          => $item->not_standar,
-                'created_by'           => $item->created_by,
-                'po_number'            => $item->productionBatch->po_number ?? null,
-                'variant'              => $item->productionBatch->variant ?? null,
+                'id'                     => $item->id,
+                'production_batch_id'    => $item->production_batch_id,
+                'batch_range'            => $item->batch_range,
+                'disposition'            => $item->disposition,
+                'created_at'             => optional($item->created_at)->toDateTimeString(),
+                'nomor_blending'         => $item->nomor_blending,
+                'volume'                 => $item->volume,
+                'brix'                   => $item->brix,
+                'nacl'                   => $item->nacl,
+                'bj'                     => $item->bj,
+                'visco'                  => $item->visco,
+                'aw'                     => $item->aw,
+                'organo'                 => $item->organo,
+                'aroma'                  => $item->aroma,
+                'ph'                     => $item->ph,
+                'color_id'               => $item->color_id,
+                'color'                  => optional($item->color)->name,
+                'adjustment_qty_air'     => $item->adjustment_qty_air,
+                'adjustment_qty_garam'   => $item->adjustment_qty_garam,
+                'adjustment_qty_caramel' => $item->adjustment_qty_caramel,
+                'disposition_remark'     => $item->disposition_remark,
+                'revisi'                 => $item->revisi,
+                'is_adjustment'          => $item->is_adjustment,
+                'updated_at'             => optional($item->updated_at)->toDateTimeString(),
+                'not_standard'           => $item->not_standard,
+                'created_by'             => $item->created_by,
+                'po_number'              => optional($item->productionBatch)->po_number,
+                'variant'                => optional($item->productionBatch)->variant,
+                'shift'                  => DashboardDateFilter::detectShift($item->created_at),
             ];
         });
     }
 
-    private function getDateRange(Request $request)
-    {
-        $startDate = $request->input('start_date')
-            ? Carbon::parse($request->input('start_date'))->startOfDay()
-            : Carbon::now()->subMonth()->startOfDay();
-
-        $endDate = $request->input('end_date')
-            ? Carbon::parse($request->input('end_date'))->endOfDay()
-            : Carbon::now()->endOfDay();
-
-        return [$startDate, $endDate];
-    }
-
     public function analisaBlendingAwal(Request $request)
     {
-        [$startDate, $endDate] = $this->getDateRange($request);
-        $variant = $request->input('variant');
-
-        $rawData = $this->baseQuery($startDate, $endDate, $variant)->get();
-        [$blendingAwal] = $this->classifyData($rawData);
+        $filterMeta = [];
+        $blendingAwal = $this->baseQuery($request, $filterMeta)->get();
 
         return response()->json([
-            'blending_awal' => $this->transformData($blendingAwal)->values()
+            'blending_awal' => $this->transformData($blendingAwal)->values(),
+            'meta'          => [
+                'range'         => $filterMeta['range'] ?? '7d',
+                'start_date'    => $filterMeta['start_date'] ?? null,
+                'end_date'      => $filterMeta['end_date'] ?? null,
+                'shift'         => $filterMeta['shift'] ?? null,
+                'total_records' => $blendingAwal->count(),
+            ],
         ]);
     }
 
     public function analisaDisposisi(Request $request)
     {
-        [$startDate, $endDate] = $this->getDateRange($request);
-        $variant = $request->input('variant');
+        $filterMeta = [];
+        $blendingAwal = $this->baseQuery($request, $filterMeta)->get();
 
-        $rawData = $this->baseQuery($startDate, $endDate, $variant)->get();
-        [$blendingAwal] = $this->classifyData($rawData);
-
-        $dispositions = $blendingAwal->whereNotNull('disposition')
+        $withDisposition = $blendingAwal->filter(fn($item) => !empty($item->disposition));
+        $dispositions = $withDisposition
             ->groupBy('disposition')
             ->map(fn($g) => $g->count());
 
         return response()->json([
             'disposition_summary' => $dispositions,
-            'total_batches'       => $blendingAwal->count()
+            'total_batches'       => $dispositions->sum(),
+            'total_records'       => $blendingAwal->count(),
+            'without_disposition' => $blendingAwal->count() - $withDisposition->count(),
+            'meta'                => [
+                'range'      => $filterMeta['range'] ?? '7d',
+                'start_date' => $filterMeta['start_date'] ?? null,
+                'end_date'   => $filterMeta['end_date'] ?? null,
+                'shift'      => $filterMeta['shift'] ?? null,
+            ],
         ]);
     }
 }
