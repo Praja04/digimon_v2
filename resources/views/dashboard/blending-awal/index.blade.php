@@ -299,6 +299,8 @@
             let selectedRange = "7d";
             let chartDisposition = null;
             let paramCharts = {};
+            let activeAbortController = null;
+            let requestSeq = 0;
 
             function showLoading(selector) {
                 const el = document.querySelector(selector);
@@ -341,16 +343,17 @@
                 $filterBadge.innerHTML = `<i class="ri-calendar-check-line me-1"></i>${text}`;
             }
 
-            async function loadDisposition() {
+            async function loadDisposition(signal, seq) {
                 const container = document.querySelector("#chart-disposition-blending");
                 showLoading("#chart-disposition-blending");
 
                 try {
                     const url = "{{ route('api.dashboard.blending-awal.analisa.disposisi') }}?" + getParams();
-                    const res = await fetch(url);
+                    const res = await fetch(url, { signal, cache: "no-store" });
                     if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
 
                     const data = await res.json();
+                    if (seq !== requestSeq) return;
                     updateFilterBadge(data.meta);
 
                     if (data.without_disposition && data.without_disposition > 0) {
@@ -493,6 +496,7 @@
                     chartDisposition = new ApexCharts(container, options);
                     chartDisposition.render();
                 } catch (err) {
+                    if (err.name === "AbortError" || seq !== requestSeq) return;
                     console.error("Error loading disposition:", err);
                     container.innerHTML = `
                         <div class="alert alert-danger d-flex align-items-center" role="alert">
@@ -503,16 +507,17 @@
                 }
             }
 
-            async function loadParameters() {
+            async function loadParameters(signal, seq) {
                 const params = ["brix", "nacl", "bj", "visco", "aw", "ph", "organo", "aroma"];
                 params.forEach(param => showLoading(`#chart-${param}`));
 
                 try {
                     const url = "{{ route('api.dashboard.blending-awal.analisa') }}?" + getParams();
-                    const res = await fetch(url);
+                    const res = await fetch(url, { signal, cache: "no-store" });
                     if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
 
                     const data = await res.json();
+                    if (seq !== requestSeq) return;
                     updateFilterBadge(data.meta);
 
                     const blendingAwal = data.blending_awal || [];
@@ -678,6 +683,7 @@
                         paramCharts[param].render();
                     });
                 } catch (err) {
+                    if (err.name === "AbortError" || seq !== requestSeq) return;
                     console.error("Error loading parameters:", err);
                     params.forEach(param => {
                         const el = document.querySelector(`#chart-${param}`);
@@ -694,7 +700,15 @@
             }
 
             async function loadAll() {
-                await Promise.all([loadDisposition(), loadParameters()]);
+                if (activeAbortController) {
+                    activeAbortController.abort();
+                }
+                activeAbortController = new AbortController();
+                const seq = ++requestSeq;
+                await Promise.all([
+                    loadDisposition(activeAbortController.signal, seq),
+                    loadParameters(activeAbortController.signal, seq)
+                ]);
             }
 
             // Toggle range buttons
