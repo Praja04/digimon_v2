@@ -456,12 +456,9 @@
                         <div class="card-body p-3">
                             <div class="d-flex align-items-center justify-content-between">
                                 <div>
-                                    <p class="text-uppercase fw-semibold fs-12 text-muted mb-1">Total Scan QC Hari Ini</p>
-                                    <h3 class="fw-bold mb-0 text-primary" id="kpiTotalQcToday">
-                                        {{ $statsData['total_qc_today'] ?? 0 }} <span
-                                            class="fs-13 fw-normal text-muted">Scan</span></h3>
-                                    <span class="text-muted fs-11 mt-1 d-block">Keseluruhan: <strong
-                                            id="kpiTotalQcAll">{{ $statsData['total_qc_all'] ?? 0 }}</strong> Scan</span>
+                                    <p class="text-uppercase fw-semibold fs-12 text-muted mb-1" id="kpiLabel1">Total Scan QC (Filter)</p>
+                                    <h3 class="fw-bold mb-0 text-primary" id="kpiVal1">0 <span class="fs-13 fw-normal text-muted">Scan</span></h3>
+                                    <span class="text-muted fs-11 mt-1 d-block" id="kpiSub1">0 Kempu Unik</span>
                                 </div>
                                 <div class="avatar-sm flex-shrink-0">
                                     <span class="avatar-title rounded-circle fs-20"
@@ -481,12 +478,9 @@
                         <div class="card-body p-3">
                             <div class="d-flex align-items-center justify-content-between">
                                 <div>
-                                    <p class="text-uppercase fw-semibold fs-12 text-muted mb-1">QC PM (Incoming)</p>
-                                    <h3 class="fw-bold mb-0 text-success" id="kpiTotalQcPmToday">
-                                        {{ $statsData['total_qc_pm_today'] ?? 0 }} <span
-                                            class="fs-13 fw-normal text-muted">Hari Ini</span></h3>
-                                    <span class="badge bg-soft-success text-success fs-11 mt-1">Total: <span
-                                            id="kpiTotalQcPmAll">{{ $statsData['total_qc_pm_all'] ?? 0 }}</span> Scan</span>
+                                    <p class="text-uppercase fw-semibold fs-12 text-muted mb-1" id="kpiLabel2">QC PM (Filter)</p>
+                                    <h3 class="fw-bold mb-0 text-success" id="kpiVal2">0 <span class="fs-13 fw-normal text-muted">Scan</span></h3>
+                                    <span class="badge bg-soft-success text-success fs-11 mt-1" id="kpiSub2">Lolos / OK: 0</span>
                                 </div>
                                 <div class="avatar-sm flex-shrink-0">
                                     <span class="avatar-title rounded-circle fs-20"
@@ -506,13 +500,9 @@
                         <div class="card-body p-3">
                             <div class="d-flex align-items-center justify-content-between">
                                 <div>
-                                    <p class="text-uppercase fw-semibold fs-12 text-muted mb-1">QC Proses</p>
-                                    <h3 class="fw-bold mb-0" style="color: #0f766e;" id="kpiTotalQcProsesToday">
-                                        {{ $statsData['total_qc_proses_today'] ?? 0 }} <span
-                                            class="fs-13 fw-normal text-muted">Hari Ini</span></h3>
-                                    <span class="badge fs-11 mt-1" style="background: #ccfbf1; color: #0f766e;">Total: <span
-                                            id="kpiTotalQcProsesAll">{{ $statsData['total_qc_proses_all'] ?? 0 }}</span>
-                                        Scan</span>
+                                    <p class="text-uppercase fw-semibold fs-12 text-muted mb-1" id="kpiLabel3">QC Proses (Filter)</p>
+                                    <h3 class="fw-bold mb-0" style="color: #0f766e;" id="kpiVal3">0 <span class="fs-13 fw-normal text-muted">Scan</span></h3>
+                                    <span class="badge fs-11 mt-1" style="background: #ccfbf1; color: #0f766e;" id="kpiSub3">Pre Cuci &amp; After Filling</span>
                                 </div>
                                 <div class="avatar-sm flex-shrink-0">
                                     <span class="avatar-title rounded-circle fs-20"
@@ -532,15 +522,9 @@
                         <div class="card-body p-3">
                             <div class="d-flex align-items-center justify-content-between">
                                 <div>
-                                    <p class="text-uppercase fw-semibold fs-12 text-muted mb-1">Reject &amp; Hold QC</p>
-                                    <h3 class="fw-bold mb-0 text-danger" id="kpiTotalRejectAll">
-                                        {{ ($statsData['total_reject_all'] ?? 0) + ($statsData['total_hold_all'] ?? 0) }}
-                                        <span class="fs-13 fw-normal text-muted">Kasus</span>
-                                    </h3>
-                                    <span class="text-muted fs-11 mt-1 d-block">Reject: <strong class="text-danger"
-                                            id="kpiDetailReject">{{ $statsData['total_reject_all'] ?? 0 }}</strong> | Hold:
-                                        <strong class="text-warning"
-                                            id="kpiDetailHold">{{ $statsData['total_hold_all'] ?? 0 }}</strong></span>
+                                    <p class="text-uppercase fw-semibold fs-12 text-muted mb-1" id="kpiLabel4">Reject &amp; Hold (Filter)</p>
+                                    <h3 class="fw-bold mb-0 text-danger" id="kpiVal4">0 <span class="fs-13 fw-normal text-muted">Kasus</span></h3>
+                                    <span class="text-muted fs-11 mt-1 d-block" id="kpiSub4">Reject: 0 | Hold: 0</span>
                                 </div>
                                 <div class="avatar-sm flex-shrink-0">
                                     <span class="avatar-title rounded-circle fs-20"
@@ -1272,35 +1256,92 @@
                 };
             }
 
-            // AJAX: Load Stats KPI
+            // AJAX: Load Stats KPI (hanya untuk badge Force Scan global)
             function loadStats() {
                 $.ajax({
                     url: ROUTE_REPORT_STATS,
                     method: 'GET',
                     success: function(res) {
                         if (res.status && res.data) {
-                            const d = res.data;
-                            $('#kpiTotalQcToday').html(
-                                `${d.total_qc_today || 0} <span class="fs-13 fw-normal text-muted">Scan</span>`
-                            );
-                            $('#kpiTotalQcAll').text(d.total_qc_all || 0);
-                            $('#kpiTotalQcPmToday').html(
-                                `${d.total_qc_pm_today || 0} <span class="fs-13 fw-normal text-muted">Hari Ini</span>`
-                            );
-                            $('#kpiTotalQcPmAll').text(d.total_qc_pm_all || 0);
-                            $('#kpiTotalQcProsesToday').html(
-                                `${d.total_qc_proses_today || 0} <span class="fs-13 fw-normal text-muted">Hari Ini</span>`
-                            );
-                            $('#kpiTotalQcProsesAll').text(d.total_qc_proses_all || 0);
-                            $('#kpiTotalRejectAll').html(
-                                `${(d.total_reject_all || 0) + (d.total_hold_all || 0)} <span class="fs-13 fw-normal text-muted">Kasus</span>`
-                            );
-                            $('#kpiDetailReject').text(d.total_reject_all || 0);
-                            $('#kpiDetailHold').text(d.total_hold_all || 0);
-                            $('#kpiForceScanBadge').text(d.total_force_all || 0);
+                            $('#kpiForceScanBadge').text(res.data.total_force_all || 0);
                         }
                     }
                 });
+            }
+
+            function updateDynamicSummary(mode, summary) {
+                const s = summary || {};
+                const start = $('#filterStartDate').val();
+                const end = $('#filterEndDate').val();
+                const search = ($('#filterSearch').val() || '').trim();
+                const qcCat = $('#filterQcCategory').val();
+                const actRes = $('#filterActionResult').val();
+                const hasPhoto = $('#filterHasPhoto').val();
+
+                const tags = [];
+                if (mode === 'history') {
+                    if (start && end) tags.push(start === end ? start : `${start} s/d ${end}`);
+                    else if (start) tags.push(`Dari ${start}`);
+                    else if (end) tags.push(`s/d ${end}`);
+                    else tags.push('Semua Tanggal');
+                    if (qcCat && qcCat !== 'all') tags.push($('#filterQcCategory option:selected').text());
+                    if (actRes && actRes !== 'all') tags.push($('#filterActionResult option:selected').text());
+                } else {
+                    tags.push('Stok Saat Ini');
+                }
+                if (hasPhoto && hasPhoto !== 'all') tags.push($('#filterHasPhoto option:selected').text());
+                if (search) tags.push(`Cari: "${search}"`);
+                $('#summaryFilterTag').text(tags.join(' • '));
+
+                if (mode === 'history') {
+                    const total = Number(s.total_filtered ?? 0);
+                    const unique = Number(s.unique_kempu ?? 0);
+                    const pm = Number(s.qc_pm_count ?? 0);
+                    const ok = Number(s.ok_count ?? 0);
+                    const proses = Number(s.qc_proses_count ?? 0);
+                    const rej = Number(s.reject_count ?? 0);
+                    const hold = Number(s.hold_count ?? 0);
+
+                    $('#kpiLabel1').text('Total Scan QC (Filter)');
+                    $('#kpiVal1').html(`${total.toLocaleString('id-ID')} <span class="fs-13 fw-normal text-muted">Scan</span>`);
+                    $('#kpiSub1').text(`${unique.toLocaleString('id-ID')} Kempu Unik`);
+
+                    $('#kpiLabel2').text('QC PM (Filter)');
+                    $('#kpiVal2').html(`${pm.toLocaleString('id-ID')} <span class="fs-13 fw-normal text-muted">Scan</span>`);
+                    $('#kpiSub2').text(`Lolos / OK: ${ok.toLocaleString('id-ID')}`);
+
+                    $('#kpiLabel3').text('QC Proses (Filter)');
+                    $('#kpiVal3').html(`${proses.toLocaleString('id-ID')} <span class="fs-13 fw-normal text-muted">Scan</span>`);
+                    $('#kpiSub3').text('Pre Cuci & After Filling');
+
+                    $('#kpiLabel4').text('Reject & Hold (Filter)');
+                    $('#kpiVal4').html(`${(rej + hold).toLocaleString('id-ID')} <span class="fs-13 fw-normal text-muted">Kasus</span>`);
+                    $('#kpiSub4').html(`Reject: <strong class="text-danger">${rej.toLocaleString('id-ID')}</strong> | Hold: <strong class="text-warning">${hold.toLocaleString('id-ID')}</strong>`);
+                } else {
+                    const total = Number(s.total_filtered ?? 0);
+                    const hasPo = Number(s.has_po_count ?? 0);
+                    const norm = Number(s.normal_count ?? 0);
+                    const warn = Number(s.warning_count ?? 0);
+                    const max = Number(s.max_count ?? 0);
+
+                    $('#kpiLabel1').text('Total Kempu (Filter)');
+                    $('#kpiVal1').html(`${total.toLocaleString('id-ID')} <span class="fs-13 fw-normal text-muted">Unit</span>`);
+                    $('#kpiSub1').text(`Memiliki No. PO: ${hasPo.toLocaleString('id-ID')}`);
+
+                    $('#kpiLabel2').text('Siklus Normal (<18x)');
+                    $('#kpiVal2').html(`${norm.toLocaleString('id-ID')} <span class="fs-13 fw-normal text-muted">Unit</span>`);
+                    $('#kpiSub2').text('Kondisi siklus aman');
+
+                    $('#kpiLabel3').text('Mendekati Batas (18-20x)');
+                    $('#kpiVal3').html(`${warn.toLocaleString('id-ID')} <span class="fs-13 fw-normal text-muted">Unit</span>`);
+                    $('#kpiSub3').text('Perlu perhatian sebelum 21x');
+
+                    $('#kpiLabel4').text('Maksimal (>=21x)');
+                    $('#kpiVal4').html(`${max.toLocaleString('id-ID')} <span class="fs-13 fw-normal text-muted">Unit</span>`);
+                    $('#kpiSub4').text('Batas siklus reused tercapai');
+                }
+
+                renderPoSummary(s.po_summary || { rows: [], total_po: 0, grand_total: 0 });
             }
 
             // AJAX: Load Report Data
@@ -1327,11 +1368,7 @@
                     method: 'GET',
                     data: params,
                     success: function(res) {
-                        if (res && res.summary && res.summary.po_summary) {
-                            renderPoSummary(res.summary.po_summary);
-                        } else {
-                            renderPoSummary({ rows: [], total_po: 0, grand_total: 0 });
-                        }
+                        updateDynamicSummary(currentViewMode, res ? res.summary : null);
 
                         if (res.status && res.data) {
                             if (currentViewMode === 'history') {
