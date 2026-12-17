@@ -250,6 +250,22 @@ class ScanKempuController extends Controller
     }
 
     /**
+     * API Proxy: Mengambil detail traceability, foto per siklus & timeline audit trail (format dashboard WFG)
+     */
+    public function reportHistory($id)
+    {
+        try {
+            $response = Http::timeout(10)->get("{$this->warehouseApi}/kempu/dashboard/history/" . rawurlencode((string) $id));
+            return response()->json($response->json(), $response->status());
+        } catch (\Throwable $e) {
+            return response()->json([
+                'status'  => false,
+                'message' => 'Gagal mengambil data riwayat: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
      * API Proxy: Mengambil statistik KPI & Charts untuk Dashboard
      */
     public function traceabilityStats()

@@ -1101,6 +1101,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/report/data', [ScanKempuController::class, 'reportData'])->name('report.data');
         Route::get('/report/stats', [ScanKempuController::class, 'reportStats'])->name('report.stats');
         Route::get('/report/export', [ScanKempuController::class, 'reportExport'])->name('report.export');
+        Route::get('/report/history/{id}', [ScanKempuController::class, 'reportHistory'])->name('report.history');
         Route::get('/report/photo', [ScanKempuController::class, 'photoProxy'])->name('report.photo');
 
         // Traceability & Stats Data
