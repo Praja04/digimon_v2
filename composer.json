@@ -12,6 +12,7 @@
         "laravel/tinker": "^2.9",
         "laravel/ui": "^4.6",
         "maatwebsite/excel": "^3.1",
+        "mike42/escpos-php": "*",
         "milon/barcode": "^13.1",
         "yajra/laravel-datatables": "11.0"
     },

@@ -516,6 +516,14 @@ class MonitoringTurunBlendingController extends Controller
 
             DB::commit();
 
+            // Broadcast update ke Papan Informasi Storage (PRD) agar status "Belum Analisa Turun Blending" ikut update realtime
+            try {
+                $items = \App\Http\Controllers\Api\MonitoringPasteurisasiController::getEnrichedItems();
+                broadcast(new \App\Events\MonitoringPasteurisasiUpdated($items));
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('MonitoringPasteurisasiUpdated broadcast failed from TurunBlending: ' . $e->getMessage());
+            }
+
             $shouldSendNotification = false;
             $notificationTitle = 'Monitoring Turun Blending - Batch ' . $blending->batch_range;
 

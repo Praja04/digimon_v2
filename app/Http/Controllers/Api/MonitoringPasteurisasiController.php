@@ -14,6 +14,71 @@ use Symfony\Component\HttpFoundation\Response;
 
 class MonitoringPasteurisasiController extends Controller
 {
+    public static function getEnrichedItems($query = null): array
+    {
+        if (!$query) {
+            $query = MonitoringPasteurisasi::with([
+                'productionBatch:id,po_number,variant',
+                'user:id,name,email',
+            ]);
+        }
+
+        $items = $query->latest()->get();
+
+        // Ambil data Monitoring Turun Blending terbaru per batch untuk info kelengkapan analisa
+        $batchIds = $items->pluck('production_batch_id')->filter()->unique()->values();
+        $tbByStorageKey = [];
+        $tbByBatchKey = [];
+
+        if ($batchIds->isNotEmpty()) {
+            $turunRows = MonitoringTurunBlending::whereIn('production_batch_id', $batchIds)
+                ->orderBy('id', 'asc')
+                ->get(['id', 'production_batch_id', 'batch_range', 'storage', 'status', 'disposition', 'brix', 'visco', 'aw']);
+
+            foreach ($turunRows as $tb) {
+                $bKey = $tb->production_batch_id . '|' . $tb->batch_range;
+                $sKey = $bKey . '|' . ($tb->storage ?? '');
+                $tbByStorageKey[$sKey] = $tb;
+                $tbByBatchKey[$bKey] = $tb;
+            }
+        }
+
+        $isFilled = static fn($val): bool => $val !== null && $val !== '';
+
+        return $items->map(function ($item) use ($tbByStorageKey, $tbByBatchKey, $isFilled) {
+            $arr = $item->toArray();
+
+            $bKey = $item->production_batch_id . '|' . $item->batch_range;
+            $sKey = $bKey . '|' . ($item->storage ?? '');
+            $tb = $tbByStorageKey[$sKey] ?? $tbByBatchKey[$bKey] ?? null;
+
+            $hasAfcool = $isFilled($item->status)
+                || $isFilled($item->disposition)
+                || $isFilled($item->visco)
+                || $isFilled($item->aw)
+                || $isFilled($item->nacl)
+                || $isFilled($item->bj)
+                || $isFilled($item->brix)
+                || $isFilled($item->organo)
+                || $isFilled($item->endapan);
+
+            $hasTurun = $tb && (
+                $isFilled($tb->status)
+                || $isFilled($tb->disposition)
+                || $isFilled($tb->brix)
+                || $isFilled($tb->visco)
+                || $isFilled($tb->aw)
+            );
+
+            $arr['has_afcool_analisa'] = $hasAfcool;
+            $arr['has_turun_blending_analisa'] = (bool) $hasTurun;
+            $arr['turun_blending_status'] = $tb?->status;
+            $arr['turun_blending_disposition'] = $tb?->disposition;
+
+            return $arr;
+        })->values()->all();
+    }
+
     public function index(Request $request): JsonResponse
     {
         try {
@@ -30,7 +95,7 @@ class MonitoringPasteurisasiController extends Controller
                 $query->where('status', $request->status);
             }
 
-            $data = $query->latest()->get();
+            $data = self::getEnrichedItems($query);
 
             return response()->json([
                 'success' => true,

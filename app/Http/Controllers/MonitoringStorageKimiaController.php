@@ -1384,4 +1384,132 @@ class MonitoringStorageKimiaController extends Controller
 
         return null;
     }
+
+    /**
+     * Cetak QR Code / 1D Barcode langsung ke Printer Thermal Server (TSPL / ESC-POS),
+     * disamakan dengan mekanisme cetakCode pada Blending Awal di Portal Produksi.
+     */
+    public function cetakCode(Request $request, $id)
+    {
+        try {
+            $sample = MonitoringStorageSample::with('master.productionBatch')->find($id);
+
+            if (!$sample || !$sample->master) {
+                return response()->json([
+                    'status'  => 'error',
+                    'message' => 'Data Monitoring Storage tidak ditemukan.',
+                ], 404);
+            }
+
+            if (!config('printer.enabled')) {
+                return response()->json([
+                    'status'  => 'error',
+                    'message' => 'Fitur printer thermal sedang dinonaktifkan di .env.',
+                ], 400);
+            }
+
+            $master = $sample->master;
+            $pb = $master->productionBatch;
+
+            $type = strtolower((string) $request->input('type', 'kimia'));
+            $isMikro = in_array($type, ['mikro', 'sm', 'monitoring_storage_mikro'], true);
+            $is1DBarcode = ($type === 'barcode' || strtolower((string) $request->input('code_type', 'qr')) === 'barcode');
+
+            $poNumber = $pb->po_number ?? '-';
+            $date = $pb->date ?? now()->format('Y-m-d');
+            $poCompact = strlen($poNumber) === 7
+                ? substr($poNumber, 0, 4) . sprintf('%02d', (int) substr($poNumber, 4))
+                : $poNumber;
+
+            if ($isMikro) {
+                $qrData = "MONITORING-STORAGE-MIKRO/{$poNumber}/{$date}/{$sample->id}";
+                $barcodeData = "SM{$poCompact}{$sample->id}";
+                $title = 'STORAGE MIKRO';
+            } else {
+                $qrData = "MONITORING-STORAGE-KIMIA/{$poNumber}/{$date}/{$sample->id}";
+                $barcodeData = "SK{$poCompact}{$sample->id}";
+                $title = 'STORAGE KIMIA';
+            }
+
+            $mode = config('printer.mode', 'windows');
+            $protocol = config('printer.protocol', 'tspl');
+            $printerName = config('printer.name', 'Thermal kassen');
+            $printerIp = config('printer.ip', '127.0.0.1');
+            $printerPort = (int) config('printer.port', 9100);
+
+            if ($mode === 'windows') {
+                $connector = new \Mike42\Escpos\PrintConnectors\WindowsPrintConnector($printerName);
+            } else {
+                $connector = new \Mike42\Escpos\PrintConnectors\NetworkPrintConnector($printerIp, $printerPort);
+            }
+
+            if ($protocol === 'tspl') {
+                $tspl = "SIZE 58 mm, 30 mm\r\n";
+                $tspl .= "GAP 3 mm, 0 mm\r\n";
+                $tspl .= "DIRECTION 1\r\n";
+                $tspl .= "CLS\r\n";
+
+                if ($is1DBarcode) {
+                    $tspl .= "BARCODE 40,20,\"128\",110,0,0,2,5,\"{$barcodeData}\"\r\n";
+                    $tspl .= "TEXT 120,145,\"4\",0,1,1,\"{$barcodeData}\"\r\n";
+                } else {
+                    $tspl .= "QRCODE 15,15,L,7,A,0,\"{$qrData}\"\r\n";
+                    $parts = explode('/', $qrData);
+                    $lines = [];
+                    if (count($parts) >= 4) {
+                        $lines[] = $isMikro ? 'STORAGE-MIKRO/' : 'STORAGE-KIMIA/';
+                        $lines[] = $parts[1] . '/';
+                        $lines[] = $parts[2] . '/';
+                        $lines[] = '#' . $parts[3] . ($sample->jenis_sampel ? ' ' . $sample->jenis_sampel : '');
+                        $lines[] = 'B:' . ($master->batch_range ?? '-') . ' ' . ($master->storage ?? '');
+                    } else {
+                        $lines = $parts;
+                    }
+                    $y = 15;
+                    foreach ($lines as $lineText) {
+                        $safeLine = str_replace('"', "'", (string) $lineText);
+                        $tspl .= "TEXT 210,{$y},\"3\",0,1,1,\"{$safeLine}\"\r\n";
+                        $y += 30;
+                    }
+                }
+                $tspl .= "PRINT 1,1\r\n";
+                $connector->write($tspl);
+                if (method_exists($connector, 'finalize')) {
+                    $connector->finalize();
+                } elseif (method_exists($connector, 'close')) {
+                    $connector->close();
+                }
+            } else {
+                $printer = new \Mike42\Escpos\Printer($connector);
+                $printer->setJustification(\Mike42\Escpos\Printer::JUSTIFY_CENTER);
+                $printer->text($title . "\n");
+
+                if ($is1DBarcode) {
+                    $printer->barcode($barcodeData, \Mike42\Escpos\Printer::BARCODE_CODE128);
+                    $printer->text($barcodeData . "\n");
+                } else {
+                    $printer->qrCode($qrData, \Mike42\Escpos\Printer::QR_ECLEVEL_L, 6);
+                    $printer->text($qrData . "\n");
+                }
+
+                $printer->feed(1);
+                $printer->close();
+            }
+
+            return response()->json([
+                'status'  => 'success',
+                'message' => 'Kode ' . $title . ' berhasil dikirim ke printer ' . ($mode === 'windows' ? $printerName : "{$printerIp}:{$printerPort}") . '.',
+            ]);
+        } catch (\Throwable $e) {
+            Log::error('Error printing thermal code monitoring storage: ' . $e->getMessage(), [
+                'id' => $id,
+                'trace' => $e->getTraceAsString(),
+            ]);
+
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Gagal terhubung ke printer (' . $e->getMessage() . '). Pastikan printer terhubung dan nama/IP benar.',
+            ], 500);
+        }
+    }
 }
