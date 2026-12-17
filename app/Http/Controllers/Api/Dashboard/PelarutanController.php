@@ -49,7 +49,7 @@ class PelarutanController extends Controller
                 'created_at'
             );
 
-        $filterMeta = DashboardDateFilter::apply($query, $request, 'created_at', '7d');
+        $filterMeta = DashboardDateFilter::apply($query, $request, 'created_at', 'today');
 
         if ($variant) {
             $query->whereHas('productionBatch', function ($sub) use ($variant) {
@@ -118,7 +118,7 @@ class PelarutanController extends Controller
             'pelarutan1' => $pelarutan1Data,
             'pelarutan2' => $pelarutan2Data,
             'meta'       => [
-                'range'      => $filterMeta['range'] ?? '7d',
+                'range'      => $filterMeta['range'] ?? 'today',
                 'start_date' => $filterMeta['start_date'] ?? null,
                 'end_date'   => $filterMeta['end_date'] ?? null,
                 'shift'      => $filterMeta['shift'] ?? null,
@@ -150,7 +150,7 @@ class PelarutanController extends Controller
             'pelarutan1' => $pelarutan1Dispositions,
             'pelarutan2' => $pelarutan2Dispositions,
             'meta'       => [
-                'range'             => $filterMeta['range'] ?? '7d',
+                'range'             => $filterMeta['range'] ?? 'today',
                 'start_date'        => $filterMeta['start_date'] ?? null,
                 'end_date'          => $filterMeta['end_date'] ?? null,
                 'shift'             => $filterMeta['shift'] ?? null,

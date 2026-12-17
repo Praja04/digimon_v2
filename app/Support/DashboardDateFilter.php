@@ -17,7 +17,7 @@ class DashboardDateFilter
      * - Senin–Jumat (& Minggu): 8 jam -> Shift 1 (06:00–14:00), Shift 2 (14:00–22:00), Shift 3 (22:00–06:00 +1 hari)
      * - Sabtu: 5 jam                  -> Shift 1 (06:00–11:00), Shift 2 (11:00–16:00), Shift 3 (16:00–21:00)
      */
-    public static function resolve(Request $request, string $defaultRange = '7d'): array
+    public static function resolve(Request $request, string $defaultRange = 'today'): array
     {
         $range = $request->input('range');
         $startInput = $request->input('start_date');
@@ -28,7 +28,7 @@ class DashboardDateFilter
             $range = ($startInput || $endInput) ? 'custom' : $defaultRange;
         }
 
-        if (!in_array($range, ['7d', '30d', 'custom', 'all'], true)) {
+        if (!in_array($range, ['today', '7d', '30d', 'custom', 'all'], true)) {
             $range = $defaultRange;
         }
 
@@ -46,7 +46,10 @@ class DashboardDateFilter
             ];
         }
 
-        if ($range === '7d') {
+        if ($range === 'today') {
+            $start = Carbon::today()->startOfDay();
+            $end = Carbon::today()->endOfDay();
+        } elseif ($range === '7d') {
             $start = Carbon::today()->subDays(6)->startOfDay();
             $end = Carbon::today()->endOfDay();
         } elseif ($range === '30d') {
@@ -159,7 +162,7 @@ class DashboardDateFilter
     /**
      * Terapkan filter range & shift ke Eloquent query.
      */
-    public static function apply(Builder $query, Request $request, string $column = 'created_at', string $defaultRange = '7d'): array
+    public static function apply(Builder $query, Request $request, string $column = 'created_at', string $defaultRange = 'today'): array
     {
         $resolved = self::resolve($request, $defaultRange);
 

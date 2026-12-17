@@ -121,18 +121,19 @@
                                     <p class="text-muted mb-0 small">Pilih rentang waktu (7 hari, 30 hari, atau Custom + Shift) dan Variant</p>
                                 </div>
                                 <div class="badge bg-soft-primary text-primary px-3 py-2" id="active-filter-badge">
-                                    <i class="ri-calendar-check-line me-1"></i>7 Hari Terakhir
+                                    <i class="ri-calendar-check-line me-1"></i>Hari Ini
                                 </div>
                             </div>
                         </div>
                         <div class="card-body pt-3">
                             <div class="row g-3 align-items-end">
-                                <div class="col-md-4 col-lg-3">
+                                <div class="col-md-5 col-lg-4">
                                     <label class="form-label fw-semibold small">
                                         <i class="ri-time-line me-1"></i>Rentang Waktu
                                     </label>
                                     <div class="btn-group w-100 range-btn-group" role="group">
-                                        <button type="button" class="btn btn-outline-primary btn-sm range-btn active" data-range="7d">7 Hari</button>
+                                        <button type="button" class="btn btn-outline-primary btn-sm range-btn active" data-range="today">Hari Ini</button>
+                                        <button type="button" class="btn btn-outline-primary btn-sm range-btn" data-range="7d">7 Hari</button>
                                         <button type="button" class="btn btn-outline-primary btn-sm range-btn" data-range="30d">30 Hari</button>
                                         <button type="button" class="btn btn-outline-primary btn-sm range-btn" data-range="custom">Custom</button>
                                     </div>
@@ -296,11 +297,32 @@
             const $withoutDispBadge = document.getElementById("without-disp-badge");
             const $totalRecordsBadge = document.getElementById("total-records-badge");
 
-            let selectedRange = "7d";
+            let selectedRange = "today";
             let chartDisposition = null;
             let paramCharts = {};
             let activeAbortController = null;
             let requestSeq = 0;
+
+            function getLocalToday() {
+                const now = new Date();
+                const y = now.getFullYear();
+                const m = String(now.getMonth() + 1).padStart(2, "0");
+                const d = String(now.getDate()).padStart(2, "0");
+                return `${y}-${m}-${d}`;
+            }
+
+            function destroyAllCharts() {
+                if (chartDisposition) {
+                    try { chartDisposition.destroy(); } catch (e) {}
+                    chartDisposition = null;
+                }
+                Object.keys(paramCharts).forEach(key => {
+                    if (paramCharts[key]) {
+                        try { paramCharts[key].destroy(); } catch (e) {}
+                        paramCharts[key] = null;
+                    }
+                });
+            }
 
             function showLoading(selector) {
                 const el = document.querySelector(selector);
@@ -332,7 +354,9 @@
             function updateFilterBadge(meta) {
                 if (!meta) return;
                 let text = "";
-                if (meta.range === "7d") {
+                if (meta.range === "today") {
+                    text = `Hari Ini (${meta.start_date})`;
+                } else if (meta.range === "7d") {
                     text = `7 Hari Terakhir (${meta.start_date} s/d ${meta.end_date})`;
                 } else if (meta.range === "30d") {
                     text = `30 Hari Terakhir (${meta.start_date} s/d ${meta.end_date})`;
@@ -703,6 +727,9 @@
                 if (activeAbortController) {
                     activeAbortController.abort();
                 }
+                destroyAllCharts();
+                $totalRecordsBadge.innerHTML = '<i class="ri-loader-4-line spin me-1"></i>Loading...';
+                $withoutDispBadge.classList.add("d-none");
                 activeAbortController = new AbortController();
                 const seq = ++requestSeq;
                 await Promise.all([
@@ -722,10 +749,11 @@
                     if (selectedRange === "custom") {
                         customFields.forEach(el => el.classList.remove("d-none"));
                         if (!$start.value) {
-                            const today = new Date().toISOString().split("T")[0];
+                            const today = getLocalToday();
                             $start.value = today;
                             $end.value = today;
                         }
+                        loadAll();
                     } else {
                         customFields.forEach(el => el.classList.add("d-none"));
                         $shift.value = "";
@@ -744,9 +772,9 @@
             });
 
             $btnReset.addEventListener("click", async function() {
-                selectedRange = "7d";
+                selectedRange = "today";
                 document.querySelectorAll(".range-btn").forEach(b => b.classList.remove("active"));
-                document.querySelector('.range-btn[data-range="7d"]').classList.add("active");
+                document.querySelector('.range-btn[data-range="today"]').classList.add("active");
                 document.querySelectorAll(".custom-filter-field").forEach(el => el.classList.add("d-none"));
                 $start.value = "";
                 $end.value = "";

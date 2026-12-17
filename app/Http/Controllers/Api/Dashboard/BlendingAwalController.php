@@ -25,7 +25,7 @@ class BlendingAwalController extends Controller
             $q->whereNull('revisi')->orWhere('revisi', 0);
         });
 
-        $filterMeta = DashboardDateFilter::apply($query, $request, 'created_at', '7d');
+        $filterMeta = DashboardDateFilter::apply($query, $request, 'created_at', 'today');
 
         if ($variant) {
             $query->whereHas('productionBatch', function ($q) use ($variant) {
@@ -81,7 +81,7 @@ class BlendingAwalController extends Controller
         return response()->json([
             'blending_awal' => $this->transformData($blendingAwal)->values(),
             'meta'          => [
-                'range'         => $filterMeta['range'] ?? '7d',
+                'range'         => $filterMeta['range'] ?? 'today',
                 'start_date'    => $filterMeta['start_date'] ?? null,
                 'end_date'      => $filterMeta['end_date'] ?? null,
                 'shift'         => $filterMeta['shift'] ?? null,
@@ -106,7 +106,7 @@ class BlendingAwalController extends Controller
             'total_records'       => $blendingAwal->count(),
             'without_disposition' => $blendingAwal->count() - $withDisposition->count(),
             'meta'                => [
-                'range'      => $filterMeta['range'] ?? '7d',
+                'range'      => $filterMeta['range'] ?? 'today',
                 'start_date' => $filterMeta['start_date'] ?? null,
                 'end_date'   => $filterMeta['end_date'] ?? null,
                 'shift'      => $filterMeta['shift'] ?? null,
