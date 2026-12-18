@@ -83,6 +83,10 @@
                                             </th>
 
                                             <th>
+                                                NIK
+                                            </th>
+
+                                            <th>
                                                 Email
                                             </th>
 
@@ -180,6 +184,43 @@
 
                             <small class="text-danger errorName"></small>
 
+                        </div>
+
+                        {{-- NIK KARYAWAN --}}
+                        <div class="mb-3">
+
+                            <label
+                                for="nik"
+                                class="form-label"
+                            >
+                                NIK Karyawan
+                            </label>
+
+                            <input
+                                type="text"
+                                id="nik"
+                                name="nik"
+                                class="form-control"
+                                maxlength="50"
+                                autocomplete="off"
+                            >
+
+                            <small class="text-danger errorNik"></small>
+
+                        </div>
+
+                        {{-- DEPARTEMEN & BAGIAN --}}
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="departemen" class="form-label">Departemen</label>
+                                <input type="text" id="departemen" name="departemen" class="form-control" maxlength="150" placeholder="Contoh: Quality Control (QC)">
+                                <small class="text-danger errorDepartemen"></small>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="bagian" class="form-label">Bagian</label>
+                                <input type="text" id="bagian" name="bagian" class="form-control" maxlength="150" placeholder="Contoh: QC RM / QC Lab">
+                                <small class="text-danger errorBagian"></small>
+                            </div>
                         </div>
 
                         {{-- EMAIL --}}
@@ -506,6 +547,10 @@
                         name: 'name'
                     },
                     {
+                        data: 'nik',
+                        name: 'nik'
+                    },
+                    {
                         data: 'email',
                         name: 'email'
                     },
@@ -544,6 +589,9 @@
              */
             function clearValidationErrors() {
                 $('#name').removeClass('is-invalid');
+                $('#nik').removeClass('is-invalid');
+                $('#departemen').removeClass('is-invalid');
+                $('#bagian').removeClass('is-invalid');
                 $('#email').removeClass('is-invalid');
                 $('#password').removeClass('is-invalid');
                 $('#password_confirmation').removeClass('is-invalid');
@@ -551,6 +599,9 @@
                 $('#photo').removeClass('is-invalid');
 
                 $('.errorName').html('');
+                $('.errorNik').html('');
+                $('.errorDepartemen').html('');
+                $('.errorBagian').html('');
                 $('.errorEmail').html('');
                 $('.errorPassword').html('');
                 $('.errorPasswordConfirmation').html('');
@@ -696,6 +747,9 @@
 
                         $('#id').val(user.id ?? '');
                         $('#name').val(user.name ?? '');
+                        $('#nik').val(user.nik ?? '');
+                        $('#departemen').val(user.departemen ?? '');
+                        $('#bagian').val(user.bagian ?? '');
                         $('#email').val(user.email ?? '');
                         $('#role').val(user.role ?? '').trigger('change');
 
@@ -900,6 +954,13 @@
 
                                 $('.errorName')
                                     .html(errors.name.join('<br>'));
+                            }
+
+                            if (errors.nik) {
+                                $('#nik').addClass('is-invalid');
+
+                                $('.errorNik')
+                                    .html(errors.nik.join('<br>'));
                             }
 
                             if (errors.email) {

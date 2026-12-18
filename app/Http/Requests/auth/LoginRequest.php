@@ -14,7 +14,7 @@ class LoginRequest extends FormRequest
     public function rules()
     {
         return [
-            'email' => 'required|email|exists:users,email',
+            'email' => 'required|string|max:255',
             'password' => 'required|min:8',
         ];
     }
@@ -22,7 +22,7 @@ class LoginRequest extends FormRequest
     public function attributes()
     {
         return [
-            'email' => 'Email',
+            'email' => 'Email / NIK',
             'password' => 'Kata sandi',
         ];
     }

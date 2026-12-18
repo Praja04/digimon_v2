@@ -36,6 +36,26 @@ class UsersRequest extends FormRequest
                 'max:255',
             ],
 
+            'nik' => [
+                'nullable',
+                'string',
+                'max:50',
+                Rule::unique('users', 'nik')
+                    ->ignore($userId),
+            ],
+
+            'departemen' => [
+                'nullable',
+                'string',
+                'max:150',
+            ],
+
+            'bagian' => [
+                'nullable',
+                'string',
+                'max:150',
+            ],
+
             'email' => [
                 'required',
                 'email',
@@ -79,6 +99,9 @@ class UsersRequest extends FormRequest
         return [
             'name.required' => 'Nama lengkap wajib diisi.',
             'name.max' => 'Nama lengkap maksimal 255 karakter.',
+
+            'nik.max' => 'NIK maksimal 50 karakter.',
+            'nik.unique' => 'NIK sudah digunakan pengguna lain.',
 
             'email.required' => 'Email wajib diisi.',
             'email.email' => 'Format email tidak valid.',

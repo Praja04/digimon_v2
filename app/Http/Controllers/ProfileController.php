@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
 class ProfileController extends Controller
 {
@@ -17,34 +18,57 @@ class ProfileController extends Controller
     public function update(Request $request)
     {
         try {
+            $user = User::findOrFail(auth()->id());
+
             $validated = Validator::make(
                 $request->all(),
                 [
-                    'name'   => 'required|string|max:255',
-                    'email' => 'required|string|email|max:255',
+                    'name'  => 'required|string|max:255',
+                    'nik'   => [
+                        'nullable',
+                        'string',
+                        'max:50',
+                        Rule::unique('users', 'nik')->ignore($user->id),
+                    ],
+                    'departemen' => 'nullable|string|max:150',
+                    'bagian'     => 'nullable|string|max:150',
+                    'email' => [
+                        'required',
+                        'string',
+                        'email',
+                        'max:255',
+                        Rule::unique('users', 'email')->ignore($user->id),
+                    ],
                 ],
-                [],
                 [
-                    'name'   => 'Nama',
-                    'email' => 'Email',
+                    'nik.unique'   => 'NIK sudah digunakan akun lain.',
+                    'email.unique' => 'Email sudah digunakan akun lain.',
+                ],
+                [
+                    'name'       => 'Nama',
+                    'nik'        => 'NIK',
+                    'departemen' => 'Departemen',
+                    'bagian'     => 'Bagian',
+                    'email'      => 'Email',
                 ]
             );
 
             if ($validated->fails()) {
                 return response()->json(['errors' => $validated->errors()], 422);
             } else {
-                $user = User::findOrFail($request->id);
-
                 $data = [
-                    'name'   => $request->name,
-                    'email' => $request->email,
+                    'name'       => trim((string) $request->name),
+                    'nik'        => $request->filled('nik') ? trim((string) $request->nik) : null,
+                    'departemen' => $request->filled('departemen') ? trim((string) $request->departemen) : null,
+                    'bagian'     => $request->filled('bagian') ? trim((string) $request->bagian) : null,
+                    'email'      => trim((string) $request->email),
                 ];
 
                 $user->update($data);
 
                 return response()->json([
                     'status'  => 'success',
-                    'message' => 'Data berhasil disimpan.',
+                    'message' => 'Data profile berhasil disimpan.',
                 ], 200);
             }
         } catch (\Exception $e) {
