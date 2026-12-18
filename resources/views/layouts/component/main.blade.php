@@ -38,6 +38,30 @@
     <!-- custom Css-->
     <link href="{{ asset('assets') }}/css/custom.min.css" rel="stylesheet" type="text/css" />
 
+    <!-- Pastikan footer selalu berada di bawah konten (tidak menumpuk/menutupi tabel saat scroll atau zoom) -->
+    <style>
+        .main-content {
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+        .main-content > .page-content {
+            flex: 1 0 auto;
+            min-width: 0;
+            padding-bottom: 1.5rem;
+        }
+        .main-content > .footer {
+            position: static !important;
+            left: auto !important;
+            right: auto !important;
+            bottom: auto !important;
+            width: 100%;
+            height: auto;
+            min-height: 60px;
+            margin-top: auto;
+        }
+    </style>
+
     <!-- Sweet Alerts -->
     <link href="{{ asset('assets') }}/libs/sweetalert2/sweetalert2.min.css" rel="stylesheet" type="text/css" />
     <script src="{{ asset('assets') }}/libs/sweetalert2/sweetalert2.min.js"></script>
