@@ -50,16 +50,26 @@ class LoginController extends Controller
 
     public function login(LoginRequest $request)
     {
-        $credentials = $request->only('email', 'password');
-        $user = User::where('email', $credentials['email'])->first();
+        $loginInput = trim((string) $request->input('email'));
+        $password = (string) $request->input('password');
 
-        if ($user && Hash::check($credentials['password'], $user->password)) {
-            Auth::loginUsingId($user->id);
-            return response()->json(['redirect' => route('homepage.index')]);
-        } else {
+        $user = User::where('email', $loginInput)
+            ->orWhere('nik', $loginInput)
+            ->first();
+
+        if (!$user) {
             return response()->json(['errors' => [
-                'password' => ['Kata sandi salah.']
+                'email' => ['Email atau NIK tidak terdaftar.']
             ]], 422);
         }
+
+        if (Hash::check($password, $user->password)) {
+            Auth::loginUsingId($user->id);
+            return response()->json(['redirect' => route('homepage.index')]);
+        }
+
+        return response()->json(['errors' => [
+            'password' => ['Kata sandi salah.']
+        ]], 422);
     }
 }

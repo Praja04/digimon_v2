@@ -11,9 +11,9 @@
             <div class="mt-4">
                 <form id="loginForm">
                     <div class="mb-3">
-                        <label for="email" class="form-label">Email <span style="color:red">*</span></label>
+                        <label for="email" class="form-label">Email / NIK <span style="color:red">*</span></label>
                         <input type="text" class="form-control" id="email" name="email"
-                            placeholder="Masukan email">
+                            placeholder="Masukan email atau NIK karyawan">
                         <small class="text-danger errorEmail mt-2"></small>
                     </div>
 

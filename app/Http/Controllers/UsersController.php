@@ -25,6 +25,9 @@ class UsersController extends Controller
 
             return DataTables::of($users)
                 ->addIndexColumn()
+                ->editColumn('nik', function (User $user): string {
+                    return $user->nik ? e($user->nik) : '-';
+                })
 
                 /*
                  * Kolom foto.
@@ -116,6 +119,9 @@ class UsersController extends Controller
             }
 
             $user->name = trim($request->name);
+            $user->nik = $request->filled('nik') ? trim($request->nik) : null;
+            $user->departemen = $request->filled('departemen') ? trim($request->departemen) : null;
+            $user->bagian = $request->filled('bagian') ? trim($request->bagian) : null;
             $user->email = trim($request->email);
             $user->role = $request->role;
 
@@ -169,6 +175,9 @@ class UsersController extends Controller
                 'data' => [
                     'id' => $user->id,
                     'name' => $user->name,
+                    'nik' => $user->nik,
+                    'departemen' => $user->departemen,
+                    'bagian' => $user->bagian,
                     'email' => $user->email,
                     'role' => $user->getRawOriginal('role'),
                     'photo' => $this->getUserPhotoUrl($user),
@@ -206,6 +215,9 @@ class UsersController extends Controller
                 'data' => [
                     'id' => $user->id,
                     'name' => $user->name,
+                    'nik' => $user->nik,
+                    'departemen' => $user->departemen,
+                    'bagian' => $user->bagian,
                     'email' => $user->email,
                     'role' => $user->getRawOriginal('role'),
                     'photo' => $this->getUserPhotoUrl($user),

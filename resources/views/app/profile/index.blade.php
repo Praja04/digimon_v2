@@ -2,12 +2,75 @@
 @section('title', 'Profile')
 @section('styles')
     <style>
+        .profile-simple-wrapper {
+            min-height: calc(100vh - 210px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px 12px;
+        }
+
+        .profile-simple-card {
+            width: 100%;
+            max-width: 620px;
+            background: #ffffff;
+            border-radius: 14px;
+            box-shadow: 0 8px 30px rgba(15, 23, 42, 0.08);
+            overflow: visible;
+            border: 1px solid #eef2f6;
+        }
+
+        .profile-simple-banner {
+            background: linear-gradient(135deg, #4b6575 0%, #2b3248 100%);
+            border-top-left-radius: 14px;
+            border-top-right-radius: 14px;
+            padding: 34px 24px 72px;
+            text-align: center;
+            position: relative;
+        }
+
+        .profile-simple-banner h3 {
+            color: #ffffff;
+            font-weight: 700;
+            font-size: 1.45rem;
+            margin-bottom: 8px;
+        }
+
+        .profile-role-pill {
+            display: inline-block;
+            background: #ffffff;
+            color: #1e293b;
+            font-size: 0.78rem;
+            font-weight: 700;
+            padding: 3px 14px;
+            border-radius: 6px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+        }
+
+        .profile-avatar-float {
+            position: relative;
+            width: 112px;
+            height: 112px;
+            margin: -56px auto 12px;
+            z-index: 2;
+        }
+
+        .profile-avatar-float img {
+            width: 112px;
+            height: 112px;
+            object-fit: cover;
+            border-radius: 50%;
+            border: 4px solid #ffffff;
+            box-shadow: 0 6px 18px rgba(15, 23, 42, 0.18);
+            background: #f8fafc;
+        }
+
         .profile-img-overlay {
             position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
+            top: 4px;
+            left: 4px;
+            width: 104px;
+            height: 104px;
             background: rgba(0, 0, 0, 0.45);
             display: flex;
             align-items: center;
@@ -15,184 +78,277 @@
             opacity: 0;
             transition: opacity 0.2s ease;
             cursor: pointer;
+            border-radius: 50%;
         }
 
-        .profile-user:hover .profile-img-overlay {
+        .profile-avatar-float:hover .profile-img-overlay {
             opacity: 1;
+        }
+
+        .profile-camera-btn {
+            position: absolute;
+            bottom: 4px;
+            right: 4px;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            background: #405189;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            border: 2px solid #ffffff;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+            margin: 0;
+        }
+
+        .profile-simple-body {
+            padding: 10px 44px 36px;
+        }
+
+        .profile-info-row {
+            display: flex;
+            align-items: center;
+            padding: 15px 4px;
+            border-bottom: 1px solid #f1f5f9;
+            font-size: 0.96rem;
+        }
+
+        .profile-info-row:last-of-type {
+            border-bottom: none;
+        }
+
+        .profile-info-label {
+            width: 36%;
+            color: #64748b;
+            font-weight: 500;
+        }
+
+        .profile-info-value {
+            width: 64%;
+            color: #0f172a;
+            font-weight: 600;
+            word-break: break-word;
+        }
+
+        .profile-action-row {
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+            margin-top: 26px;
+            flex-wrap: wrap;
+        }
+
+        .btn-change-pw {
+            border: 1px solid #e5a99c;
+            color: #d9735b;
+            background: #ffffff;
+            font-weight: 600;
+            padding: 9px 18px;
+            border-radius: 6px;
+            font-size: 0.88rem;
+            transition: all 0.15s ease;
+        }
+
+        .btn-change-pw:hover {
+            background: #fef2f2;
+            color: #c2410c;
+            border-color: #d9735b;
+        }
+
+        .btn-edit-profile {
+            background: #4b49ac;
+            border: 1px solid #4b49ac;
+            color: #ffffff;
+            font-weight: 600;
+            padding: 9px 22px;
+            border-radius: 6px;
+            font-size: 0.88rem;
+            transition: all 0.15s ease;
+        }
+
+        .btn-edit-profile:hover {
+            background: #3f3d96;
+            border-color: #3f3d96;
+            color: #ffffff;
+        }
+
+        @media (max-width: 576px) {
+            .profile-simple-body {
+                padding: 10px 20px 28px;
+            }
+            .profile-action-row {
+                justify-content: center;
+            }
         }
     </style>
 @endsection
+
 @section('content')
     <div class="page-content">
         <div class="container-fluid">
-            <!-- start page title -->
-            <div class="row">
-                <div class="col-12">
-                    <div class="page-title-box d-sm-flex align-items-center justify-content-between">
-                        <h4 class="mb-sm-0">@yield('title')</h4>
-
-                        <div class="page-title-right">
-                            <ol class="breadcrumb m-0">
-                                <li class="breadcrumb-item"><a href="javascript: void(0);">Menu</a></li>
-                                <li class="breadcrumb-item active">@yield('title')</li>
-                            </ol>
-                        </div>
-
+            <div class="profile-simple-wrapper">
+                <div class="profile-simple-card">
+                    {{-- Dark Gradient Top Banner --}}
+                    <div class="profile-simple-banner">
+                        <h3>{{ auth()->user()->name }}</h3>
+                        <span class="profile-role-pill">{{ auth()->user()->role }}</span>
                     </div>
-                </div>
-            </div>
-            <!-- end page title -->
 
+                    {{-- Centered Overlapping Avatar --}}
+                    <div class="profile-avatar-float">
+                        <img src="{{ auth()->user()->image ? Storage::url('users/' . auth()->user()->image) : asset('assets/images/users/user-dummy-img.jpg') }}"
+                            id="profile-img-preview" alt="Profile Avatar">
 
-            <div class="position-relative mx-n4 mt-n4">
-                <div class="profile-wid-bg profile-setting-img">
-                    <img src="{{ asset('assets') }}/images/banner/banner_5.png" class="profile-wid-img" alt="">
-                </div>
-            </div>
+                        @if (auth()->user()->image)
+                            <div class="profile-img-overlay" id="btnDeleteImage" title="Hapus Foto Profil">
+                                <i class="ri-delete-bin-fill text-white" style="font-size: 20px;"></i>
+                            </div>
+                        @endif
 
-            <div class="row">
-                <div class="col-xxl-3">
-                    <div class="card mt-n5">
-                        <div class="card-body p-4">
-                            <div class="text-center">
-                                <div class="profile-user position-relative d-inline-block mx-auto mb-4">
-                                    <img src="{{ auth()->user()->image ? Storage::url('users/' . auth()->user()->image) : asset('assets/images/users/user-dummy-img.jpg') }}"
-                                        class="rounded-circle avatar-xl img-thumbnail user-profile-image shadow"
-                                        id="profile-img-preview" alt="user-profile-image">
+                        <label for="profile-img-file-input" class="profile-camera-btn" title="Ganti Foto Profil">
+                            <i class="ri-camera-fill" style="font-size: 13px;"></i>
+                        </label>
+                        <input id="profile-img-file-input" type="file" name="image" accept="image/*" style="display: none;">
+                    </div>
 
-                                    @if (auth()->user()->image)
-                                        <div class="profile-img-overlay rounded-circle" id="btnDeleteImage">
-                                            <i class="ri-delete-bin-fill text-white" style="font-size: 20px;"></i>
-                                        </div>
-                                    @endif
-
-                                    <div class="position-absolute" style="bottom: 4px; right: 4px;">
-                                        <label for="profile-img-file-input"
-                                            class="avatar-title rounded-circle bg-primary text-white shadow mb-0 d-flex align-items-center justify-content-center"
-                                            style="width: 28px; height: 28px; cursor: pointer; border: 2px solid #fff;">
-                                            <i class="ri-camera-fill" style="font-size: 13px;"></i>
-                                        </label>
-                                        <input id="profile-img-file-input" type="file" name="image"
-                                            class="profile-img-file-input" accept="image/*" style="display: none;">
-                                    </div>
-                                </div>
-                                <h5 class="fs-16 mb-1">{{ auth()->user()->name }}</h5>
-                                <p class="text-muted mb-0">{{ auth()->user()->role }}</p>
+                    {{-- Clean Profile Details --}}
+                    <div class="profile-simple-body">
+                        <div class="profile-info-row">
+                            <div class="profile-info-label">Email:</div>
+                            <div class="profile-info-value">{{ auth()->user()->email }}</div>
+                        </div>
+                        <div class="profile-info-row">
+                            <div class="profile-info-label">NIK:</div>
+                            <div class="profile-info-value">
+                                @if (auth()->user()->nik)
+                                    {{ auth()->user()->nik }}
+                                @else
+                                    <span class="text-muted fw-normal fst-italic">-</span>
+                                @endif
                             </div>
                         </div>
-                    </div>
-                    <!--end card-->
-
-                </div>
-                <!--end col-->
-                <div class="col-xxl-9">
-                    <div class="card mt-xxl-n5">
-                        <div class="card-header">
-                            <ul class="nav nav-tabs-custom rounded card-header-tabs border-bottom-0" role="tablist">
-                                <li class="nav-item">
-                                    <a class="nav-link active" data-bs-toggle="tab" href="#personalDetails" role="tab">
-                                        <i class="fas fa-home"></i> Detail Profile
-                                    </a>
-                                </li>
-                                <li class="nav-item">
-                                    <a class="nav-link" data-bs-toggle="tab" href="#changePassword" role="tab">
-                                        <i class="far fa-user"></i> Ubah Password
-                                    </a>
-                                </li>
-                            </ul>
-                        </div>
-                        <div class="card-body p-4">
-                            <div class="tab-content">
-                                <div class="tab-pane active" id="personalDetails" role="tabpanel">
-                                    <form id="formProfile">
-                                        <div class="row">
-                                            <div class="col-lg-12">
-                                                <div class="mb-3">
-                                                    <input type="hidden" name="id" value="{{ auth()->user()->id }}">
-                                                    <label for="name" class="form-label">Nama Lengkap <span
-                                                            style="color: red">*</span></label>
-                                                    <input type="text" class="form-control" id="name" name="name"
-                                                        value="{{ auth()->user()->name }}">
-                                                    <small class="text-danger errorName"></small>
-                                                </div>
-                                            </div>
-                                            <!--end col-->
-                                            <div class="col-lg-12">
-                                                <div class="mb-3">
-                                                    <label for="email" class="form-label">Email <span
-                                                            style="color: red">*</span></label>
-                                                    <input type="email" class="form-control" id="email" name="email"
-                                                        value="{{ auth()->user()->email }}">
-                                                    <small class="text-danger errorEmail"></small>
-                                                </div>
-                                            </div>
-                                            <!--end col-->
-                                            <div class="col-lg-12">
-                                                <div class="hstack gap-2 justify-content-end">
-                                                    <button type="submit" id="btnProfile"
-                                                        class="btn btn-primary">Perbarui</button>
-                                                </div>
-                                            </div>
-                                            <!--end col-->
-                                        </div>
-                                        <!--end row-->
-                                    </form>
-                                </div>
-                                <!--end tab-pane-->
-                                <div class="tab-pane" id="changePassword" role="tabpanel">
-                                    <form id="formPassword">
-                                        <div class="row g-2">
-                                            <div class="col-lg-4">
-                                                <div>
-                                                    <input type="hidden" name="id" id="id"
-                                                        value="{{ auth()->user()->id }}">
-                                                    <label for="old_password" class="form-label">Kata Sandi Lama <span
-                                                            style="color: red">*</span></label>
-                                                    <input type="password" class="form-control" id="old_password"
-                                                        name="old_password" placeholder="Masukkan kata sandi lama">
-                                                    <small class="text-danger errorOldPassword"></small>
-                                                </div>
-                                            </div>
-                                            <!--end col-->
-                                            <div class="col-lg-4">
-                                                <div>
-                                                    <label for="password" class="form-label">Kata Sandi Baru <span
-                                                            style="color: red">*</span></label>
-                                                    <input type="password" class="form-control" id="password"
-                                                        name="password" placeholder="Masukkan kata sandi baru">
-                                                    <small class="text-danger errorPassword"></small>
-                                                </div>
-                                            </div>
-                                            <!--end col-->
-                                            <div class="col-lg-4">
-                                                <div>
-                                                    <label for="password_confirmation" class="form-label">Konfirmasi Kata
-                                                        Sandi <span style="color: red">*</span></label>
-                                                    <input type="password" class="form-control"
-                                                        id="password_confirmation" name="password_confirmation"
-                                                        placeholder="Masukkan konfirmasi kata sandi">
-                                                    <small class="text-danger errorPasswordConfirmation"></small>
-                                                </div>
-                                            </div>
-                                            <!--end col-->
-                                            <div class="col-lg-12">
-                                                <div class="text-end">
-                                                    <button type="submit" id="btnPassword"
-                                                        class="btn btn-primary">Perbarui</button>
-                                                </div>
-                                            </div>
-                                            <!--end col-->
-                                        </div>
-                                        <!--end row-->
-                                    </form>
-                                </div>
+                        <div class="profile-info-row">
+                            <div class="profile-info-label">Departemen:</div>
+                            <div class="profile-info-value">
+                                @if (auth()->user()->departemen)
+                                    {{ auth()->user()->departemen }}
+                                @else
+                                    <span class="text-muted fw-normal fst-italic">-</span>
+                                @endif
                             </div>
                         </div>
+                        <div class="profile-info-row">
+                            <div class="profile-info-label">Bagian:</div>
+                            <div class="profile-info-value">
+                                @if (auth()->user()->bagian)
+                                    {{ auth()->user()->bagian }}
+                                @else
+                                    <span class="text-muted fw-normal fst-italic">-</span>
+                                @endif
+                            </div>
+                        </div>
+
+                        <div class="profile-action-row">
+                            <button type="button" class="btn btn-change-pw" data-bs-toggle="modal" data-bs-target="#modalChangePassword">
+                                <i class="ri-key-2-line me-1"></i> Change Password
+                            </button>
+                            <button type="button" class="btn btn-edit-profile" data-bs-toggle="modal" data-bs-target="#modalEditProfile">
+                                <i class="ri-user-settings-line me-1"></i> Edit Profile
+                            </button>
+                        </div>
                     </div>
                 </div>
-                <!--end col-->
             </div>
-            <!--end row-->
+        </div>
+    </div>
+
+    {{-- Modal Edit Profile --}}
+    <div class="modal fade" id="modalEditProfile" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">Edit Profile</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <form id="formProfile">
+                    <div class="modal-body">
+                        <input type="hidden" name="id" value="{{ auth()->user()->id }}">
+                        <div class="mb-3">
+                            <label for="name" class="form-label fw-semibold">Nama Lengkap <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="name" name="name" value="{{ auth()->user()->name }}">
+                            <small class="text-danger errorName"></small>
+                        </div>
+                        <div class="mb-3">
+                            <label for="nik" class="form-label fw-semibold">NIK</label>
+                            <input type="text" class="form-control" id="nik" name="nik" maxlength="50"
+                                value="{{ auth()->user()->nik }}">
+                            <small class="text-danger errorNik"></small>
+                        </div>
+                        <div class="mb-3">
+                            <label for="departemen" class="form-label fw-semibold">Departemen</label>
+                            <input type="text" class="form-control" id="departemen" name="departemen" maxlength="150"
+                                value="{{ auth()->user()->departemen }}" placeholder="Contoh: Quality Control (QC)">
+                            <small class="text-danger errorDepartemen"></small>
+                        </div>
+                        <div class="mb-3">
+                            <label for="bagian" class="form-label fw-semibold">Bagian</label>
+                            <input type="text" class="form-control" id="bagian" name="bagian" maxlength="150"
+                                value="{{ auth()->user()->bagian }}" placeholder="Contoh: QC RM / QC Lab">
+                            <small class="text-danger errorBagian"></small>
+                        </div>
+                        <div class="mb-0">
+                            <label for="email" class="form-label fw-semibold">Email <span class="text-danger">*</span></label>
+                            <input type="email" class="form-control" id="email" name="email" value="{{ auth()->user()->email }}">
+                            <small class="text-danger errorEmail"></small>
+                        </div>
+                    </div>
+                    <div class="modal-footer bg-light py-2">
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" id="btnProfile" class="btn btn-edit-profile py-2 px-3">Simpan</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    {{-- Modal Change Password --}}
+    <div class="modal fade" id="modalChangePassword" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">Change Password</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <form id="formPassword">
+                    <div class="modal-body">
+                        <input type="hidden" name="id" value="{{ auth()->user()->id }}">
+                        <div class="mb-3">
+                            <label for="old_password" class="form-label fw-semibold">Kata Sandi Lama <span class="text-danger">*</span></label>
+                            <input type="password" class="form-control" id="old_password" name="old_password"
+                                placeholder="Masukkan kata sandi lama">
+                            <small class="text-danger errorOldPassword"></small>
+                        </div>
+                        <div class="mb-3">
+                            <label for="password" class="form-label fw-semibold">Kata Sandi Baru <span class="text-danger">*</span></label>
+                            <input type="password" class="form-control" id="password" name="password"
+                                placeholder="Masukkan kata sandi baru">
+                            <small class="text-danger errorPassword"></small>
+                        </div>
+                        <div class="mb-0">
+                            <label for="password_confirmation" class="form-label fw-semibold">Konfirmasi Kata Sandi <span class="text-danger">*</span></label>
+                            <input type="password" class="form-control" id="password_confirmation"
+                                name="password_confirmation" placeholder="Masukkan konfirmasi kata sandi">
+                            <small class="text-danger errorPasswordConfirmation"></small>
+                        </div>
+                    </div>
+                    <div class="modal-footer bg-light py-2">
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" id="btnPassword" class="btn btn-primary py-2 px-3">Perbarui Password</button>
+                    </div>
+                </form>
+            </div>
         </div>
     </div>
 @endsection
@@ -216,10 +372,7 @@
                     processData: false,
                     contentType: false,
                     beforeSend: function() {
-                        $('#btnProfile').prop('disabled', true).html(
-                            'Proses...'
-                        );
-
+                        $('#btnProfile').prop('disabled', true).html('Proses...');
                         $('#formProfile .form-control').removeClass('is-invalid');
                         $('#formProfile .text-danger').html('');
                     },
@@ -227,7 +380,7 @@
                         $('#btnProfile').prop('disabled', false).text('Simpan');
                     },
                     success: function(response) {
-                        $('#formProfile').trigger("reset");
+                        $('#modalEditProfile').modal('hide');
                         Swal.fire({
                             icon: 'success',
                             title: 'Sukses',
@@ -243,6 +396,18 @@
                                 $('#name').addClass('is-invalid');
                                 $('#formProfile .errorName').html(errors.name.join('<br>'));
                             }
+                            if (errors.nik) {
+                                $('#nik').addClass('is-invalid');
+                                $('#formProfile .errorNik').html(errors.nik.join('<br>'));
+                            }
+                            if (errors.departemen) {
+                                $('#departemen').addClass('is-invalid');
+                                $('#formProfile .errorDepartemen').html(errors.departemen.join('<br>'));
+                            }
+                            if (errors.bagian) {
+                                $('#bagian').addClass('is-invalid');
+                                $('#formProfile .errorBagian').html(errors.bagian.join('<br>'));
+                            }
                             if (errors.email) {
                                 $('#email').addClass('is-invalid');
                                 $('#formProfile .errorEmail').html(errors.email.join('<br>'));
@@ -255,8 +420,8 @@
                             });
                         }
                     }
-                })
-            })
+                });
+            });
 
             $('#formPassword').submit(function(e) {
                 e.preventDefault();
@@ -266,18 +431,16 @@
                     type: "POST",
                     dataType: 'json',
                     beforeSend: function() {
-                        $('#btnPassword').prop('disabled', true).html(
-                            'Proses...'
-                        );
-
+                        $('#btnPassword').prop('disabled', true).html('Proses...');
                         $('#formPassword .form-control').removeClass('is-invalid');
                         $('#formPassword .text-danger').html('');
                     },
                     complete: function() {
-                        $('#btnPassword').prop('disabled', false).text('Simpan');
+                        $('#btnPassword').prop('disabled', false).text('Perbarui Password');
                     },
                     success: function(response) {
-                        $('#formPassword').trigger("reset");
+                        $('#formPassword').trigger('reset');
+                        $('#modalChangePassword').modal('hide');
                         Swal.fire({
                             icon: 'success',
                             title: 'Sukses',
@@ -291,18 +454,15 @@
                             let errors = xhr.responseJSON.errors;
                             if (errors.old_password) {
                                 $('#old_password').addClass('is-invalid');
-                                $('#formPassword .errorOldPassword').html(errors.old_password
-                                    .join('<br>'));
+                                $('#formPassword .errorOldPassword').html(errors.old_password.join('<br>'));
                             }
                             if (errors.password) {
                                 $('#password').addClass('is-invalid');
-                                $('#formPassword .errorPassword').html(errors.password.join(
-                                    '<br>'));
+                                $('#formPassword .errorPassword').html(errors.password.join('<br>'));
                             }
                             if (errors.password_confirmation) {
                                 $('#password_confirmation').addClass('is-invalid');
-                                $('#formPassword .errorPasswordConfirmation').html(errors
-                                    .password_confirmation.join('<br>'));
+                                $('#formPassword .errorPasswordConfirmation').html(errors.password_confirmation.join('<br>'));
                             }
                         } else {
                             Swal.fire({
@@ -312,8 +472,8 @@
                             });
                         }
                     }
-                })
-            })
+                });
+            });
 
             $('#profile-img-file-input').change(function() {
                 var file = this.files[0];
@@ -350,8 +510,7 @@
                                 Swal.fire({
                                     icon: 'error',
                                     title: 'Kesalahan',
-                                    text: errors.image ? errors.image[0] :
-                                        'Terjadi kesalahan.',
+                                    text: errors.image ? errors.image[0] : 'Terjadi kesalahan.',
                                 });
                             } else {
                                 Swal.fire({
@@ -387,7 +546,6 @@
                                 $('#profile-img-preview').attr('src',
                                     "{{ asset('assets/images/users/user-dummy-img.jpg') }}"
                                 );
-                                $('#btnDeleteImage').closest('.avatar-xs').remove();
                                 Swal.fire({
                                     icon: 'success',
                                     title: 'Sukses',
