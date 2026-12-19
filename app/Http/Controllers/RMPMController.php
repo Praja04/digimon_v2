@@ -184,9 +184,14 @@ class RMPMController extends Controller
                     return $this->resolveRmStatus($item)['label'];
                 })
 
+                ->addColumn('disposisi_tracking', function ($item) {
+                    return $this->resolveRmDisposisiTracking($item);
+                })
+
                 ->rawColumns([
                     'action',
                     'status',
+                    'disposisi_tracking',
                     'qr_code',
                 ])
 
@@ -278,6 +283,111 @@ class RMPMController extends Controller
         }
 
         return ['key' => 'proses', 'label' => '⌛ Proses'];
+    }
+
+    /**
+     * Bangun tampilan tracking & detail disposisi per tahap analisa (Incoming, STA, Monitoring, Long Term).
+     */
+    private function resolveRmDisposisiTracking(IdentitasRM $item): string
+    {
+        $badgeClassFor = function (?string $disposisi): string {
+            $d = strtolower(trim((string) $disposisi));
+            if (str_contains($d, 'release') || str_contains($d, 'terima') || $d === 'ok') {
+                return 'bg-success-subtle text-success border border-success-subtle';
+            }
+            if (str_contains($d, 'reject') || str_contains($d, 'tolak')) {
+                return 'bg-danger-subtle text-danger border border-danger-subtle';
+            }
+            if (str_contains($d, 'hold') || str_contains($d, 'resampling') || str_contains($d, 'adjust')) {
+                return 'bg-warning-subtle text-warning border border-warning-subtle';
+            }
+            return 'bg-primary-subtle text-primary border border-primary-subtle';
+        };
+
+        $stages = [];
+        $stageLabels = [
+            'incoming'   => 'Incoming',
+            'sta'        => 'STA',
+            'monitoring' => 'Monitoring',
+        ];
+
+        foreach ($stageLabels as $key => $label) {
+            $tx = $item->transaksiAnalisa
+                ->where('kategori', $key)
+                ->sortByDesc('updated_at')
+                ->first();
+
+            if ($tx && !empty($tx->disposisi)) {
+                $stages[] = [
+                    'stage'     => $label,
+                    'disposisi' => $tx->disposisi,
+                    'group'     => $tx->group,
+                    'is_draft'  => ($tx->status === 'draft'),
+                    'by'        => $tx->creator?->name,
+                    'at'        => $tx->updated_at?->format('d/m H:i'),
+                ];
+            }
+        }
+
+        $longTerm = $item->analisaLongTerm->sortByDesc('updated_at')->first();
+        if ($longTerm && !empty($longTerm->disposisi)) {
+            $stages[] = [
+                'stage'     => 'Long Term',
+                'disposisi' => $longTerm->disposisi,
+                'group'     => $longTerm->group,
+                'is_draft'  => ($longTerm->status === 'draft'),
+                'by'        => $longTerm->user?->name,
+                'at'        => $longTerm->updated_at?->format('d/m H:i'),
+            ];
+        }
+
+        if (empty($stages) && !empty($item->disposisi)) {
+            $stages[] = [
+                'stage'     => 'Utama',
+                'disposisi' => $item->disposisi,
+                'group'     => $item->group ?? null,
+                'is_draft'  => false,
+                'by'        => null,
+                'at'        => $item->updated_at?->format('d/m H:i'),
+            ];
+        }
+
+        if (empty($stages)) {
+            return '<span class="text-muted">-</span>';
+        }
+
+        $historyLines = [];
+        foreach ($item->analisaRmLoggers->sortBy('created_at') as $log) {
+            if (!empty($log->disposisi)) {
+                $who = $log->user_name ?? 'User';
+                $when = $log->created_at ? $log->created_at->format('d/m H:i') : '';
+                $cat = strtoupper((string) ($log->kategori ?? 'RM'));
+                $historyLines[] = "[{$when}] {$cat}: {$log->disposisi} ({$who})";
+            }
+        }
+        $tooltip = !empty($historyLines) ? implode('&#10;', array_map('e', $historyLines)) : '';
+
+        $html = '<div class="d-flex flex-column gap-1" style="min-width:155px;"' . ($tooltip ? ' title="' . $tooltip . '"' : '') . '>';
+        foreach ($stages as $st) {
+            $isRelease = strtolower(trim((string) $st['disposisi'])) === 'release';
+            $dispBadge = $isRelease
+                ? ''
+                : '<span class="badge ' . $badgeClassFor($st['disposisi']) . '" style="font-size:10.5px;">' . e($st['disposisi']) . '</span>';
+            $draftTag = $st['is_draft'] ? ' <span class="text-muted" style="font-size:10px;">(Draft)</span>' : '';
+            $meta = array_filter([$st['by'], $st['at']]);
+            $metaHtml = !empty($meta) ? '<div class="text-muted" style="font-size:10.5px; line-height:1.15;">' . e(implode(' • ', $meta)) . '</div>' : '';
+
+            $html .= '<div class="border rounded px-2 py-1 bg-white">'
+                . '<div class="d-flex align-items-center justify-content-between gap-1 flex-wrap">'
+                . '<span class="fw-semibold text-dark" style="font-size:11px;">' . e($st['stage']) . '</span>'
+                . $dispBadge . $draftTag
+                . '</div>'
+                . $metaHtml
+                . '</div>';
+        }
+        $html .= '</div>';
+
+        return $html;
     }
 
     /**

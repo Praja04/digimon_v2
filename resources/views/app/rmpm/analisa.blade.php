@@ -533,6 +533,35 @@
     </div>
 </div>
 
+<!-- Modal Kamera Uji Kristal -->
+<div class="modal fade" id="modalKristalCamera" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header bg-dark text-white py-2 px-3">
+                <h6 class="modal-title mb-0 text-white fw-bold">
+                    <i class="ri-camera-line me-1 text-info"></i> Kamera Uji Kristal
+                </h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body bg-black text-center p-2 position-relative">
+                <video id="kristalCameraVideo" autoplay playsinline muted style="width: 100%; max-height: 60vh; border-radius: 6px; object-fit: contain;"></video>
+                <canvas id="kristalCameraCanvas" class="d-none"></canvas>
+            </div>
+            <div class="modal-footer justify-content-between py-2 px-3">
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="btnSwitchKristalCamera">
+                    <i class="ri-camera-switch-line me-1"></i> Ganti Kamera
+                </button>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Batal</button>
+                    <button type="button" class="btn btn-primary btn-sm" id="btnCaptureKristalPhoto">
+                        <i class="ri-camera-lens-line me-1"></i> Ambil Foto
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- Modal Universal Lightbox Preview Foto -->
 <div class="modal fade" id="modalUniversalImagePreview" tabindex="-1" aria-hidden="true" style="background-color: rgba(0, 0, 0, 0.85); backdrop-filter: blur(4px);">
     <div class="modal-dialog modal-dialog-centered modal-xl" style="max-width: 920px;">
@@ -2839,7 +2868,11 @@
         });
 
         // Multi Photo Upload Handlers
-        $(document).on('change', '#inputMultiAttachment', handlePhotoSelection);
+        $(document).on('change', '#inputMultiAttachment, #inputCameraFallback', handlePhotoSelection);
+        $(document).on('click', '#btnOpenCamera', handleOpenKristalCamera);
+        $(document).on('click', '#btnSwitchKristalCamera', handleSwitchKristalCamera);
+        $(document).on('click', '#btnCaptureKristalPhoto', captureKristalPhoto);
+        $(document).on('hidden.bs.modal', '#modalKristalCamera', stopKristalCameraStream);
         $(document).on('click', '#btnClearPhotos', handleClearAllPhotos);
         $(document).on('click', '.btn-remove-new-photo', function() {
             const idx = $(this).data('index');
@@ -5568,6 +5601,10 @@
 
                                 <div class="input-group input-group-sm mb-2">
                                     <input type="file" class="form-control form-control-sm" id="inputMultiAttachment" accept="image/jpeg,image/png,image/jpg,image/webp" multiple>
+                                    <input type="file" class="d-none" id="inputCameraFallback" accept="image/*" capture="environment">
+                                    <button class="btn btn-primary" type="button" id="btnOpenCamera" title="Ambil foto dari kamera">
+                                        <i class="ri-camera-line me-1"></i> Kamera
+                                    </button>
                                     <button class="btn btn-outline-danger" type="button" id="btnClearPhotos" title="Hapus semua foto">
                                         <i class="ri-delete-bin-line me-1"></i> Hapus Semua
                                     </button>
@@ -7164,9 +7201,8 @@
     // ─────────────────────────────────────────────
     // MULTI-PHOTO UPLOAD & PREVIEW (MAX 5 FOTO)
     // ─────────────────────────────────────────────
-    function handlePhotoSelection(e) {
-        const files = Array.from(e.target.files);
-        if (!files.length) return;
+    function addPhotoFiles(files) {
+        if (!files || !files.length) return;
 
         const maxTotal = 5;
         let currentTotal = selectedFiles.length + existingPhotos.length;
@@ -7195,8 +7231,103 @@
         }
 
         $('#inputMultiAttachment').val('');
+        $('#inputCameraFallback').val('');
         renderPhotoPreviews();
         saveDraft();
+    }
+
+    function handlePhotoSelection(e) {
+        const files = Array.from(e.target.files || []);
+        addPhotoFiles(files);
+    }
+
+    let kristalCameraStream = null;
+    let kristalCameraFacingMode = 'environment';
+
+    function stopKristalCameraStream() {
+        if (kristalCameraStream) {
+            kristalCameraStream.getTracks().forEach(track => track.stop());
+            kristalCameraStream = null;
+        }
+        const video = document.getElementById('kristalCameraVideo');
+        if (video) video.srcObject = null;
+    }
+
+    async function startKristalCameraStream() {
+        stopKristalCameraStream();
+        const stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: kristalCameraFacingMode }, width: { ideal: 1280 }, height: { ideal: 720 } },
+            audio: false
+        });
+        kristalCameraStream = stream;
+        const video = document.getElementById('kristalCameraVideo');
+        if (video) {
+            video.srcObject = stream;
+            await video.play();
+        }
+    }
+
+    async function handleOpenKristalCamera() {
+        if ((selectedFiles.length + existingPhotos.length) >= 5) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Maksimal 5 Foto',
+                text: 'Anda sudah mencapai batas maksimal 5 foto lampiran.'
+            });
+            return;
+        }
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            // Fallback untuk perangkat mobile/tablet pada koneksi HTTP non-HTTPS
+            $('#inputCameraFallback').trigger('click');
+            return;
+        }
+
+        try {
+            await startKristalCameraStream();
+            const modalEl = document.getElementById('modalKristalCamera');
+            bootstrap.Modal.getOrCreateInstance(modalEl).show();
+        } catch (err) {
+            console.warn('getUserMedia fallback to file capture:', err);
+            $('#inputCameraFallback').trigger('click');
+        }
+    }
+
+    async function handleSwitchKristalCamera() {
+        kristalCameraFacingMode = (kristalCameraFacingMode === 'environment') ? 'user' : 'environment';
+        try {
+            await startKristalCameraStream();
+        } catch (err) {
+            Swal.fire({
+                icon: 'info',
+                title: 'Kamera Tidak Tersedia',
+                text: 'Perangkat hanya memiliki satu kamera aktif.'
+            });
+        }
+    }
+
+    function captureKristalPhoto() {
+        const video = document.getElementById('kristalCameraVideo');
+        const canvas = document.getElementById('kristalCameraCanvas');
+        if (!video || !canvas || !video.videoWidth) return;
+
+        const maxW = 1600;
+        const scale = Math.min(1, maxW / video.videoWidth);
+        canvas.width = Math.round(video.videoWidth * scale);
+        canvas.height = Math.round(video.videoHeight * scale);
+
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+        canvas.toBlob(function(blob) {
+            if (!blob) return;
+            const fileName = 'kristal_' + Date.now() + '.jpg';
+            const file = new File([blob], fileName, { type: 'image/jpeg' });
+            addPhotoFiles([file]);
+
+            const modalEl = document.getElementById('modalKristalCamera');
+            bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+        }, 'image/jpeg', 0.85);
     }
 
     function handleClearAllPhotos() {

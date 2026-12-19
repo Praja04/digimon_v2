@@ -346,6 +346,7 @@
         color: #fff;
     }
 </style>
+@include('app.partials.doc-fullscreen', ['part' => 'styles'])
 @endsection
 
 @section('content')
@@ -369,7 +370,7 @@
         </div>
 
         {{-- Control Bar --}}
-        <div class="card mb-3 shadow-sm border-0 no-print">
+        <div class="card mb-3 shadow-sm border-0 no-print doc-control-card">
             <div class="card-body p-3">
                 <div class="row align-items-center g-3">
                     <div class="col-lg-3 col-md-4">
@@ -412,6 +413,7 @@
                         <button type="button" class="btn btn-primary btn-sm" onclick="window.print()">
                             <i class="ri-printer-line me-1"></i> Print Form
                         </button>
+                        @include('app.partials.doc-fullscreen', ['part' => 'button'])
                         @endif
                         @php
                         $previousUrl = url()->previous();
@@ -431,6 +433,8 @@
                 </div>
             </div>
         </div>
+
+        @include('app.partials.doc-fullscreen', ['part' => 'exit'])
 
         @if(!$docData)
         <div class="alert alert-warning text-center py-4">
@@ -1129,4 +1133,5 @@
         });
     });
 </script>
+@include('app.partials.doc-fullscreen', ['part' => 'scripts'])
 @endsection

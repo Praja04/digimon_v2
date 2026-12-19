@@ -734,6 +734,13 @@ class LaporanKalkulasiSheetExport implements WithEvents, WithTitle
         $sheet->getStyle("F{$rSt}:H{$rSt}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
         $rSt++;
 
+        $sheet->setCellValue("E{$rSt}", 'Analisa');
+        $sheet->setCellValue("F{$rSt}", $docData['serah_terima']['jam_analisa'] ?? '-');
+        $sheet->setCellValue("G{$rSt}", $docData['serah_terima']['ttd_analisa'] ?? '-');
+        $sheet->setCellValue("H{$rSt}", $docData['serah_terima']['jumlah_sampling'] ?? '-');
+        $sheet->getStyle("F{$rSt}:H{$rSt}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+        $rSt++;
+
         $sheet->setCellValue("E{$rSt}", 'Disposisi');
         $sheet->mergeCells("E{$rSt}:F{$rSt}");
         $sheet->setCellValue("G{$rSt}", $docData['serah_terima']['disposisi'] ?? 'Belum Disposisi');

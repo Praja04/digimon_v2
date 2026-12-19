@@ -110,12 +110,18 @@ class KemasanController extends Controller
         }
 
         $kemasan->kotor = $request->kotor;
+        $kemasan->keterangan_kotor = $request->kotor === 'yes' ? $request->keterangan_kotor : null;
         $kemasan->rusak = $request->rusak;
+        $kemasan->keterangan_rusak = $request->rusak === 'yes' ? $request->keterangan_rusak : null;
         $kemasan->sesuai_std = $request->sesuai_std;
+        $kemasan->keterangan_sesuai_std = $request->sesuai_std === 'no' ? $request->keterangan_sesuai_std : null;
         $kemasan->lain_lain = $request->lain_lain;
         $kemasan->berair = $request->berair;
+        $kemasan->keterangan_berair = $request->berair === 'yes' ? $request->keterangan_berair : null;
         $kemasan->basah = $request->basah;
+        $kemasan->keterangan_basah = $request->basah === 'yes' ? $request->keterangan_basah : null;
         $kemasan->campuran = $request->campuran;
+        $kemasan->keterangan_campuran = $request->campuran === 'yes' ? $request->keterangan_campuran : null;
         $kemasan->save();
 
         return response()->json([
