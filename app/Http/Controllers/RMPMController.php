@@ -2334,35 +2334,81 @@ class RMPMController extends Controller
     public function resetDraft(Request $request, $id)
     {
         try {
-            // Delete all unfinalized/draft records for this identitas ID across short-term, long-term, and garam-gula
-            TransaksiAnalisaRM::where('id_identitas', $id)
-                ->where(function ($q) {
-                    $q->where('status', 'draft')
-                        ->orWhereNull('disposisi')
-                        ->orWhere('disposisi', '');
-                })
-                ->delete();
+            $type = strtolower(trim((string) $request->input('type', '')));
+            $kategori = strtolower(trim((string) $request->input('kategori', '')));
+            $isLongTerm = ($type === 'long-term' || $kategori === 'long-term');
+            $targetKat = $isLongTerm ? 'long-term' : ($kategori ?: ($type ?: null));
 
-            $draftLongTerms = AnalisaLongTerm::where('id_identitas', $id)
-                ->where(function ($q) {
-                    $q->where('status', 'draft')
-                        ->orWhereNull('disposisi')
-                        ->orWhere('disposisi', '');
-                })
-                ->get();
+            if ($isLongTerm) {
+                $draftLongTerms = AnalisaLongTerm::where('id_identitas', $id)
+                    ->where(function ($q) {
+                        $q->where('status', 'draft')
+                            ->orWhereNull('disposisi')
+                            ->orWhere('disposisi', '');
+                    })
+                    ->get();
 
-            foreach ($draftLongTerms as $dlt) {
-                AnalisaLongTermHistory::where('analisa_long_term_id', $dlt->id)->delete();
-                $dlt->delete();
+                foreach ($draftLongTerms as $dlt) {
+                    AnalisaLongTermHistory::where('analisa_long_term_id', $dlt->id)->delete();
+                    $dlt->delete();
+                }
+
+                AnalisaLongTermHistory::where('id_identitas', $id)
+                    ->where('action', 'Simpan Sementara')
+                    ->delete();
+            } elseif (in_array($kategori, ['incoming', 'sta', 'monitoring'], true)) {
+                TransaksiAnalisaRM::where('id_identitas', $id)
+                    ->where(function ($q) use ($kategori) {
+                        $q->where('kategori', $kategori);
+                        if ($kategori === 'incoming') {
+                            $q->orWhereNull('kategori');
+                        }
+                    })
+                    ->where(function ($q) {
+                        $q->where('status', 'draft')
+                            ->orWhereNull('disposisi')
+                            ->orWhere('disposisi', '');
+                    })
+                    ->delete();
+            } else {
+                TransaksiAnalisaRM::where('id_identitas', $id)
+                    ->where(function ($q) {
+                        $q->where('status', 'draft')
+                            ->orWhereNull('disposisi')
+                            ->orWhere('disposisi', '');
+                    })
+                    ->delete();
+
+                $draftLongTerms = AnalisaLongTerm::where('id_identitas', $id)
+                    ->where(function ($q) {
+                        $q->where('status', 'draft')
+                            ->orWhereNull('disposisi')
+                            ->orWhere('disposisi', '');
+                    })
+                    ->get();
+
+                foreach ($draftLongTerms as $dlt) {
+                    AnalisaLongTermHistory::where('analisa_long_term_id', $dlt->id)->delete();
+                    $dlt->delete();
+                }
+
+                AnalisaLongTermHistory::where('id_identitas', $id)
+                    ->where('action', 'Simpan Sementara')
+                    ->delete();
             }
 
-            AnalisaLongTermHistory::where('id_identitas', $id)
-                ->where('action', 'Simpan Sementara')
-                ->delete();
+            $this->logAnalisaActivity(
+                idIdentitas: (int) $id,
+                kategori: $targetKat ?? 'all',
+                action: 'Reset Draft',
+                keterangan: $targetKat
+                    ? 'Reset draft pada kategori ' . strtoupper($targetKat)
+                    : 'Reset seluruh draft analisa'
+            );
 
             return response()->json([
                 'status' => 'success',
-                'message' => 'Semua data simpan sementara (draft) berhasil di-reset.',
+                'message' => 'Draft sementara pada kategori ini berhasil di-reset.',
             ]);
         } catch (\Exception $e) {
             return response()->json([
