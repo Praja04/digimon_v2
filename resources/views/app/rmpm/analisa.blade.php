@@ -202,9 +202,6 @@
                                     <button type="button" class="btn btn-sm btn-outline-secondary btn-back-to-setup" title="Kembali ke setup jumlah sampel">
                                         <i class="ri-arrow-left-line me-1"></i> Setup
                                     </button>
-                                    <button type="button" class="btn btn-sm btn-outline-danger" id="btnReset">
-                                        <i class="ri-refresh-line me-1"></i> Reset
-                                    </button>
                                 </div>
                             </div>
 
@@ -286,13 +283,20 @@
 
                                 <div id="analisaAccordion"></div>
 
-                                <div class="mt-4 d-flex gap-2 justify-content-end flex-wrap" id="mainFormActions">
-                                    <button type="button" class="btn btn-warning px-3" id="btnSimpanDraft">
-                                        <i class="mdi mdi-content-save-edit-outline me-1"></i> Simpan Sementara
-                                    </button>
-                                    <button type="submit" class="btn btn-primary px-3" id="btnSimpan">
-                                        <i class="ri-save-line me-1"></i> Simpan Analisa
-                                    </button>
+                                <div class="mt-4 d-flex gap-2 justify-content-between align-items-center flex-wrap" id="mainFormActions">
+                                    <div>
+                                        <button type="button" class="btn btn-outline-danger px-3" id="btnReset" title="Reset draft kategori ini">
+                                            <i class="ri-refresh-line me-1"></i> Reset Draft
+                                        </button>
+                                    </div>
+                                    <div class="d-flex gap-2 flex-wrap ms-auto">
+                                        <button type="button" class="btn btn-warning px-3" id="btnSimpanDraft">
+                                            <i class="mdi mdi-content-save-edit-outline me-1"></i> Simpan Sementara
+                                        </button>
+                                        <button type="submit" class="btn btn-primary px-3" id="btnSimpan">
+                                            <i class="ri-save-line me-1"></i> Simpan Analisa
+                                        </button>
+                                    </div>
                                 </div>
                             </form>
                         </div>
@@ -395,6 +399,10 @@
                                                 @elseif (stripos($log->action, 'disposisi') !== false)
                                                     <span class="badge bg-primary">
                                                         <i class="ri-edit-2-line me-1"></i> {{ $log->action }}
+                                                    </span>
+                                                @elseif (stripos($log->action, 'reset') !== false)
+                                                    <span class="badge bg-danger">
+                                                        <i class="ri-refresh-line me-1"></i> {{ $log->action }}
                                                     </span>
                                                 @else
                                                     <span class="badge bg-warning text-dark">
