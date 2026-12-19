@@ -4271,17 +4271,18 @@
         }
         const targetType = currentType;
         const targetKategori = currentKategori;
+        const resetStorageKey = (targetType === 'long-term' ? 'long-term' : (targetKategori || targetType));
 
         Swal.fire({
             icon: 'question',
             title: 'Reset Form?',
-            text: 'Semua isian form dan draft sementara akan dikosongkan dan kembali ke pemilihan kategori.',
+            text: 'Isian form dan draft sementara pada kategori ini akan dikosongkan dan kembali ke pemilihan kategori.',
             showCancelButton: true,
             confirmButtonText: 'Ya, Reset',
             cancelButtonText: 'Batal',
         }).then(r => {
             if (r.isConfirmed) {
-                clearDraft();
+                clearDraft(resetStorageKey);
 
                 Swal.fire({
                     title: 'Mereset form...',
@@ -4299,7 +4300,7 @@
                         kategori: targetKategori,
                     },
                     complete: function() {
-                        clearDraft();
+                        clearDraft(resetStorageKey);
                         window.location.href = "{{ route('rmpm.analisa', $identitas->id) }}";
                     }
                 });
