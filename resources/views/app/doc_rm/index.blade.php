@@ -8,9 +8,10 @@
         border: 2px solid #000000;
         box-shadow: 0 4px 24px rgba(0, 0, 0, 0.08);
         border-radius: 8px;
-        padding: 24px;
+        padding: 14px 18px;
         position: relative;
-        margin-bottom: 35px;
+        max-width: 1180px;
+        margin: 0 auto 24px auto;
         color: #000000;
     }
 
@@ -20,26 +21,27 @@
     }
 
     .doc-title-main {
-        font-size: 1.75rem;
+        font-size: 1.45rem;
         font-weight: 800;
         letter-spacing: 0.5px;
         color: #000000;
         text-transform: uppercase;
         text-align: center;
-        margin-bottom: 18px;
+        margin-bottom: 10px;
     }
 
     /* Metadata Header Grid */
     .doc-meta-table {
         width: 100%;
-        margin-bottom: 18px;
+        margin-bottom: 8px;
         border-collapse: collapse;
         color: #000000;
     }
 
     .doc-meta-table td {
-        padding: 4px 8px;
-        font-size: 1.06rem;
+        padding: 2px 6px;
+        font-size: 11.5pt;
+        font-weight: 400;
         vertical-align: middle;
         color: #000000;
     }
@@ -59,15 +61,15 @@
     .doc-meta-grid {
         width: 100%;
         border-collapse: collapse;
-        font-size: 1.02rem;
-        margin-bottom: 18px;
+        font-size: 10.5pt;
+        margin-bottom: 10px;
         color: #000000;
     }
 
     .doc-meta-grid th,
     .doc-meta-grid td {
         border: 1px solid #000000;
-        padding: 5px 8px;
+        padding: 3px 7px;
         vertical-align: middle;
         color: #000000;
     }
@@ -89,7 +91,9 @@
     .table-kalkulasi {
         width: 100%;
         border-collapse: collapse;
-        font-size: 1.06rem;
+        font-size: 11pt;
+        line-height: 1.2;
+        font-weight: 400;
         background: #ffffff;
         margin-bottom: 0;
         color: #000000;
@@ -98,7 +102,7 @@
     .table-kalkulasi th,
     .table-kalkulasi td {
         border: 1px solid #000000;
-        padding: 6px 9px;
+        padding: 3px 7px;
         vertical-align: middle;
         color: #000000;
     }
@@ -129,16 +133,18 @@
     .table-doc-excel {
         width: 100%;
         border-collapse: collapse;
-        font-size: 0.98rem;
+        font-size: 10pt;
+        line-height: 1.2;
+        font-weight: 400;
         background: #ffffff;
-        margin-bottom: 10px;
+        margin-bottom: 8px;
         color: #000000;
     }
 
     .table-doc-excel th,
     .table-doc-excel td {
         border: 1px solid #000000;
-        padding: 5px 7px;
+        padding: 3px 6px;
         vertical-align: middle;
         color: #000000;
     }
@@ -182,8 +188,8 @@
         color: #000000 !important;
         border: 1px solid #94a3b8 !important;
         border-radius: 4px;
-        padding: 4px 10px;
-        font-size: 1.05rem;
+        padding: 2px 8px;
+        font-size: 11pt;
         font-weight: 700;
         max-width: 220px;
         display: inline-block;
@@ -468,6 +474,7 @@
         color: #fff;
     }
 </style>
+@include('app.partials.doc-fullscreen', ['part' => 'styles'])
 @endsection
 
 @section('content')
@@ -491,7 +498,7 @@
         </div>
 
         {{-- Control Bar: Switch SPB & Export Actions --}}
-        <div class="card mb-3 shadow-sm border-0 no-print">
+        <div class="card mb-3 shadow-sm border-0 no-print doc-control-card">
             <div class="card-body p-3">
                 <div class="row align-items-center g-3">
                     <div class="col-lg-5 col-md-6">
@@ -525,10 +532,13 @@
                         <button type="button" class="btn btn-info btn-sm text-white" onclick="window.print()">
                             <i class="ri-printer-line me-1"></i> Cetak / Print
                         </button>
+                        @include('app.partials.doc-fullscreen', ['part' => 'button'])
                     </div>
                 </div>
             </div>
         </div>
+
+        @include('app.partials.doc-fullscreen', ['part' => 'exit'])
 
         {{-- Printable Document Sheet Area --}}
         @if($docData)
@@ -631,9 +641,8 @@
                                 <table class="table-kalkulasi">
                                     <thead>
                                         <tr>
-                                            <th colspan="2" style="width: 50%;">Parameter</th>
-                                            <th style="width: 25%;">Awal</th>
-                                            <th style="width: 25%;">Keterangan</th>
+                                            <th colspan="2" style="width: 80%;">Parameter</th>
+                                            <th style="width: 20%;">Awal</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -644,172 +653,151 @@
                                         $phStdLabel = $docData['ph_std_label'] ?? ($docData['is_gula_kelapa'] ? '5,30-6,50' : '5,50-6,50');
                                         @endphp
                                         <tr>
-                                            <td colspan="4" class="section-header">pH (STD : {{ $phStdLabel }})</td>
+                                            <td colspan="3" class="section-header">pH (STD : {{ $phStdLabel }})</td>
                                         </tr>
                                         <tr>
                                             <td colspan="2">Avg,</td>
                                             <td class="cell-center {{ ($docData['avg_ph'] !== null && ($docData['avg_ph'] < $phMinStd || $docData['avg_ph'] > $phMaxStd)) ? 'bg-yellow-highlight' : '' }}">
                                                 {{ $docData['avg_ph'] !== null ? number_format($docData['avg_ph'], 2, ',', '.') : '-' }}
                                             </td>
-                                            <td></td>
                                         </tr>
                                         <tr>
                                             <td colspan="2">Min,</td>
                                             <td class="cell-center {{ ($docData['min_ph'] !== null && $docData['min_ph'] < $phMinStd) ? 'bg-yellow-highlight' : '' }}">
                                                 {{ $docData['min_ph'] !== null ? number_format($docData['min_ph'], 2, ',', '.') : '-' }}
                                             </td>
-                                            <td></td>
                                         </tr>
                                         <tr>
                                             <td colspan="2">Max,</td>
                                             <td class="cell-center {{ ($docData['max_ph'] !== null && $docData['max_ph'] > $phMaxStd) ? 'bg-yellow-highlight' : '' }}">
                                                 {{ $docData['max_ph'] !== null ? number_format($docData['max_ph'], 2, ',', '.') : '-' }}
                                             </td>
-                                            <td></td>
                                         </tr>
 
                                         @if($docData['is_gula_kelapa'])
                                         <tr>
-                                            <td rowspan="3" class="align-middle fw-semibold text-center" style="width: 25%;">%Qty Sample</td>
-                                            <td style="width: 25%;">pH Under {{ number_format($phMinStd, 2, ',', '.') }} (#)</td>
+                                            <td rowspan="3" class="align-middle fw-bold text-center" style="width: 22%;">%Qty Sample</td>
+                                            <td style="width: 58%;">pH Under {{ number_format($phMinStd, 2, ',', '.') }} (#)</td>
                                             <td class="cell-center {{ ($docData['pct_ph_under'] ?? 0) > 0 ? 'bg-yellow-highlight' : '' }}">
                                                 {{ number_format($docData['pct_ph_under'] ?? 0, 0) }}%
                                             </td>
-                                            <td></td>
                                         </tr>
                                         <tr>
                                             <td>pH Sesuai Standar ({{ number_format($phMinStd, 2, ',', '.') }} - {{ number_format($phMaxStd, 2, ',', '.') }}) (#)</td>
                                             <td class="cell-center {{ ($docData['pct_ph_inspec'] ?? 0) > 0 ? 'bg-green-highlight' : '' }}">
                                                 {{ number_format($docData['pct_ph_inspec'] ?? 0, 0) }}%
                                             </td>
-                                            <td></td>
                                         </tr>
                                         <tr>
                                             <td>pH Over {{ number_format($phMaxStd, 2, ',', '.') }} (#)</td>
                                             <td class="cell-center {{ ($docData['pct_ph_over'] ?? 0) > 0 ? 'bg-yellow-highlight' : '' }}">
                                                 {{ number_format($docData['pct_ph_over'] ?? 0, 0) }}%
                                             </td>
-                                            <td></td>
                                         </tr>
                                         @else
                                         <tr>
-                                            <td rowspan="4" class="align-middle fw-semibold text-center" style="width: 25%;">%Qty Sample</td>
-                                            <td style="width: 25%;">pH Under {{ number_format($phMinStd, 2, ',', '.') }} (#)</td>
+                                            <td rowspan="4" class="align-middle fw-bold text-center" style="width: 22%;">%Qty Sample</td>
+                                            <td style="width: 58%;">pH Under {{ number_format($phMinStd, 2, ',', '.') }} (#)</td>
                                             <td class="cell-center {{ ($docData['pct_ph_under'] ?? 0) > 0 ? 'bg-yellow-highlight' : '' }}">
                                                 {{ number_format($docData['pct_ph_under'] ?? 0, 0) }}%
                                             </td>
-                                            <td></td>
                                         </tr>
                                         <tr>
                                             <td>pH Sesuai Standar ({{ number_format($phMinStd, 2, ',', '.') }} - {{ number_format($phMaxStd, 2, ',', '.') }}) (#)</td>
                                             <td class="cell-center {{ ($docData['pct_ph_inspec'] ?? 0) > 0 ? 'bg-green-highlight' : '' }}">
                                                 {{ number_format($docData['pct_ph_inspec'] ?? 0, 0) }}%
                                             </td>
-                                            <td></td>
                                         </tr>
                                         <tr>
                                             <td>pH Over {{ number_format($phMaxStd, 2, ',', '.') }}-{{ number_format($phMaxStd + 0.50, 2, ',', '.') }} (#)</td>
                                             <td class="cell-center {{ ($docData['pct_ph_over_65_70'] ?? 0) > 0 ? 'bg-yellow-highlight' : '' }}">
                                                 {{ number_format($docData['pct_ph_over_65_70'] ?? 0, 0) }}%
                                             </td>
-                                            <td></td>
                                         </tr>
                                         <tr>
                                             <td>pH Over {{ number_format($phMaxStd + 0.50, 2, ',', '.') }} (#)</td>
                                             <td class="cell-center {{ ($docData['pct_ph_over_70'] ?? 0) > 0 ? 'bg-yellow-highlight' : '' }}">
                                                 {{ number_format($docData['pct_ph_over_70'] ?? 0, 0) }}%
                                             </td>
-                                            <td></td>
                                         </tr>
                                         @endif
 
                                         {{-- Section: Brix --}}
                                         <tr>
-                                            <td colspan="4" class="section-header">Brix (STD : {{ $docData['brix_std_label'] ?? 'Min, 8,7' }})</td>
+                                            <td colspan="3" class="section-header">Brix (STD : {{ $docData['brix_std_label'] ?? 'Min, 8,7' }})</td>
                                         </tr>
                                         <tr>
                                             <td colspan="2">Avg,</td>
                                             <td class="cell-center {{ ($docData['avg_brix'] !== null && $docData['avg_brix'] < ($docData['brix_min_std'] ?? 8.7)) ? 'bg-yellow-highlight' : '' }}">
                                                 {{ $docData['avg_brix'] !== null ? number_format($docData['avg_brix'], 1, ',', '.') : '-' }}
                                             </td>
-                                            <td></td>
                                         </tr>
                                         <tr>
                                             <td colspan="2">Min,</td>
                                             <td class="cell-center {{ ($docData['min_brix'] !== null && $docData['min_brix'] < ($docData['brix_min_std'] ?? 8.7)) ? 'bg-yellow-highlight' : '' }}">
                                                 {{ $docData['min_brix'] !== null ? number_format($docData['min_brix'], 1, ',', '.') : '-' }}
                                             </td>
-                                            <td></td>
                                         </tr>
                                         <tr>
                                             <td colspan="2">Max,</td>
                                             <td class="cell-center">
                                                 {{ $docData['max_brix'] !== null ? number_format($docData['max_brix'], 1, ',', '.') : '-' }}
                                             </td>
-                                            <td></td>
                                         </tr>
                                         <tr>
-                                            <td rowspan="2" class="align-middle fw-semibold text-center" style="width: 25%;">%Qty Sample</td>
-                                            <td style="width: 25%;">Brix Sesuai Standar (&gt;= {{ number_format($docData['brix_min_std'] ?? 8.7, 1, ',', '.') }}) (#)</td>
+                                            <td rowspan="2" class="align-middle fw-bold text-center" style="width: 22%;">%Qty Sample</td>
+                                            <td style="width: 58%;">Brix Sesuai Standar (&gt;= {{ number_format($docData['brix_min_std'] ?? 8.7, 1, ',', '.') }}) (#)</td>
                                             <td class="cell-center {{ ($docData['pct_brix_inspec'] ?? 0) > 0 ? 'bg-green-highlight' : '' }}">
                                                 {{ number_format($docData['pct_brix_inspec'] ?? 0, 0) }}%
                                             </td>
-                                            <td></td>
                                         </tr>
                                         <tr>
                                             <td>Brix Under {{ number_format($docData['brix_min_std'] ?? 8.7, 1, ',', '.') }} (#)</td>
                                             <td class="cell-center {{ ($docData['pct_brix_under'] ?? 0) > 0 ? 'bg-yellow-highlight' : '' }}">
                                                 {{ number_format($docData['pct_brix_under'] ?? 0, 0) }}%
                                             </td>
-                                            <td></td>
                                         </tr>
 
                                         {{-- Section: %Kotoran --}}
                                         <tr>
-                                            <td colspan="4" class="section-header">%Kotoran (STD : {{ $docData['kot_std_label'] ?? 'Max, 10% w/w' }})</td>
+                                            <td colspan="3" class="section-header">%Kotoran (STD : {{ $docData['kot_std_label'] ?? 'Max, 10% w/w' }})</td>
                                         </tr>
                                         <tr>
                                             <td colspan="2">Avg,</td>
                                             <td class="cell-center {{ ($docData['avg_kotoran'] !== null && $docData['avg_kotoran'] > ($docData['kot_max_std'] ?? 10.0)) ? 'bg-yellow-highlight' : '' }}">
                                                 {{ $docData['avg_kotoran'] !== null ? number_format($docData['avg_kotoran'], 2, ',', '.') : '-' }}
                                             </td>
-                                            <td></td>
                                         </tr>
                                         <tr>
                                             <td colspan="2">Min,</td>
                                             <td class="cell-center {{ ($docData['min_kotoran'] !== null && $docData['min_kotoran'] > ($docData['kot_max_std'] ?? 10.0)) ? 'bg-yellow-highlight' : '' }}">
                                                 {{ $docData['min_kotoran'] !== null ? number_format($docData['min_kotoran'], 2, ',', '.') : '-' }}
                                             </td>
-                                            <td></td>
                                         </tr>
                                         <tr>
                                             <td colspan="2">Max,</td>
                                             <td class="cell-center {{ ($docData['max_kotoran'] !== null && $docData['max_kotoran'] > ($docData['kot_max_std'] ?? 10.0)) ? 'bg-yellow-highlight' : '' }}">
                                                 {{ $docData['max_kotoran'] !== null ? number_format($docData['max_kotoran'], 2, ',', '.') : '-' }}
                                             </td>
-                                            <td></td>
                                         </tr>
                                         <tr>
-                                            <td rowspan="3" class="align-middle fw-semibold text-center" style="width: 25%;">%Qty Sample</td>
-                                            <td style="width: 25%;">Kotoran Sesuai Standar (&lt;= {{ $docData['kot_max_label'] ?? number_format($docData['kot_max_std'] ?? 10, 0, ',', '.') }}%) (#)</td>
+                                            <td rowspan="3" class="align-middle fw-bold text-center" style="width: 22%;">%Qty Sample</td>
+                                            <td style="width: 58%;">Kotoran Sesuai Standar (&lt;= {{ $docData['kot_max_label'] ?? number_format($docData['kot_max_std'] ?? 10, 0, ',', '.') }}%) (#)</td>
                                             <td class="cell-center {{ ($docData['pct_kot_inspec'] ?? 0) > 0 ? 'bg-green-highlight' : '' }}">
                                                 {{ number_format($docData['pct_kot_inspec'] ?? 0, 0) }}%
                                             </td>
-                                            <td></td>
                                         </tr>
                                         <tr>
                                             <td>%Qty Sample Kotoran Over {{ $docData['kot_max_label'] ?? number_format($docData['kot_max_std'] ?? 10, 0, ',', '.') }}-{{ $docData['kot_upper_label'] ?? '14' }}%(#)</td>
                                             <td class="cell-center {{ ($docData['pct_kot_10_14'] ?? 0) > 0 ? 'bg-yellow-highlight' : '' }}">
                                                 {{ number_format($docData['pct_kot_10_14'] ?? 0, 0) }}%
                                             </td>
-                                            <td></td>
                                         </tr>
                                         <tr>
                                             <td>%Qty Sample Kotoran Over {{ $docData['kot_upper_label'] ?? '14' }}%(#)</td>
                                             <td class="cell-center {{ ($docData['pct_kot_over_14'] ?? 0) > 0 ? 'bg-yellow-highlight' : '' }}">
                                                 {{ number_format($docData['pct_kot_over_14'] ?? 0, 0) }}%
                                             </td>
-                                            <td></td>
                                         </tr>
                                     </tbody>
                                 </table>
@@ -836,7 +824,7 @@
                                             <td class="cell-center {{ ($org['key'] === 'ok' && $org['pct'] > 0) ? 'bg-green-highlight' : '' }}">
                                                 {{ $org['pct'] }}%
                                             </td>
-                                            <td class="text-muted" style="font-size: 0.80rem;">{{ $org['ket'] }}</td>
+                                            <td class="text-muted" style="font-size: 10.5pt;">{{ $org['ket'] }}</td>
                                         </tr>
                                         @endforeach
 
@@ -889,14 +877,14 @@
                                             <td class="cell-center {{ ($docData['murni_pct'] ?? 0) > 0 ? 'bg-green-highlight' : '' }}">
                                                 {{ $docData['murni_pct'] ?? 0 }}%
                                             </td>
-                                            <td style="font-size: 0.80rem;">{{ $docData['ket_murni'] ?? 'Total poin organo dari no 1 & 3-6' }}</td>
+                                            <td style="font-size: 10.5pt;">{{ $docData['ket_murni'] ?? 'Total poin organo dari no 1 & 3-6' }}</td>
                                         </tr>
                                         <tr>
                                             <td>Campuran</td>
                                             <td class="cell-center {{ ($docData['campuran_pct'] ?? 0) > 0 ? 'bg-yellow-highlight' : '' }}">
                                                 {{ $docData['campuran_pct'] ?? 0 }}%
                                             </td>
-                                            <td style="font-size: 0.80rem;">{{ $docData['ket_campuran'] ?? 'Rasa campuran dan pahit' }}</td>
+                                            <td style="font-size: 10.5pt;">{{ $docData['ket_campuran'] ?? 'Rasa campuran dan pahit' }}</td>
                                         </tr>
                                     </tbody>
                                 </table>
@@ -1136,6 +1124,12 @@
                                             <td class="cell-center">{{ $docData['serah_terima']['ttd_sampling_2'] ?? ($docData['serah_terima']['ttd_resampling'] ?? '-') }}</td>
                                             <td class="cell-center">-</td>
                                         </tr>
+                                        <tr>
+                                            <td>Analisa</td>
+                                            <td class="cell-center">{{ $docData['serah_terima']['jam_analisa'] ?? '-' }}</td>
+                                            <td class="cell-center">{{ $docData['serah_terima']['ttd_analisa'] ?? '-' }}</td>
+                                            <td class="cell-center">{{ $docData['serah_terima']['jumlah_sampling'] ?? '-' }}</td>
+                                        </tr>
                                         @else
                                         <tr>
                                             <td>Sampling</td>
@@ -1148,6 +1142,12 @@
                                             <td class="cell-center">{{ $docData['serah_terima']['jam_sampling_2'] ?? ($docData['serah_terima']['jam_resampling'] ?? '-') }}</td>
                                             <td class="cell-center">{{ $docData['serah_terima']['ttd_sampling_2'] ?? ($docData['serah_terima']['ttd_resampling'] ?? '-') }}</td>
                                             <td class="cell-center">-</td>
+                                        </tr>
+                                        <tr>
+                                            <td>Analisa</td>
+                                            <td class="cell-center">{{ $docData['serah_terima']['jam_analisa'] ?? '-' }}</td>
+                                            <td class="cell-center">{{ $docData['serah_terima']['ttd_analisa'] ?? '-' }}</td>
+                                            <td class="cell-center">{{ $docData['serah_terima']['jumlah_sampling'] ?? '-' }}</td>
                                         </tr>
                                         @endif
                                         <tr style="background-color: #f8fafc;">
@@ -1350,4 +1350,5 @@
         });
     });
 </script>
+@include('app.partials.doc-fullscreen', ['part' => 'scripts'])
 @endsection

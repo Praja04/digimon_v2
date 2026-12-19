@@ -956,7 +956,7 @@
                                                 <th>Asal Bahan</th>
                                                 <th>Jumlah Kedatangan</th>
                                                 <th>Selesai Analisa</th>
-                                                <th>Keterangan</th>
+                                                <th>Disposisi</th>
                                                 <th>QR Code</th>
                                             </tr>
                                         </thead>
@@ -1202,17 +1202,11 @@
                     searchable: false
                 },
                 {
-                    // Kolom Keterangan — tampilkan teks jika ada, dash jika kosong
-                    data: 'keterangan',
-                    name: 'keterangan',
+                    // Kolom Disposisi — tracking & detail disposisi per tahap analisa
+                    data: 'disposisi_tracking',
+                    name: 'disposisi_tracking',
                     orderable: false,
-                    searchable: false,
-                    render: function(data) {
-                        if (!data) return '<span class="text-muted">-</span>';
-                        // Potong jika terlalu panjang, tampilkan tooltip untuk full text
-                        const short = data.length > 60 ? data.substring(0, 60) + '…' : data;
-                        return `<span title="${data.replace(/"/g, '&quot;')}" style="cursor:default;">${short}</span>`;
-                    }
+                    searchable: false
                 },
                 {
                     data: 'qr_code',

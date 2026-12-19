@@ -375,6 +375,8 @@ class DocRmController extends Controller
         $jamSampling = $konfirmasi?->waktu_kedatangan ? Carbon::parse($konfirmasi->waktu_kedatangan)->format('H:i') : '-';
         $jamSampling2 = $konfirmasi?->waktu_sampling_2 ? Carbon::parse($konfirmasi->waktu_sampling_2)->format('H:i') : '-';
         $ttdSampling2 = $konfirmasi?->waktu_sampling_2 ? ($konfirmasi?->sampling2By?->name ?? 'QC Field') : '-';
+        $jamAnalisa = $konfirmasi?->waktu_analisa ? Carbon::parse($konfirmasi->waktu_analisa)->format('H:i') : '-';
+        $ttdAnalisa = $konfirmasi?->waktu_analisa ? ($konfirmasi?->dianalisaBy?->name ?? 'QC Analis') : '-';
         $latestLongTerm = $identitas->analisaLongTerm->last();
         $disposisiVal = $identitas->disposisi
             ?: ($latestLongTerm?->disposisi
@@ -394,6 +396,8 @@ class DocRmController extends Controller
             'jam_resampling'  => $jamSampling2,
             'ttd_resampling'  => $ttdSampling2,
             'jumlah_resampling' => '-',
+            'jam_analisa'     => $jamAnalisa,
+            'ttd_analisa'     => $ttdAnalisa,
             'disposisi'       => $disposisiVal,
             'group'           => $groupVal,
         ];

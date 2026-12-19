@@ -2374,21 +2374,35 @@ $isSupervisor = in_array($userRoleNorm, ['supervisor', 'head of dapartement', 'h
                         ];
                         @endphp
                         @foreach ($modalFields as $field => $label)
-                        <div class="mb-3 d-flex justify-content-between align-items-center">
-                            <label class="form-label mb-0 fw-semibold">{{ $label }}</label>
-                            <div>
-                                <div class="form-check form-check-inline">
-                                    <input class="form-check-input" type="radio" name="{{ $field }}"
-                                        id="{{ $field }}_yes_edit" value="yes"
-                                        {{ optional($data_kemasan)->$field === 'yes' ? 'checked' : '' }}>
-                                    <label class="form-check-label" for="{{ $field }}_yes_edit">Iya</label>
+                        @php
+                        $val = optional($data_kemasan)->$field;
+                        $ketField = 'keterangan_' . $field;
+                        $ketVal = optional($data_kemasan)->$ketField;
+                        $showKet = ($field === 'sesuai_std') ? ($val === 'no') : ($val === 'yes');
+                        @endphp
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <label class="form-label mb-0 fw-semibold">{{ $label }}</label>
+                                <div>
+                                    <div class="form-check form-check-inline">
+                                        <input class="form-check-input" type="radio" name="{{ $field }}"
+                                            id="{{ $field }}_yes_edit" value="yes"
+                                            {{ $val === 'yes' ? 'checked' : '' }}>
+                                        <label class="form-check-label" for="{{ $field }}_yes_edit">Iya</label>
+                                    </div>
+                                    <div class="form-check form-check-inline">
+                                        <input class="form-check-input" type="radio" name="{{ $field }}"
+                                            id="{{ $field }}_no_edit" value="no"
+                                            {{ $val === 'no' ? 'checked' : '' }}>
+                                        <label class="form-check-label" for="{{ $field }}_no_edit">Tidak</label>
+                                    </div>
                                 </div>
-                                <div class="form-check form-check-inline">
-                                    <input class="form-check-input" type="radio" name="{{ $field }}"
-                                        id="{{ $field }}_no_edit" value="no"
-                                        {{ optional($data_kemasan)->$field === 'no' ? 'checked' : '' }}>
-                                    <label class="form-check-label" for="{{ $field }}_no_edit">Tidak</label>
-                                </div>
+                            </div>
+                            <div class="kemasan-ket-wrapper-edit mt-2" style="{{ $showKet ? '' : 'display:none;' }}">
+                                <label class="form-label small text-muted">Keterangan temuan / jumlah zak:</label>
+                                <input type="text" class="form-control form-control-sm"
+                                    name="keterangan_{{ $field }}" value="{{ $ketVal }}"
+                                    placeholder="Contoh: 2 zak sobek / kotor / tidak sesuai">
                             </div>
                         </div>
                         <hr class="my-2">
@@ -2940,6 +2954,18 @@ $isSupervisor = in_array($userRoleNorm, ['supervisor', 'head of dapartement', 'h
                 }
             });
 
+            $('#editKemasanForm input[type=radio]').on('change', function() {
+                const $parent = $(this).closest('.mb-3');
+                const $wrapper = $parent.find('.kemasan-ket-wrapper-edit');
+                const name = $(this).attr('name');
+                const isBad = (name === 'sesuai_std') ? ($(this).val() === 'no') : ($(this).val() === 'yes');
+                if (isBad) {
+                    $wrapper.show();
+                } else {
+                    $wrapper.hide().find('input').val('');
+                }
+            });
+
             // ── Generic sampling submit ──
             const samplingUrls = {
                 'form-kondisi-mobil': "{{ route('sampling-kondisi-mobil.store') }}",
@@ -3097,14 +3123,20 @@ $isSupervisor = in_array($userRoleNorm, ['supervisor', 'head of dapartement', 'h
                     type: 'POST',
                     url: "{{ route('sampling-kemasan.update') }}",
                     data: {
-                        id: $('[name="id_kemasan"]').val(),
-                        kotor: $('[name="kotor"]:checked').val(),
-                        rusak: $('[name="rusak"]:checked').val(),
-                        sesuai_std: $('[name="sesuai_std"]:checked').val(),
-                        lain_lain: $('[name="lain_lain"]').val(),
-                        berair: $('[name="berair"]:checked').val(),
-                        basah: $('[name="basah"]:checked').val(),
-                        campuran: $('[name="campuran"]:checked').val(),
+                        id: $('#editKemasanForm [name="id_kemasan"]').val(),
+                        kotor: $('#editKemasanForm [name="kotor"]:checked').val(),
+                        keterangan_kotor: $('#editKemasanForm [name="keterangan_kotor"]').val(),
+                        rusak: $('#editKemasanForm [name="rusak"]:checked').val(),
+                        keterangan_rusak: $('#editKemasanForm [name="keterangan_rusak"]').val(),
+                        sesuai_std: $('#editKemasanForm [name="sesuai_std"]:checked').val(),
+                        keterangan_sesuai_std: $('#editKemasanForm [name="keterangan_sesuai_std"]').val(),
+                        lain_lain: $('#editKemasanForm [name="lain_lain"]').val(),
+                        berair: $('#editKemasanForm [name="berair"]:checked').val(),
+                        keterangan_berair: $('#editKemasanForm [name="keterangan_berair"]').val(),
+                        basah: $('#editKemasanForm [name="basah"]:checked').val(),
+                        keterangan_basah: $('#editKemasanForm [name="keterangan_basah"]').val(),
+                        campuran: $('#editKemasanForm [name="campuran"]:checked').val(),
+                        keterangan_campuran: $('#editKemasanForm [name="keterangan_campuran"]').val(),
                     },
                     success: r => {
                         $('#editModalKemasan').modal('hide');
