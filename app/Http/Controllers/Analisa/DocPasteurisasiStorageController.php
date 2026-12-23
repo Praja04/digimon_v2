@@ -492,6 +492,10 @@ class DocPasteurisasiStorageController extends Controller
             'pic_sampling_2' => $savedDoc?->pic_serah_terima ?: '',
             'pic_analis' => $firstBlock['pic_analis'] ?? '',
             'pic_checker' => $savedDoc?->pic_checker ?: '',
+            'pic_sampling_1_ttd' => \App\Models\UserSignature::resolveUrlByName($savedDoc?->pic_sampling ?: ''),
+            'pic_sampling_2_ttd' => \App\Models\UserSignature::resolveUrlByName($savedDoc?->pic_serah_terima ?: ''),
+            'pic_analis_ttd' => \App\Models\UserSignature::resolveUrlByName($firstBlock['pic_analis'] ?? ''),
+            'pic_checker_ttd' => \App\Models\UserSignature::resolveUrlByName($savedDoc?->pic_checker ?: ''),
             'batch_blocks' => $batchBlocks,
             'doc_code' => 'FRM/QLB/04/104/006-01',
         ];

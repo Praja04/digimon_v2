@@ -1,0 +1,27 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        if (Schema::hasTable('notifications') && !Schema::hasColumn('notifications', 'sub_dept')) {
+            Schema::table('notifications', function (Blueprint $table) {
+                $table->string('sub_dept', 20)->nullable()->index()->after('process');
+            });
+        }
+    }
+
+    public function down(): void
+    {
+        if (Schema::hasTable('notifications') && Schema::hasColumn('notifications', 'sub_dept')) {
+            Schema::table('notifications', function (Blueprint $table) {
+                $table->dropIndex(['sub_dept']);
+                $table->dropColumn('sub_dept');
+            });
+        }
+    }
+};

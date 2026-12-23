@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Dashboard;
 
 use App\Http\Controllers\Controller;
 use App\Models\IdentitasRM;
+use App\Models\MasterJenisBahan;
 use App\Models\PackagingIncoming;
 use Illuminate\Http\Request;
 
@@ -26,7 +27,25 @@ class RMPMController extends Controller
             $defaultDate = $latestRmDate ? date('Y-m-d', strtotime($latestRmDate)) : $today;
         }
 
-        return view('dashboard.rm.index', compact('defaultDate'));
+        $masterJenis = MasterJenisBahan::where('status', true)
+            ->pluck('nama')
+            ->map(fn($v) => strtoupper(trim((string) $v)))
+            ->filter();
+
+        $dbJenis = IdentitasRM::select('jenis')
+            ->whereNotNull('jenis')
+            ->where('jenis', '!=', '')
+            ->distinct()
+            ->pluck('jenis')
+            ->map(fn($v) => strtoupper(trim((string) $v)))
+            ->filter();
+
+        $jenisBahanOptions = $masterJenis->merge($dbJenis)
+            ->unique()
+            ->sort()
+            ->values();
+
+        return view('dashboard.rm.index', compact('defaultDate', 'jenisBahanOptions'));
     }
 
     public function pm()

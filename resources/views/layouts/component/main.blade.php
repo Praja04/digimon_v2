@@ -284,32 +284,40 @@
                 // Load awal
                 loadNotifications();
 
-                // ===== REALTIME REVERB =====
+                // ===== REALTIME REVERB (TERPISAH PER SUB-DEPT) =====
                 if (window.Echo) {
-                    window.Echo.channel('disposition-channel')
-                        .listen('.ProcessOutsideDisposition', (e) => {
+                    const allowedNotifChannels = @json(
+                        collect(\App\Support\NotificationScope::userSubDepts(auth()->user()))
+                            ->map(fn($dept) => 'disposition-channel.' . $dept)
+                            ->values()
+                    );
 
-                            const Toast = Swal.mixin({
-                                toast: true,
-                                position: "top-end",
-                                showConfirmButton: false,
-                                timer: 4000
-                            });
+                    allowedNotifChannels.forEach(function(channelName) {
+                        window.Echo.channel(channelName)
+                            .listen('.ProcessOutsideDisposition', (e) => {
 
-                            Toast.fire({
-                                icon: "info",
-                                title: e.title || "Disposisi Baru"
-                            });
-
-                            if ('Notification' in window && Notification.permission === 'granted') {
-                                new Notification(e.title || 'Disposisi Baru', {
-                                    body: e.message || 'Terdapat disposisi baru.',
-                                    icon: '{{ asset('assets/images/icon-utility/kecap.png') }}'
+                                const Toast = Swal.mixin({
+                                    toast: true,
+                                    position: "top-end",
+                                    showConfirmButton: false,
+                                    timer: 4000
                                 });
-                            }
 
-                            loadNotifications();
-                        });
+                                Toast.fire({
+                                    icon: "info",
+                                    title: e.title || "Disposisi Baru"
+                                });
+
+                                if ('Notification' in window && Notification.permission === 'granted') {
+                                    new Notification(e.title || 'Disposisi Baru', {
+                                        body: e.message || 'Terdapat disposisi baru.',
+                                        icon: '{{ asset('assets/images/icon-utility/kecap.png') }}'
+                                    });
+                                }
+
+                                loadNotifications();
+                            });
+                    });
 
                     @if (auth()->user()->role === 'Foreman')
                         window.Echo.channel('foreman-notifications')

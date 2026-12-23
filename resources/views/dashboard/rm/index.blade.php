@@ -539,13 +539,12 @@
                     </div>
 
                     <div class="col-xl-3 col-md-6">
-                        <label class="form-label"><i class="ri-archive-line me-1"></i> Kategori Bahan Baku</label>
+                        <label class="form-label"><i class="ri-archive-line me-1"></i> Jenis Bahan</label>
                         <select class="form-select" id="materialTypeFilter">
-                            <option value="all" selected>Semua Kategori RM</option>
-                            <option value="gula">Gula (Kelapa & Tebu)</option>
-                            <option value="garam">Garam</option>
-                            <option value="cair">Bahan Cair (Glukosa/Fructose/dll)</option>
-                            <option value="kering">Bahan Kering & BTP</option>
+                            <option value="all" selected>Semua Jenis Bahan</option>
+                            @foreach($jenisBahanOptions ?? [] as $jenis)
+                                <option value="{{ $jenis }}">{{ $jenis }}</option>
+                            @endforeach
                         </select>
                     </div>
 
@@ -754,137 +753,267 @@
                 </div>
             </div>
 
-            <!-- Section: Diagram Monitoring Parameter Mutu RM vs Standar Mutu -->
-            <div class="row g-3 mb-4">
+            <!-- Section: DATA HASIL ANALISIS (Model Looker Studio Gula Tebu / Gula Kelapa) -->
+            <div class="row g-3 mb-4" id="gulaAnalyticsSection">
                 <div class="col-12">
                     <div class="card border-0 shadow-sm" style="border-radius: 12px; overflow: hidden;">
-                        <!-- Header & Material Switcher Bar -->
+                        <!-- Header & Material Switcher -->
                         <div class="card-header bg-white border-bottom py-3 px-3 px-md-4">
                             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 gap-md-3">
                                 <div>
-                                    <div class="d-flex align-items-center gap-2 mb-1">
-                                        <span class="badge bg-primary px-2 py-1 text-uppercase" style="font-size: 10px; letter-spacing: 0.5px;">QC Control Charts</span>
-                                        <h5 class="card-title mb-0 fw-bold text-dark fs-5">
-                                            <i class="ri-line-chart-line text-primary me-1"></i> Diagram Monitoring
-                                        </h5>
-                                    </div>
+                                    <h5 class="card-title mb-0 fw-bold text-dark fs-5 text-uppercase" id="activeMaterialTitle">
+                                        DATA HASIL ANALISIS GULA TEBU
+                                    </h5>
                                     <p class="text-muted mb-0 small">
-                                        Tren pengujian laboratorium per transaksi kedatangan (SPB) terhadap batas standar mutu (Min &amp; Maks spesifikasi QC)
+                                        Breakdown supplier, disposisi, grup, kristal positif, distribusi histogram parameter, dan organoleptik
                                     </p>
                                 </div>
 
-                                <!-- Quick Material Dropdown -->
                                 <div class="d-flex align-items-center gap-2 flex-wrap">
                                     <label class="form-label mb-0 small text-muted fw-semibold text-nowrap">Pilih Bahan:</label>
-                                    <select class="form-select form-select-sm" id="materialSelectDropdown" style="max-width: 260px;">
-                                        <option value="Gula Tebu" selected>Gula Tebu</option>
-                                        <option value="GULA KELAPA">Gula Kelapa</option>
-                                        <option value="GARAM">Garam Halus</option>
-                                        <option value="SARI KECAP MURNI HAITIAN (YELLOW BEAN)">Sari Kecap Murni</option>
-                                        <option value="HIGH FRUCTOSE CORN SYRUP">High Fructose Corn Syrup (HFCS)</option>
-                                        <option value="ND 17103">ND 17103</option>
+                                    <select class="form-select form-select-sm" id="materialSelectDropdown" style="max-width: 240px;">
+                                        <option value="GULA TEBU" selected>GULA TEBU</option>
+                                        <option value="GULA KELAPA">GULA KELAPA</option>
+                                        @foreach($jenisBahanOptions ?? [] as $jenis)
+                                            @if(!in_array($jenis, ['GULA TEBU', 'GULA KELAPA'], true))
+                                                <option value="{{ $jenis }}">{{ $jenis }}</option>
+                                            @endif
+                                        @endforeach
                                     </select>
                                 </div>
                             </div>
 
-                            <!-- Material Selector Quick Pills -->
                             <div class="d-flex flex-wrap align-items-center gap-1 gap-md-2 mt-2 mt-md-3 pt-2 pt-md-3 border-top" id="materialQuickPills">
                                 <span class="text-muted small fw-bold me-1"><i class="ri-filter-line me-1"></i>Bahan Cepat:</span>
-                                <button type="button" class="filter-tab-pill active" data-mat="Gula Tebu">
+                                <button type="button" class="filter-tab-pill active" data-mat="GULA TEBU">
                                     <i class="ri-contrast-drop-line text-warning"></i> Gula Tebu
                                 </button>
                                 <button type="button" class="filter-tab-pill" data-mat="GULA KELAPA">
                                     <i class="ri-contrast-drop-line text-warning"></i> Gula Kelapa
                                 </button>
-                                <button type="button" class="filter-tab-pill" data-mat="GARAM">
-                                    <i class="ri-sparkling-line text-info"></i> Garam Halus
-                                </button>
-                                <button type="button" class="filter-tab-pill" data-mat="SARI KECAP MURNI HAITIAN (YELLOW BEAN)">
-                                    <i class="ri-drop-line text-primary"></i> Sari Kecap Murni
-                                </button>
-                                <button type="button" class="filter-tab-pill" data-mat="HIGH FRUCTOSE CORN SYRUP">
-                                    <i class="ri-drop-line text-primary"></i> HFCS / Fruktosa
-                                </button>
-                                <button type="button" class="filter-tab-pill" data-mat="ND 17103">
-                                    <i class="ri-box-3-line text-secondary"></i> ND / Bahan Kering
-                                </button>
                             </div>
                         </div>
 
-                        <!-- Active Material Info & Overall Stats Banner -->
-                        <div class="card-body p-2.5 p-md-3 px-3 px-md-4 bg-light-subtle border-bottom">
-                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 gap-md-3">
-                                <div class="d-flex align-items-center gap-2 gap-md-3 min-w-0">
-                                    <div class="stats-icon bg-primary-light flex-shrink-0" style="width: 40px; height: 40px; font-size: 20px;">
-                                        <i class="ri-flask-fill text-primary"></i>
+                        <div class="card-body p-3">
+                            <!-- Row 1: Breakdown Supplier, Final Disposisi Pie, Final Grup Pie, Kristal Positif -->
+                            <div class="row g-3 mb-3">
+                                <div class="col-12 col-md-6 col-xl-3">
+                                    <div class="border rounded p-2 bg-light-subtle h-100">
+                                        <h6 class="fw-bold mb-2 small text-dark">Breakdown Supplier</h6>
+                                        <div id="gulaSupplierBarChart" style="min-height: 210px;"></div>
                                     </div>
-                                    <div class="min-w-0">
-                                        <h6 class="mb-0 fw-bold text-dark fs-5 text-truncate" id="activeMaterialTitle">GULA TEBU</h6>
-                                        <div class="text-muted small text-truncate">
-                                            Monitoring kepatuhan parameter uji lab: <strong class="text-dark" id="activeMaterialParamsList">Brix, pH, % Kadar Air, % Kotoran</strong>
+                                </div>
+                                <div class="col-12 col-md-6 col-xl-3">
+                                    <div class="border rounded p-2 bg-light-subtle h-100">
+                                        <h6 class="fw-bold mb-2 small text-dark">Final Disposisi by Quantity (Kg)</h6>
+                                        <div id="gulaDisposisiPieChart" style="min-height: 210px;"></div>
+                                    </div>
+                                </div>
+                                <div class="col-12 col-md-6 col-xl-3">
+                                    <div class="border rounded p-2 bg-light-subtle h-100">
+                                        <h6 class="fw-bold mb-2 small text-dark">Final Grup by Quantity (Kg)</h6>
+                                        <div id="gulaGrupPieChart" style="min-height: 210px;"></div>
+                                    </div>
+                                </div>
+                                <div class="col-12 col-md-6 col-xl-3">
+                                    <div class="border rounded p-2 bg-light-subtle h-100">
+                                        <h6 class="fw-bold mb-2 small text-dark">Kristal Positif</h6>
+                                        <div id="gulaKristalBarChart" style="min-height: 210px;"></div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Row 2: Left Summary (Breakdown Disposisi & Grup) + Right 4 Histograms -->
+                            <div class="row g-3 mb-3">
+                                <!-- Left Column -->
+                                <div class="col-12 col-xl-3">
+                                    <div class="border rounded p-2 mb-3 bg-white">
+                                        <h6 class="fw-bold mb-2 small text-dark">Breakdown Disposisi</h6>
+                                        <div class="row g-2 mb-2">
+                                            <div class="col-7">
+                                                <div class="bg-dark text-white rounded p-2">
+                                                    <div style="font-size:10px; opacity:.8;">Quantity (Kg)</div>
+                                                    <div class="fw-bold fs-5 text-truncate" id="gulaTotalQtyBadge">0</div>
+                                                </div>
+                                            </div>
+                                            <div class="col-5">
+                                                <div class="bg-dark text-white rounded p-2">
+                                                    <div style="font-size:10px; opacity:.8;">SPB</div>
+                                                    <div class="fw-bold fs-5" id="gulaTotalSpbBadge">0</div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <table class="table table-sm mb-0" style="font-size:11.5px;">
+                                            <thead class="table-light">
+                                                <tr>
+                                                    <th>Final Disposisi</th>
+                                                    <th class="text-end">Quantity (Kg)</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="gulaDisposisiTableBody">
+                                                <tr><td colspan="2" class="text-center text-muted py-2">-</td></tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+
+                                    <div class="border rounded p-2 bg-white">
+                                        <h6 class="fw-bold mb-2 small text-dark">Breakdown per Grup</h6>
+                                        <table class="table table-sm mb-0" style="font-size:11.5px;">
+                                            <thead class="table-dark">
+                                                <tr>
+                                                    <th>Final Grup</th>
+                                                    <th class="text-end">Quantity (Kg)</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="gulaGroupTableBody">
+                                                <tr><td colspan="2" class="text-center text-muted py-2">-</td></tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+
+                                <!-- Right Column: 4 Histograms -->
+                                <div class="col-12 col-xl-9">
+                                    <div class="row g-3">
+                                        <div class="col-12 col-md-6 col-xl-3">
+                                            <div class="border rounded p-2 h-100 bg-white overflow-hidden">
+                                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                                    <h6 class="fw-bold mb-0 small text-primary text-truncate" id="histPhTitle">Distribution of Avg. pH</h6>
+                                                    <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none d-none" style="font-size:10px;" id="btnResetPhHist">Semua</button>
+                                                </div>
+                                                <div id="histPhChart" style="min-height: 185px;"></div>
+                                                <div id="phBadgeCarousel" class="carousel slide mt-2" data-bs-ride="false">
+                                                    <div class="d-flex align-items-center gap-1">
+                                                        <button class="btn btn-sm btn-light border px-1 py-0 flex-shrink-0" type="button" data-bs-target="#phBadgeCarousel" data-bs-slide="prev" title="Sebelumnya">
+                                                            <i class="ri-arrow-left-s-line"></i>
+                                                        </button>
+                                                        <div class="carousel-inner flex-grow-1">
+                                                            <div class="carousel-item active">
+                                                                <div class="bg-primary text-white rounded px-2 py-1 text-start" id="boxPhUnder">
+                                                                    <div style="font-size:9.5px; opacity:.9;" id="lblPhUnder">%Qty Sample pH Under 5.5</div>
+                                                                    <div class="fw-bold fs-6 lh-sm" id="valPhUnder">0%</div>
+                                                                </div>
+                                                            </div>
+                                                            <div class="carousel-item">
+                                                                <div class="bg-info text-white rounded px-2 py-1 text-start" id="boxPhOver">
+                                                                    <div style="font-size:9.5px; opacity:.9;" id="lblPhOver">%Qty Sample pH Over 6.7-7.0</div>
+                                                                    <div class="fw-bold fs-6 lh-sm" id="valPhOver">0%</div>
+                                                                </div>
+                                                            </div>
+                                                            <div class="carousel-item" id="slidePhOver7">
+                                                                <div class="bg-primary text-white rounded px-2 py-1 text-start" id="boxPhOver7">
+                                                                    <div style="font-size:9.5px; opacity:.9;" id="lblPhOver7">%Qty Sample pH Over 7.0-8.0</div>
+                                                                    <div class="fw-bold fs-6 lh-sm" id="valPhOver7">0%</div>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                        <button class="btn btn-sm btn-light border px-1 py-0 flex-shrink-0" type="button" data-bs-target="#phBadgeCarousel" data-bs-slide="next" title="Berikutnya">
+                                                            <i class="ri-arrow-right-s-line"></i>
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="col-12 col-md-6 col-xl-3">
+                                            <div class="border rounded p-2 h-100 bg-white">
+                                                <h6 class="fw-bold mb-1 small" style="color:#854d0e;">Distribution of Avg. Brix</h6>
+                                                <div id="histBrixChart" style="min-height: 185px;"></div>
+                                            </div>
+                                        </div>
+                                        <div class="col-12 col-md-6 col-xl-3">
+                                            <div class="border rounded p-2 h-100 bg-white overflow-hidden">
+                                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                                    <h6 class="fw-bold mb-0 small text-dark text-truncate" id="histKotTitle">Distribution of Avg. %Kotoran</h6>
+                                                    <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none d-none" style="font-size:10px;" id="btnResetKotHist">Semua</button>
+                                                </div>
+                                                <div id="histKotoranChart" style="min-height: 185px;"></div>
+                                                <div id="kotBadgeCarousel" class="carousel slide mt-2" data-bs-ride="false">
+                                                    <div class="d-flex align-items-center gap-1">
+                                                        <button class="btn btn-sm btn-light border px-1 py-0 flex-shrink-0" type="button" data-bs-target="#kotBadgeCarousel" data-bs-slide="prev" title="Sebelumnya">
+                                                            <i class="ri-arrow-left-s-line"></i>
+                                                        </button>
+                                                        <div class="carousel-inner flex-grow-1">
+                                                            <div class="carousel-item active">
+                                                                <div class="bg-dark text-white rounded px-2 py-1 text-start">
+                                                                    <div style="font-size:9.5px; opacity:.9;">%Qty Sample Kotoran Over 10-14%</div>
+                                                                    <div class="fw-bold fs-6 lh-sm" id="valKot1014">0%</div>
+                                                                </div>
+                                                            </div>
+                                                            <div class="carousel-item">
+                                                                <div class="bg-dark text-white rounded px-2 py-1 text-start">
+                                                                    <div style="font-size:9.5px; opacity:.9;">%Qty Sample Kotoran Over 14%</div>
+                                                                    <div class="fw-bold fs-6 lh-sm" id="valKotOver14">0%</div>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                        <button class="btn btn-sm btn-light border px-1 py-0 flex-shrink-0" type="button" data-bs-target="#kotBadgeCarousel" data-bs-slide="next" title="Berikutnya">
+                                                            <i class="ri-arrow-right-s-line"></i>
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="col-12 col-md-6 col-xl-3">
+                                            <div class="border rounded p-2 h-100 bg-white">
+                                                <h6 class="fw-bold mb-1 small" style="color:#7c3aed;">Distribution of Avg. KA (%)</h6>
+                                                <div id="histKaChart" style="min-height: 185px;"></div>
+                                                <div class="mt-2 rounded px-2 py-1 text-white text-start" style="background:#7c3aed;">
+                                                    <div style="font-size:9.5px; opacity:.9;">%Qty Sample KA Over</div>
+                                                    <div class="fw-bold fs-6 lh-sm" id="valKaOver">0%</div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Over Time Charts (matching Looker Studio) -->
+                                    <div class="row g-3 mt-1">
+                                        <div class="col-12 col-md-6 col-xl-4">
+                                            <div class="border rounded p-2 h-100 bg-white">
+                                                <h6 class="fw-bold mb-1 small text-primary" id="titleOtPhUnder">%Qty Sample pH Under 5.5 over time</h6>
+                                                <div id="otPhUnderChart" style="min-height: 155px;"></div>
+                                            </div>
+                                        </div>
+                                        <div class="col-12 col-md-6 col-xl-4">
+                                            <div class="border rounded p-2 h-100 bg-white">
+                                                <h6 class="fw-bold mb-1 small text-primary" id="titleOtPhOver">%Qty Sample pH Over 6.7-7.0 over time</h6>
+                                                <div id="otPhOverChart" style="min-height: 155px;"></div>
+                                            </div>
+                                        </div>
+                                        <div class="col-12 col-md-6 col-xl-4">
+                                            <div class="border rounded p-2 h-100 bg-white">
+                                                <h6 class="fw-bold mb-1 small" style="color:#7c3aed;">%Qty Sample KA Over (#) over time</h6>
+                                                <div id="otKaOverChart" style="min-height: 155px;"></div>
+                                            </div>
+                                        </div>
+                                        <div class="col-12 col-md-6 col-xl-4" id="wrapOtPhOver7">
+                                            <div class="border rounded p-2 h-100 bg-white">
+                                                <h6 class="fw-bold mb-1 small text-primary">%Qty Sample pH Over 7.0-8.0 over time</h6>
+                                                <div id="otPhOver7Chart" style="min-height: 155px;"></div>
+                                            </div>
+                                        </div>
+                                        <div class="col-12 col-md-6 col-xl-4">
+                                            <div class="border rounded p-2 h-100 bg-white">
+                                                <h6 class="fw-bold mb-1 small text-dark">%Qty Sample Kotoran Over 10-14% over time</h6>
+                                                <div id="otKot1014Chart" style="min-height: 155px;"></div>
+                                            </div>
+                                        </div>
+                                        <div class="col-12 col-md-6 col-xl-4">
+                                            <div class="border rounded p-2 h-100 bg-white">
+                                                <h6 class="fw-bold mb-1 small text-dark">%Qty Sample Kotoran Over 14% over time</h6>
+                                                <div id="otKotOver14Chart" style="min-height: 155px;"></div>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
-
-                                <div class="d-flex flex-wrap gap-1.5 gap-md-2">
-                                    <span class="badge bg-white text-dark border px-2 py-1.5 px-md-3 py-md-2 shadow-xs" id="activeMatBatchCountBadge">
-                                        <i class="ri-truck-line text-primary me-1"></i> <strong id="activeMatBatchCount">0</strong> Batch / SPB Terpantau
-                                    </span>
-                                    <span class="badge bg-white text-success border px-2 py-1.5 px-md-3 py-md-2 shadow-xs" id="activeMatInSpecBadge">
-                                        <i class="ri-checkbox-circle-line me-1"></i> <strong id="activeMatInSpecRate">0%</strong> Lolos Standar
-                                    </span>
-                                </div>
                             </div>
-                        </div>
 
-                        <!-- Grid Container for Dynamic Quality Charts -->
-                        <div class="card-body p-2 p-md-3 p-xl-4">
-                            <div class="row g-3 g-md-4" id="qualityChartsGrid">
-                                <!-- Dynamic Parameter Charts injected via JS -->
-                                <div class="col-12 text-center py-5">
-                                    <div class="spinner-border text-primary" role="status">
-                                        <span class="visually-hidden">Memuat diagram mutu...</span>
+                            <!-- Row 3: Organoleptik -->
+                            <div class="border rounded p-2 bg-white">
+                                <div class="d-flex flex-wrap align-items-center gap-2">
+                                    <span class="fw-bold small text-dark me-2">Organoleptik :</span>
+                                    <div class="row g-1 flex-grow-1" id="organoBreakdownGrid">
+                                        <div class="col-12 text-muted small">Memuat data organoleptik...</div>
                                     </div>
-                                    <p class="text-muted mt-2 mb-0 small">Menyiapkan diagram kontrol mutu...</p>
-                                </div>
-                            </div>
-
-                            <!-- Empty state if no data for material -->
-                            <div id="materialChartsEmpty" class="text-center py-5 d-none">
-                                <i class="ri-line-chart-line" style="font-size: 54px; color: #cbd5e1;"></i>
-                                <h6 class="mt-3 text-muted fw-bold">Belum Ada Data Pengujian untuk Bahan Ini</h6>
-                                <p class="text-muted small mb-0">Silakan pilih bahan lain atau sesuaikan filter periode tanggal</p>
-                            </div>
-                        </div>
-
-                        <!-- Collapsible Recent Transactions Log Table for Selected Material -->
-                        <div class="card-footer bg-white border-top p-3 px-4">
-                            <div class="d-flex justify-content-between align-items-center">
-                                <a class="text-decoration-none fw-semibold text-primary small d-flex align-items-center gap-1" data-bs-toggle="collapse" href="#collapseMatTxTable" role="button" aria-expanded="false" aria-controls="collapseMatTxTable">
-                                    <i class="ri-table-line"></i> <span id="collapseLogTitle">Lihat Log Data Transaksi Teruji (Gula Tebu)</span>
-                                    <i class="ri-arrow-down-s-line"></i>
-                                </a>
-                                <span class="badge bg-light text-muted border small">Log Data Lab</span>
-                            </div>
-
-                            <div class="collapse mt-3" id="collapseMatTxTable">
-                                <div class="table-responsive rounded border">
-                                    <table class="table table-sm table-hover align-middle mb-0" style="font-size: 12.5px;">
-                                        <thead class="table-light">
-                                            <tr>
-                                                <th>Tanggal</th>
-                                                <th>No. SPB</th>
-                                                <th>Lot/Batch</th>
-                                                <th>Pemasok</th>
-                                                <th>Jumlah</th>
-                                                <th>Disposisi Mutu</th>
-                                                <th class="text-center">Aksi</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody id="materialTxTableBody">
-                                            <!-- Injected via JS -->
-                                        </tbody>
-                                    </table>
                                 </div>
                             </div>
                         </div>
@@ -1050,6 +1179,10 @@
     <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
     <script>
         let trendChart, dispositionChart, topMaterialsChart, supplierChart, sugarDonutChart, vehicleRadarChart;
+        let histPhChart, histBrixChart, histKotoranChart, histKaChart;
+        let gulaSupplierBarChart, gulaDisposisiPieChart, gulaGrupPieChart, gulaKristalBarChart;
+        let otPhUnderChart, otPhOverChart, otPhOver7Chart, otKot1014Chart, otKotOver14Chart, otKaOverChart;
+        let cachedGulaData = null;
         let currentVendorView = 'quality'; // 'quality' or 'volume'
         let cachedSupplierData = null;
         const defaultFilterDate = "{{ $defaultDate ?? date('Y-m-d') }}";
@@ -1155,12 +1288,234 @@
 
             loadStatistics(params);
             loadSugarStability(params);
-            loadMaterialQualityTrends(currentSelectedMaterial);
+            loadGulaAnalytics(params);
             loadTrendChart(params);
             loadDispositionChart(params);
             loadVehicleRadarChart(params);
             loadTopMaterialsChart(params);
             loadSupplierChart(params);
+        }
+
+        function renderHistogramChart(selector, existingChart, histData, color, title) {
+            if (existingChart) existingChart.destroy();
+            const labels = histData?.labels || [];
+            const counts = histData?.counts || [];
+
+            if (labels.length === 0) {
+                $(selector).html('<div class="text-center text-muted small py-5">Belum ada data</div>');
+                return null;
+            }
+
+            const options = {
+                series: [{ name: title, data: counts }],
+                chart: { type: 'bar', height: 190, toolbar: { show: false } },
+                plotOptions: {
+                    bar: {
+                        columnWidth: '100%',
+                        borderRadius: 0
+                    }
+                },
+                stroke: { width: 0 },
+                dataLabels: { enabled: false },
+                xaxis: {
+                    categories: labels,
+                    labels: { rotate: -25, style: { fontSize: '10px' } }
+                },
+                yaxis: { min: 0, forceNiceScale: true, labels: { formatter: v => Math.round(v) } },
+                colors: [color],
+                grid: { strokeDashArray: 3 }
+            };
+
+            $(selector).empty();
+            const chart = new ApexCharts(document.querySelector(selector), options);
+            chart.render();
+            return chart;
+        }
+
+        function loadGulaAnalytics(params) {
+            const mat = (params && params.material_type && params.material_type !== 'all')
+                ? params.material_type
+                : currentSelectedMaterial;
+            const reqParams = Object.assign({}, params || getFilterParams(), { material_type: mat });
+            $('#activeMaterialTitle').text('DATA HASIL ANALISIS ' + String(mat).toUpperCase());
+
+            $.ajax({
+                url: '/api/dashboard/rmpm/gula-analytics',
+                method: 'GET',
+                data: reqParams,
+                success: function(response) {
+                    if (!response.success || !response.data) return;
+                    const d = response.data;
+                    cachedGulaData = d;
+                    $('#histPhTitle').text('Distribution of Avg. pH');
+                    $('#btnResetPhHist').addClass('d-none');
+                    $('#histKotTitle').text('Distribution of Avg. %Kotoran');
+                    $('#btnResetKotHist').addClass('d-none');
+
+                    $('#gulaTotalQtyBadge').text(Number(d.total_qty_kg || 0).toLocaleString('id-ID'));
+                    $('#gulaTotalSpbBadge').text(d.total_spb || 0);
+
+                    const rates = d.sample_rates || {};
+                    $('#lblPhUnder').text('%Qty Sample pH Under ' + (d.ph_min_label || '5.5'));
+                    $('#valPhUnder').text((rates.ph_under_pct ?? 0) + '%');
+                    if (d.is_kelapa) {
+                        $('#lblPhOver').text('%Qty Sample pH Over 6.5');
+                        $('#valPhOver').text((rates.ph_over_pct ?? 0) + '%');
+                        $('#slidePhOver7').removeClass('active').addClass('d-none');
+                        $('#wrapOtPhOver7').addClass('d-none');
+                        $('#titleOtPhUnder').text('%Qty Sample pH Under 5.3 over time');
+                        $('#titleOtPhOver').text('%Qty Sample pH Over 6.5 over time');
+                    } else {
+                        $('#lblPhOver').text('%Qty Sample pH Over 6.7-7.0');
+                        $('#valPhOver').text((rates.ph_over_pct ?? 0) + '%');
+                        $('#slidePhOver7').removeClass('d-none');
+                        $('#valPhOver7').text((rates.ph_over7_pct ?? 0) + '%');
+                        $('#wrapOtPhOver7').removeClass('d-none');
+                        $('#titleOtPhUnder').text('%Qty Sample pH Under 5.5 over time');
+                        $('#titleOtPhOver').text('%Qty Sample pH Over 6.7-7.0 over time');
+                    }
+                    $('#valKot1014').text((rates.kotoran_10_14_pct ?? 0) + '%');
+                    $('#valKotOver14').text((rates.kotoran_over_14_pct ?? 0) + '%');
+                    $('#valKaOver').text((rates.ka_over_pct ?? 0) + '%');
+
+                    // Breakdown Supplier Horizontal Bar (Release vs Reject)
+                    if (gulaSupplierBarChart) gulaSupplierBarChart.destroy();
+                    const supLabels = d.supplier_breakdown?.labels || [];
+                    if (supLabels.length === 0) {
+                        $('#gulaSupplierBarChart').html('<div class="text-center text-muted small py-5">Belum ada data</div>');
+                    } else {
+                        $('#gulaSupplierBarChart').empty();
+                        gulaSupplierBarChart = new ApexCharts(document.querySelector('#gulaSupplierBarChart'), {
+                            series: [
+                                { name: 'Release', data: d.supplier_breakdown.release || [] },
+                                { name: 'Release Bersyarat', data: d.supplier_breakdown.bersyarat || [] },
+                                { name: 'Reject', data: d.supplier_breakdown.reject || [] }
+                            ],
+                            chart: { type: 'bar', height: 210, toolbar: { show: false } },
+                            plotOptions: { bar: { horizontal: true, barHeight: '65%' } },
+                            colors: ['#15803d', '#3b82f6', '#dc2626'],
+                            dataLabels: { enabled: false },
+                            xaxis: { categories: supLabels, labels: { style: { fontSize: '10px' } } },
+                            yaxis: { labels: { style: { fontSize: '10px' }, maxWidth: 110 } },
+                            legend: { position: 'top', fontSize: '11px' }
+                        });
+                        gulaSupplierBarChart.render();
+                    }
+
+                    // Final Disposisi Pie
+                    if (gulaDisposisiPieChart) gulaDisposisiPieChart.destroy();
+                    const dispEntries = Object.entries(d.disposisi_breakdown || {});
+                    if (dispEntries.length === 0) {
+                        $('#gulaDisposisiPieChart').html('<div class="text-center text-muted small py-5">Belum ada data</div>');
+                        $('#gulaDisposisiTableBody').html('<tr><td colspan="2" class="text-center text-muted py-2">Tidak ada data</td></tr>');
+                    } else {
+                        $('#gulaDisposisiPieChart').empty();
+                        gulaDisposisiPieChart = new ApexCharts(document.querySelector('#gulaDisposisiPieChart'), {
+                            series: dispEntries.map(([, v]) => v),
+                            labels: dispEntries.map(([k]) => k),
+                            chart: { type: 'pie', height: 210 },
+                            colors: dispEntries.map(([k]) => k.toLowerCase().includes('reject') ? '#dc2626' : (k.toLowerCase().includes('bersyarat') ? '#3b82f6' : (k.toLowerCase().includes('release') ? '#15803d' : '#f59e0b'))),
+                            legend: { position: 'right', fontSize: '11px' }
+                        });
+                        gulaDisposisiPieChart.render();
+
+                        $('#gulaDisposisiTableBody').html(dispEntries.map(([k, v]) =>
+                            `<tr><td class="fw-semibold">${k}</td><td class="text-end">${Number(v).toLocaleString('id-ID')}</td></tr>`
+                        ).join(''));
+                    }
+
+                    // Final Grup Pie
+                    if (gulaGrupPieChart) gulaGrupPieChart.destroy();
+                    const groupEntries = Object.entries(d.group_breakdown || {});
+                    if (groupEntries.length === 0) {
+                        $('#gulaGrupPieChart').html('<div class="text-center text-muted small py-5">Belum ada data</div>');
+                        $('#gulaGroupTableBody').html('<tr><td colspan="2" class="text-center text-muted py-2">Tidak ada data</td></tr>');
+                    } else {
+                        $('#gulaGrupPieChart').empty();
+                        gulaGrupPieChart = new ApexCharts(document.querySelector('#gulaGrupPieChart'), {
+                            series: groupEntries.map(([, v]) => v),
+                            labels: groupEntries.map(([k]) => k),
+                            chart: { type: 'pie', height: 210 },
+                            colors: ['#1e293b', '#6366f1', '#eab308', '#dc2626', '#06b6d4', '#10b981'],
+                            legend: { position: 'right', fontSize: '11px' }
+                        });
+                        gulaGrupPieChart.render();
+
+                        $('#gulaGroupTableBody').html(groupEntries.map(([grp, qty]) =>
+                            `<tr><td class="fw-semibold">${grp}</td><td class="text-end">${Number(qty).toLocaleString('id-ID')}</td></tr>`
+                        ).join(''));
+                    }
+
+                    // Kristal Positif per Supplier
+                    if (gulaKristalBarChart) gulaKristalBarChart.destroy();
+                    const krisLabels = d.kristal_positif_suppliers?.labels || [];
+                    if (krisLabels.length === 0) {
+                        $('#gulaKristalBarChart').html('<div class="text-center text-muted small py-5">Tidak ada kristal positif</div>');
+                    } else {
+                        $('#gulaKristalBarChart').empty();
+                        gulaKristalBarChart = new ApexCharts(document.querySelector('#gulaKristalBarChart'), {
+                            series: [{ name: 'Quantity (Kg)', data: d.kristal_positif_suppliers.values || [] }],
+                            chart: { type: 'bar', height: 210, toolbar: { show: false } },
+                            colors: ['#881337'],
+                            dataLabels: { enabled: false },
+                            xaxis: { categories: krisLabels, labels: { rotate: -20, trim: true, style: { fontSize: '10px' } } }
+                        });
+                        gulaKristalBarChart.render();
+                    }
+
+                    // 4 Histograms
+                    histPhChart = renderHistogramChart('#histPhChart', histPhChart, d.histograms?.ph, '#3b82f6', 'SPB');
+                    histBrixChart = renderHistogramChart('#histBrixChart', histBrixChart, d.histograms?.brix, '#854d0e', 'SPB');
+                    histKotoranChart = renderHistogramChart('#histKotoranChart', histKotoranChart, d.histograms?.kotoran, '#111827', 'SPB');
+                    histKaChart = renderHistogramChart('#histKaChart', histKaChart, d.histograms?.ka, '#7c3aed', 'SPB');
+
+                    // Over Time Area Charts
+                    const otLabels = d.over_time?.labels || [];
+                    const otSeries = d.over_time?.series || {};
+                    const renderOverTime = (sel, existing, dataArr, color) => {
+                        if (existing) existing.destroy();
+                        if (!otLabels.length) {
+                            $(sel).html('<div class="text-center text-muted small py-4">Belum ada data</div>');
+                            return null;
+                        }
+                        $(sel).empty();
+                        const c = new ApexCharts(document.querySelector(sel), {
+                            series: [{ name: '% Qty', data: dataArr || [] }],
+                            chart: { type: 'area', height: 155, toolbar: { show: false } },
+                            stroke: { curve: 'straight', width: 2 },
+                            fill: { type: 'gradient', gradient: { shadeIntensity: 1, opacityFrom: 0.35, opacityTo: 0.05 } },
+                            colors: [color],
+                            dataLabels: { enabled: false },
+                            xaxis: { categories: otLabels, labels: { rotate: -25, style: { fontSize: '9px' } } },
+                            yaxis: { min: 0, forceNiceScale: true, labels: { formatter: v => Math.round(v), style: { fontSize: '10px' } } },
+                            grid: { strokeDashArray: 3 }
+                        });
+                        c.render();
+                        return c;
+                    };
+
+                    otPhUnderChart = renderOverTime('#otPhUnderChart', otPhUnderChart, otSeries.ph_under, '#3b82f6');
+                    otPhOverChart = renderOverTime('#otPhOverChart', otPhOverChart, otSeries.ph_over, '#3b82f6');
+                    otPhOver7Chart = renderOverTime('#otPhOver7Chart', otPhOver7Chart, otSeries.ph_over7, '#3b82f6');
+                    otKot1014Chart = renderOverTime('#otKot1014Chart', otKot1014Chart, otSeries.kot_10_14, '#111827');
+                    otKotOver14Chart = renderOverTime('#otKotOver14Chart', otKotOver14Chart, otSeries.kot_over14, '#111827');
+                    otKaOverChart = renderOverTime('#otKaOverChart', otKaOverChart, otSeries.ka_over, '#7c3aed');
+
+                    // Organoleptik
+                    const organoColors = d.is_kelapa
+                        ? ['#15803d', '#eab308', '#d97706', '#a16207', '#854d0e', '#a5b4fc', '#60a5fa', '#6b7280', '#dc2626']
+                        : ['#15803d', '#854d0e', '#a16207', '#d97706', '#eab308', '#6b7280', '#dc2626'];
+                    const organoHtml = (d.organoleptik || []).map((o, idx) =>
+                        `<div class="col-6 col-md-3 col-lg">
+                            <div class="p-2 rounded text-white" style="background:${organoColors[idx % organoColors.length]};">
+                                <div class="small text-truncate" style="font-size:11px;">${idx + 1}. ${o.label}</div>
+                                <div class="fw-bold fs-5">${o.pct}%</div>
+                            </div>
+                        </div>`
+                    ).join('');
+                    $('#organoBreakdownGrid').html(organoHtml);
+                }
+            });
         }
 
         // 1. Load Statistics
@@ -1827,17 +2182,16 @@
         }
 
         // 8. Quality Control Charts (Diagram Monitoring Bahan Baku vs Standar Mutu)
-        let qualityChartsMap = {};
-        let currentSelectedMaterial = 'Gula Tebu';
+        let currentSelectedMaterial = 'GULA TEBU';
 
         $(document).ready(function() {
             // Material Quick Pills handler
             $(document).on('click', '#materialQuickPills .filter-tab-pill', function() {
                 $('#materialQuickPills .filter-tab-pill').removeClass('active');
                 $(this).addClass('active');
-                currentSelectedMaterial = $(this).data('mat') || 'Gula Tebu';
+                currentSelectedMaterial = $(this).data('mat') || 'GULA TEBU';
                 $('#materialSelectDropdown').val(currentSelectedMaterial);
-                loadMaterialQualityTrends(currentSelectedMaterial);
+                loadGulaAnalytics();
             });
 
             // Material Dropdown handler
@@ -1845,7 +2199,54 @@
                 currentSelectedMaterial = $(this).val();
                 $('#materialQuickPills .filter-tab-pill').removeClass('active');
                 $(`#materialQuickPills .filter-tab-pill[data-mat="${currentSelectedMaterial}"]`).addClass('active');
-                loadMaterialQualityTrends(currentSelectedMaterial);
+                loadGulaAnalytics();
+            });
+
+            // Sinkronkan Carousel pH dengan Histogram pH
+            $('#phBadgeCarousel').on('slid.bs.carousel', function(e) {
+                if (!cachedGulaData || !cachedGulaData.histograms) return;
+                const idx = e.to;
+                const h = cachedGulaData.histograms;
+                if (idx === 0) {
+                    $('#histPhTitle').text('Distribusi Sampel pH < ' + (cachedGulaData.ph_min_label || '5.5'));
+                    histPhChart = renderHistogramChart('#histPhChart', histPhChart, h.ph_under, '#3b82f6', 'Sampel');
+                } else if (idx === 1) {
+                    $('#histPhTitle').text(cachedGulaData.is_kelapa ? 'Distribusi Sampel pH > 6.5' : 'Distribusi Sampel pH 6.7-7.0');
+                    histPhChart = renderHistogramChart('#histPhChart', histPhChart, h.ph_over, '#0ea5e9', 'Sampel');
+                } else {
+                    $('#histPhTitle').text('Distribusi Sampel pH > 7.0');
+                    histPhChart = renderHistogramChart('#histPhChart', histPhChart, h.ph_over7, '#1d4ed8', 'Sampel');
+                }
+                $('#btnResetPhHist').removeClass('d-none');
+            });
+
+            $('#btnResetPhHist').on('click', function() {
+                if (!cachedGulaData || !cachedGulaData.histograms) return;
+                $('#histPhTitle').text('Distribution of Avg. pH');
+                histPhChart = renderHistogramChart('#histPhChart', histPhChart, cachedGulaData.histograms.ph, '#3b82f6', 'SPB');
+                $(this).addClass('d-none');
+            });
+
+            // Sinkronkan Carousel Kotoran dengan Histogram Kotoran
+            $('#kotBadgeCarousel').on('slid.bs.carousel', function(e) {
+                if (!cachedGulaData || !cachedGulaData.histograms) return;
+                const idx = e.to;
+                const h = cachedGulaData.histograms;
+                if (idx === 0) {
+                    $('#histKotTitle').text('Distribusi Kotoran 10-14%');
+                    histKotoranChart = renderHistogramChart('#histKotoranChart', histKotoranChart, h.kot_10_14, '#111827', 'Sampel');
+                } else {
+                    $('#histKotTitle').text('Distribusi Kotoran > 14%');
+                    histKotoranChart = renderHistogramChart('#histKotoranChart', histKotoranChart, h.kot_over14, '#dc2626', 'Sampel');
+                }
+                $('#btnResetKotHist').removeClass('d-none');
+            });
+
+            $('#btnResetKotHist').on('click', function() {
+                if (!cachedGulaData || !cachedGulaData.histograms) return;
+                $('#histKotTitle').text('Distribution of Avg. %Kotoran');
+                histKotoranChart = renderHistogramChart('#histKotoranChart', histKotoranChart, cachedGulaData.histograms.kotoran, '#111827', 'SPB');
+                $(this).addClass('d-none');
             });
         });
 

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Models\UserSignature;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
@@ -64,7 +65,42 @@ class ProfileController extends Controller
                     'email'      => trim((string) $request->email),
                 ];
 
+                if ($request->boolean('clear_signature')) {
+                    if ($user->signature && Storage::disk('public')->exists($user->signature)) {
+                        Storage::disk('public')->delete($user->signature);
+                    }
+                    $data['signature'] = null;
+                } elseif ($request->filled('signature_data')) {
+                    $rawSig = (string) $request->input('signature_data');
+                    if (preg_match('/^data:image\/(png|jpeg|jpg);base64,/', $rawSig, $matches)) {
+                        $ext = $matches[1] === 'jpeg' ? 'jpg' : $matches[1];
+                        $base64 = substr($rawSig, strpos($rawSig, ',') + 1);
+                        $binary = base64_decode($base64, true);
+
+                        if ($binary !== false) {
+                            $filename = 'signatures/ttd_user_' . $user->id . '.' . $ext;
+                            Storage::disk('public')->put($filename, $binary);
+                            $data['signature'] = $filename;
+                        }
+                    }
+                }
+
                 $user->update($data);
+
+                if ($request->boolean('clear_signature')) {
+                    $existingSig = UserSignature::where('user_id', $user->id)->first();
+                    $pathToDelete = $existingSig?->signature_path ?: $user->signature;
+                    if ($pathToDelete && Storage::disk('public')->exists($pathToDelete)) {
+                        Storage::disk('public')->delete($pathToDelete);
+                    }
+                    UserSignature::where('user_id', $user->id)->delete();
+                    $user->update(['signature' => null]);
+                } elseif (!empty($data['signature'])) {
+                    UserSignature::updateOrCreate(
+                        ['user_id' => $user->id],
+                        ['signature_path' => $data['signature']]
+                    );
+                }
 
                 return response()->json([
                     'status'  => 'success',

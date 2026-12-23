@@ -70,10 +70,17 @@ class MasterGlasswareController extends Controller
                 ->make(true);
         }
 
-        $jenisGlasswareOptions = MasterGlassware::select('jenis_glassware')
+        $dbJenisOptions = MasterGlassware::select('jenis_glassware')
             ->distinct()
-            ->orderBy('jenis_glassware')
-            ->pluck('jenis_glassware');
+            ->pluck('jenis_glassware')
+            ->map(fn($val) => mb_strtoupper(trim((string) $val), 'UTF-8'))
+            ->filter();
+
+        $jenisGlasswareOptions = collect(['BEAKER 250G', 'BEAKER 500G', 'CAWAN'])
+            ->merge($dbJenisOptions)
+            ->unique()
+            ->sort()
+            ->values();
 
         return view('master-data-rm.glassware.index', compact('jenisGlasswareOptions'));
     }
@@ -81,6 +88,11 @@ class MasterGlasswareController extends Controller
     public function store(Request $request): JsonResponse
     {
         $id = $request->input('id');
+
+        $request->merge([
+            'jenis_glassware' => mb_strtoupper(trim((string) $request->input('jenis_glassware')), 'UTF-8'),
+            'nomor_glassware' => mb_strtoupper(trim((string) $request->input('nomor_glassware')), 'UTF-8'),
+        ]);
 
         $validated = $request->validate([
             'jenis_glassware' => [

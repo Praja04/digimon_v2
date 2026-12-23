@@ -40,6 +40,7 @@ class User extends Authenticatable
         'password',
         'role',
         'image',
+        'signature',
     ];
 
     /**
@@ -68,7 +69,7 @@ class User extends Authenticatable
     protected function role(): Attribute
     {
         return new Attribute(
-            get: fn($value) =>  ["Head Of Dapartement", "Supervisor", "Foreman", "Analis Kimia", "Analis Mikro", "Analis RM", "Analis Field", "Operator", "Helper"][$value],
+            get: fn($value) => ["Head Of Dapartement", "Supervisor", "Foreman", "Analis Kimia", "Analis Mikro", "Analis RM", "Analis Field", "Operator", "Helper"][$value] ?? $value,
         );
     }
 
@@ -170,5 +171,72 @@ class User extends Authenticatable
     public function qrScanLogs()
     {
         return $this->hasMany(QRScanLog::class, 'user_id');
+    }
+
+    public function rbacRoles()
+    {
+        return $this->belongsToMany(RbacRole::class, 'rbac_user_role', 'user_id', 'role_id');
+    }
+
+    public function directPermissions()
+    {
+        return $this->belongsToMany(Permission::class, 'rbac_user_permission', 'user_id', 'permission_id');
+    }
+
+    /**
+     * Gabungan semua nama permission dari Role + Direct User Permission.
+     *
+     * @return \Illuminate\Support\Collection<int, string>
+     */
+    public function getAllPermissionNames()
+    {
+        $rolePerms = $this->rbacRoles()->with('permissions')->get()
+            ->flatMap(fn(RbacRole $role) => $role->permissions->pluck('name'));
+
+        $directPerms = $this->directPermissions()->pluck('name');
+
+        return $rolePerms->merge($directPerms)->unique()->values();
+    }
+
+    public function hasPermission(string $permissionName): bool
+    {
+        if (strtolower(trim((string) $this->role)) === 'head of dapartement') {
+            return true;
+        }
+
+        // Cache per-request di instance model agar tidak query berulang di Blade/Loop
+        if (!isset($this->cachedPermissionNames)) {
+            try {
+                if (!\Illuminate\Support\Facades\Schema::hasTable('permissions')) {
+                    return true;
+                }
+                $this->cachedPermissionNames = $this->getAllPermissionNames()->all();
+            } catch (\Throwable $e) {
+                return true;
+            }
+        }
+
+        return in_array($permissionName, $this->cachedPermissionNames, true);
+    }
+
+    public function hasAnyPermission(array $permissionNames): bool
+    {
+        foreach ($permissionNames as $perm) {
+            if ($this->hasPermission($perm)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function userSignature()
+    {
+        return $this->hasOne(UserSignature::class, 'user_id');
+    }
+
+    public function getSignaturePath(): ?string
+    {
+        return $this->userSignature?->signature_path ?: ($this->signature ?: null);
     }
 }

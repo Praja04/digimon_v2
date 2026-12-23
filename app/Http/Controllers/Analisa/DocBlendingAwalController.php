@@ -734,6 +734,9 @@ class DocBlendingAwalController extends Controller
             'pic_sampling' => $savedDoc?->pic_sampling ?: '',
             'pic_analis' => $savedDoc?->pic_analis ?: ($detectedAnalis ?: (auth()->user()->name ?? '')),
             'pic_checker' => $savedDoc?->pic_checker ?: '',
+            'pic_sampling_ttd' => \App\Models\UserSignature::resolveUrlByName($savedDoc?->pic_sampling ?: ''),
+            'pic_analis_ttd' => \App\Models\UserSignature::resolveUrlByName($savedDoc?->pic_analis ?: ($detectedAnalis ?: (auth()->user()->name ?? ''))),
+            'pic_checker_ttd' => \App\Models\UserSignature::resolveUrlByName($savedDoc?->pic_checker ?: ''),
         ];
     }
 

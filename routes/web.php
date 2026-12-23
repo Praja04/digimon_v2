@@ -86,13 +86,13 @@ Route::middleware(['auth'])->group(function () {
     --------------------------------------------*/
     Route::middleware(['user-access:Head Of Dapartement,Supervisor,Foreman'])->group(function () {
         // Dashboard - RMPM (Redirect ke Dashboard RM)
-        Route::get('/dashboard/rmpm', [App\Http\Controllers\Dashboard\RMPMController::class, 'index'])->name('dashboard.rmpm.index');
+        Route::get('/dashboard/rmpm', [App\Http\Controllers\Dashboard\RMPMController::class, 'index'])->name('dashboard.rmpm.index')->middleware('permission:dashboard-rm|dashboard-pm');
 
         // Dashboard - Raw Material (RM)
-        Route::get('/dashboard/rm', [App\Http\Controllers\Dashboard\RMPMController::class, 'rm'])->name('dashboard.rm.index');
+        Route::get('/dashboard/rm', [App\Http\Controllers\Dashboard\RMPMController::class, 'rm'])->name('dashboard.rm.index')->middleware('permission:dashboard-rm');
 
         // Dashboard - Packaging Material (PM)
-        Route::get('/dashboard/pm', [App\Http\Controllers\Dashboard\RMPMController::class, 'pm'])->name('dashboard.pm.index');
+        Route::get('/dashboard/pm', [App\Http\Controllers\Dashboard\RMPMController::class, 'pm'])->name('dashboard.pm.index')->middleware('permission:dashboard-pm');
 
         // Dashboard - Analisis Pelarutan
         Route::get('/dashboard/pelarutan', [App\Http\Controllers\Dashboard\PelarutanController::class, 'index'])->name('dashboard.pelarutan.index');
@@ -261,7 +261,7 @@ Route::middleware(['auth'])->group(function () {
 */
 
     Route::middleware([
-        'user-access:Head Of Dapartement,Supervisor,Foreman,Analis RM,Analis Field',
+        'permission:rm-masterdata',
     ])->group(function (): void {
 
         /*
@@ -296,6 +296,11 @@ Route::middleware(['auth'])->group(function () {
             '/rmpm/rm/{id}',
             [App\Http\Controllers\RMPMController::class, 'destroy']
         )->name('rmpm.destroy');
+
+        Route::post(
+            '/rmpm/rm/{id}/approve-spv',
+            [App\Http\Controllers\RMPMController::class, 'approveSpv']
+        )->name('rmpm.rm.approve-spv');
 
         Route::get(
             '/rmpm/qrcode/{id}',
@@ -818,13 +823,13 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/doc-adjustment/print/{id}', [App\Http\Controllers\Analisa\DocAdjustmentController::class, 'printView'])->name('doc-adjustment.print');
 
         // Form Dokumen Hasil Kalkulasi Raw Material (Gula Tebu / Gula Kelapa)
-        Route::get('/doc-rm', [App\Http\Controllers\Analisa\DocRmController::class, 'index'])->name('doc-rm.index');
+        Route::get('/doc-rm', [App\Http\Controllers\Analisa\DocRmController::class, 'index'])->name('doc-rm.index')->middleware('permission:rm-analisis-export');
         Route::get('/doc-rm/export', [App\Http\Controllers\Analisa\DocRmController::class, 'exportExcel'])->name('doc-rm.export');
         Route::post('/doc-rm/update-bps', [App\Http\Controllers\Analisa\DocRmController::class, 'updateStandartBps'])->name('doc-rm.update-bps');
 
         // Form Dokumen Hasil Pemeriksaan Packaging Material (Karton, Pouch, Inner Sachet)
-        Route::get('/doc-pm', [App\Http\Controllers\Analisa\DocPmController::class, 'index'])->name('doc-pm.index');
-        Route::get('/doc-pm/export', [App\Http\Controllers\Analisa\DocPmController::class, 'exportExcel'])->name('doc-pm.export');
+        Route::get('/doc-pm', [App\Http\Controllers\Analisa\DocPmController::class, 'index'])->name('doc-pm.index')->middleware('permission:pm-inner-outer-export|pm-karton-export|pm-pouch-export');
+        Route::get('/doc-pm/export', [App\Http\Controllers\Analisa\DocPmController::class, 'exportExcel'])->name('doc-pm.export')->middleware('permission:pm-inner-outer-export|pm-karton-export|pm-pouch-export');
 
         // Analisa - Blending Awal - Kimia
         Route::get('/analisa/blending-awal/index', [App\Http\Controllers\Analisa\BlendingAwalController::class, 'index'])->name('analisa.blending-awal.index');
@@ -949,6 +954,38 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/pengguna', [App\Http\Controllers\UsersController::class, 'store'])->name('users.store');
         Route::get('/pengguna/{id}', [App\Http\Controllers\UsersController::class, 'edit'])->name('users.edit');
         Route::delete('/pengguna/{id}', [App\Http\Controllers\UsersController::class, 'destroy'])->name('users.destroy');
+
+        // Master Organisasi (khusus Admin / Head Of Dapartement)
+        Route::middleware(['user-access:Head Of Dapartement'])->group(function () {
+            Route::get('/master/organization', [App\Http\Controllers\MasterOrganisasiController::class, 'index'])->name('master-organisasi.index');
+            Route::post('/master/organization/departemen', [App\Http\Controllers\MasterOrganisasiController::class, 'storeDepartemen'])->name('master-organisasi.departemen.store');
+            Route::delete('/master/organization/departemen/{id}', [App\Http\Controllers\MasterOrganisasiController::class, 'destroyDepartemen'])->name('master-organisasi.departemen.destroy');
+            Route::post('/master/organization/bagian', [App\Http\Controllers\MasterOrganisasiController::class, 'storeBagian'])->name('master-organisasi.bagian.store');
+            Route::delete('/master/organization/bagian/{id}', [App\Http\Controllers\MasterOrganisasiController::class, 'destroyBagian'])->name('master-organisasi.bagian.destroy');
+            Route::post('/master/organization/jabatan', [App\Http\Controllers\MasterOrganisasiController::class, 'storeJabatan'])->name('master-organisasi.jabatan.store');
+            Route::delete('/master/organization/jabatan/{id}', [App\Http\Controllers\MasterOrganisasiController::class, 'destroyJabatan'])->name('master-organisasi.jabatan.destroy');
+        });
+
+        // Manajemen Permissions, Roles & Otorisasi (Permissions & Roles khusus ITE / Head Of Dapartement)
+        Route::prefix('admin')->name('admin.')->group(function () {
+            Route::middleware(['user-access:Head Of Dapartement'])->group(function () {
+                Route::get('/permissions', [App\Http\Controllers\PermissionController::class, 'permissionsIndex'])->name('permissions.index');
+                Route::post('/permissions', [App\Http\Controllers\PermissionController::class, 'storePermission'])->name('permissions.store');
+                Route::delete('/permissions/{id}', [App\Http\Controllers\PermissionController::class, 'destroyPermission'])->name('permissions.destroy');
+
+                Route::get('/roles', [App\Http\Controllers\PermissionController::class, 'rolesIndex'])->name('roles.index');
+                Route::post('/roles', [App\Http\Controllers\PermissionController::class, 'storeRole'])->name('roles.store');
+                Route::delete('/roles/{id}', [App\Http\Controllers\PermissionController::class, 'destroyRole'])->name('roles.destroy');
+                Route::post('/roles/{id}/permissions', [App\Http\Controllers\PermissionController::class, 'syncRolePermissions'])->name('roles.permissions.sync');
+            });
+
+            Route::get('/users/permissions', [App\Http\Controllers\PermissionController::class, 'userPermissionsIndex'])->name('users.permissions.index');
+            Route::get('/users/{id}/permissions', [App\Http\Controllers\PermissionController::class, 'getUserPermissions'])->name('users.permissions.show');
+            Route::post('/users/{id}/permissions', [App\Http\Controllers\PermissionController::class, 'syncUserPermissions'])->name('users.permissions.sync');
+
+            Route::get('/users/roles', [App\Http\Controllers\PermissionController::class, 'userRolesIndex'])->name('users.roles.index');
+            Route::post('/users/{id}/roles', [App\Http\Controllers\PermissionController::class, 'syncUserRoles'])->name('users.roles.sync');
+        });
     });
 
 
@@ -1115,7 +1152,7 @@ Route::middleware(['auth'])->group(function () {
     Roles: Head Of Dapartement, Supervisor, Foreman, Analis RM, Analis Field
     --------------------------------------------*/
     Route::middleware([
-        'user-access:Head Of Dapartement,Supervisor,Foreman,Analis RM,Analis Field',
+        'permission:rm-masterdata',
     ])->group(function (): void {
         Route::resource(
             'master-data-rm/jenis-bahan',

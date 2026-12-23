@@ -3,14 +3,27 @@
 namespace App\Http\Controllers;
 
 use App\Models\Notification;
+use App\Support\NotificationScope;
 use Illuminate\Http\Request;
 
 class NotificationController extends Controller
 {
     public function index()
     {
-        $notifications = Notification::with('productionBatch')
-            ->where('user_id', auth()->user()->id)
+        $user = auth()->user();
+        $allowedSubDepts = NotificationScope::userSubDepts($user);
+
+        $query = Notification::with('productionBatch')
+            ->where('user_id', $user->id);
+
+        if (NotificationScope::hasSubDeptColumn()) {
+            $query->where(function ($q) use ($allowedSubDepts) {
+                $q->whereIn('sub_dept', $allowedSubDepts)
+                    ->orWhereNull('sub_dept');
+            });
+        }
+
+        $notifications = $query
             ->orderByRaw("FIELD(status, 'unread', 'read')")
             ->orderBy('created_at', 'desc')
             ->paginate(10);
@@ -20,26 +33,32 @@ class NotificationController extends Controller
 
     public function unreadNotifications()
     {
-        $userId = auth()->user()->id;
+        $user = auth()->user();
+        $userId = $user?->id;
 
         if (!$userId) {
             return response()->json(['error' => 'User ID tidak ditemukan di session'], 401);
         }
 
-        $baseQuery = Notification::where('user_id', $userId)
-            ->where('status', 'unread');
+        $allowedSubDepts = NotificationScope::userSubDepts($user);
+        $selectCols = ['id', 'title', 'status_disposition', 'created_at', 'redirect', 'process', 'status'];
+        if (NotificationScope::hasSubDeptColumn()) {
+            $selectCols[] = 'sub_dept';
+        }
 
-        $totalCount = (clone $baseQuery)->count();
-
-        $items = $baseQuery
-            ->select(['id', 'title', 'status_disposition', 'created_at', 'redirect', 'process', 'status'])
+        $allUnread = Notification::where('user_id', $userId)
+            ->where('status', 'unread')
+            ->select($selectCols)
             ->orderBy('created_at', 'desc')
-            ->limit(20)
-            ->get();
+            ->get()
+            ->filter(function (Notification $item) use ($allowedSubDepts) {
+                return in_array(NotificationScope::inferFromNotification($item), $allowedSubDepts, true);
+            })
+            ->values();
 
         return response()->json([
-            'count' => $totalCount,
-            'items' => $items,
+            'count' => $allUnread->count(),
+            'items' => $allUnread->take(20)->values(),
         ]);
     }
 

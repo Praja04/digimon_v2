@@ -5,6 +5,7 @@ namespace App\Listeners;
 use App\Events\ProcessOutsideDisposition;
 use App\Models\Notification;
 use App\Models\User;
+use App\Support\NotificationScope;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Queue\InteractsWithQueue;
 
@@ -15,14 +16,20 @@ class SendProcessNotification
      */
     public function handle(ProcessOutsideDisposition $event): void
     {
-        $users = User::whereIn('role', [1, 2])->get();
+        $subDept = NotificationScope::normalizeSubDept($event->sub_dept ?? null);
+
+        $users = User::whereIn('role', [1, 2])
+            ->get()
+            ->filter(fn(User $user) => NotificationScope::userMatchesSubDept($user, $subDept));
 
         if ($users->isEmpty()) {
             return;
         }
 
+        $hasSubDeptColumn = NotificationScope::hasSubDeptColumn();
+
         foreach ($users as $user) {
-            Notification::create([
+            $payload = [
                 'user_id' => $user->id,
                 'production_batch_id' => $event->production_batch_id ?? null,
                 'title' => $event->title,
@@ -31,7 +38,13 @@ class SendProcessNotification
                 'message' => $event->message,
                 'status' => 'unread',
                 'redirect' => $event->redirect,
-            ]);
+            ];
+
+            if ($hasSubDeptColumn) {
+                $payload['sub_dept'] = $subDept;
+            }
+
+            Notification::create($payload);
         }
     }
 }
