@@ -665,7 +665,7 @@
                             <div class="row g-0 text-center h-100">
                                 <div class="col-3 sig-col d-flex flex-column justify-content-between">
                                     <div class="fw-semibold fs-12">Disampling oleh,</div>
-                                    <div class="sig-space" style="height: 38px;"></div>
+                                    <div class="sig-space d-flex align-items-center justify-content-center" style="height: 38px;">${currentDocData?.pic_sampling_1_ttd ? `<img src="${currentDocData.pic_sampling_1_ttd}" style="max-height:36px;max-width:95px;object-fit:contain;">` : ''}</div>
                                     <div>
                                         <div class="fw-bold text-dark border-bottom border-dark pb-1 mx-2 text-truncate">
                                             ${(block.pic_sampling_1 || (currentDocData ? currentDocData.pic_sampling_1 : '')) ? escapeHtml(block.pic_sampling_1 || currentDocData.pic_sampling_1) : '(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)'}
@@ -675,7 +675,7 @@
                                 </div>
                                 <div class="col-3 sig-col d-flex flex-column justify-content-between">
                                     <div class="fw-semibold fs-12">Disampling oleh,</div>
-                                    <div class="sig-space" style="height: 38px;"></div>
+                                    <div class="sig-space d-flex align-items-center justify-content-center" style="height: 38px;">${currentDocData?.pic_sampling_2_ttd ? `<img src="${currentDocData.pic_sampling_2_ttd}" style="max-height:36px;max-width:95px;object-fit:contain;">` : ''}</div>
                                     <div>
                                         <div class="fw-bold text-dark border-bottom border-dark pb-1 mx-2 text-truncate">
                                             ${(block.pic_sampling_2 || (currentDocData ? currentDocData.pic_sampling_2 : '')) ? escapeHtml(block.pic_sampling_2 || currentDocData.pic_sampling_2) : '(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)'}
@@ -685,7 +685,7 @@
                                 </div>
                                 <div class="col-3 sig-col d-flex flex-column justify-content-between">
                                     <div class="fw-semibold fs-12">Dianalisis oleh,</div>
-                                    <div class="sig-space" style="height: 38px;"></div>
+                                    <div class="sig-space d-flex align-items-center justify-content-center" style="height: 38px;">${currentDocData?.pic_analis_ttd ? `<img src="${currentDocData.pic_analis_ttd}" style="max-height:36px;max-width:95px;object-fit:contain;">` : ''}</div>
                                     <div>
                                         <div class="fw-bold text-dark border-bottom border-dark pb-1 mx-2 text-truncate">
                                             ${(block.pic_analis || (currentDocData ? currentDocData.pic_analis : '')) ? escapeHtml(block.pic_analis || currentDocData.pic_analis) : '(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)'}
@@ -695,7 +695,7 @@
                                 </div>
                                 <div class="col-3 sig-col d-flex flex-column justify-content-between">
                                     <div class="fw-semibold fs-12">Dicek oleh,</div>
-                                    <div class="sig-space" style="height: 38px;"></div>
+                                    <div class="sig-space d-flex align-items-center justify-content-center" style="height: 38px;">${currentDocData?.pic_checker_ttd ? `<img src="${currentDocData.pic_checker_ttd}" style="max-height:36px;max-width:95px;object-fit:contain;">` : ''}</div>
                                     <div>
                                         <div class="fw-bold text-dark border-bottom border-dark pb-1 mx-2 text-truncate">
                                             ${(block.pic_checker || (currentDocData ? currentDocData.pic_checker : '')) ? escapeHtml(block.pic_checker || currentDocData.pic_checker) : '(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)'}

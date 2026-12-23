@@ -128,6 +128,7 @@
                         <div id="Dashboards" class="collapse menu-dropdown {{ $dashboardActive ? 'show' : '' }}">
                             <ul class="nav nav-sm flex-column">
 
+                                {{-- HIDE: Menu Proses Masak saja (route & controller tetap aktif)
                                 <li class="nav-item">
                                     <a href="{{ route('dashboard.proses-masak.index') }}"
                                         class="nav-link {{ request()->routeIs('dashboard.proses-masak.index') ? 'active' : '' }}">
@@ -135,6 +136,7 @@
                                         Proses Masak
                                     </a>
                                 </li>
+                                END HIDE --}}
 
                                 <li class="nav-item">
                                     <a href="{{ route('dashboard.proses-masak-keseluruhan.index') }}"
@@ -209,6 +211,7 @@
                                 </li>
 
                                 {{-- RMPM (SUB-COLLAPSE DI DASHBOARD) --}}
+                                @if (auth()->user()?->hasAnyPermission(['dashboard-rm', 'dashboard-pm']))
                                 <li class="nav-item">
                                     <a class="nav-link {{ $dashboardRmpmActive ? 'active' : '' }}"
                                         href="#DashboardRmpm" data-bs-toggle="collapse" role="button"
@@ -221,6 +224,7 @@
                                     <div id="DashboardRmpm"
                                         class="collapse menu-dropdown {{ $dashboardRmpmActive ? 'show' : '' }}">
                                         <ul class="nav nav-sm flex-column">
+                                            @if (auth()->user()?->hasPermission('dashboard-rm'))
                                             <li class="nav-item">
                                                 <a href="{{ route('dashboard.rm.index') }}"
                                                     class="nav-link {{ request()->routeIs('dashboard.rm.index') ? 'active' : '' }}">
@@ -228,7 +232,9 @@
                                                     Raw Material (RM)
                                                 </a>
                                             </li>
+                                            @endif
 
+                                            @if (auth()->user()?->hasPermission('dashboard-pm'))
                                             <li class="nav-item">
                                                 <a href="{{ route('dashboard.pm.index') }}"
                                                     class="nav-link {{ request()->routeIs('dashboard.pm.index') ? 'active' : '' }}">
@@ -236,9 +242,11 @@
                                                     Packaging Material (PM)
                                                 </a>
                                             </li>
+                                            @endif
                                         </ul>
                                     </div>
                                 </li>
+                                @endif
 
                                 <li class="nav-item">
                                     <a href="{{ route('dashboard.shelf-life.index') }}"
@@ -349,7 +357,7 @@
                     </li>
 
                     {{-- RMPM --}}
-                    @if (in_array($userRole, ['Head Of Dapartement', 'Supervisor', 'Foreman', 'Analis RM', 'Analis Field'], true))
+                    @if (auth()->user()?->hasAnyPermission(['rm-incoming-input', 'rm-sampling-input', 'rm-analisis-input', 'rm-master-edit', 'pm-incoming-input', 'pm-inner-outer-sampling', 'pm-inner-outer-input', 'pm-karton-sampling', 'pm-pouch-sampling']))
                         <li class="nav-item">
                             <a href="{{ route('rmpm.index') }}"
                                 class="nav-link menu-link {{ request()->routeIs(['rmpm.*', 'doc-rm.*']) ? 'active' : '' }}">
@@ -616,8 +624,8 @@
                         </span>
                     </li>
 
-                    {{-- PENGGUNA --}}
-                    @if (in_array($userRole, ['Head Of Dapartement', 'Supervisor'], true))
+                    {{-- PENGGUNA & MASTER ORGANISASI & PERMISSIONS --}}
+                    @if (auth()->user()?->hasPermission('master-pengguna'))
                         <li class="nav-item">
                             <a href="{{ route('users.index') }}"
                                 class="nav-link menu-link {{ request()->routeIs('users.*') ? 'active' : '' }}">
@@ -630,8 +638,65 @@
                         </li>
                     @endif
 
-                    {{-- WARNA KHUSUS FOREMAN --}}
-                    @if ($userRole === 'Foreman')
+                    @if ($userRole === 'Head Of Dapartement')
+                        <li class="nav-item">
+                            <a href="{{ route('master-organisasi.index') }}"
+                                class="nav-link menu-link {{ request()->routeIs('master-organisasi.*') ? 'active' : '' }}">
+                                <i class="mdi mdi-sitemap"></i>
+
+                                <span>
+                                    Master Organisasi
+                                </span>
+                            </a>
+                        </li>
+                    @endif
+
+                    @if (auth()->user()?->hasPermission('master-permissions'))
+                        <li class="nav-item">
+                            @php
+                                $isPermMenuActive = request()->routeIs('admin.permissions.*') || request()->routeIs('admin.roles.*') || request()->routeIs('admin.users.*');
+                            @endphp
+                            <a class="nav-link menu-link {{ $isPermMenuActive ? 'active' : 'collapsed' }}"
+                                href="#sidebarPermissions" data-bs-toggle="collapse" role="button"
+                                aria-expanded="{{ $isPermMenuActive ? 'true' : 'false' }}" aria-controls="sidebarPermissions">
+                                <i class="ri-shield-keyhole-line"></i>
+                                <span>Permissions</span>
+                            </a>
+                            <div class="collapse menu-dropdown {{ $isPermMenuActive ? 'show' : '' }}" id="sidebarPermissions">
+                                <ul class="nav nav-sm flex-column">
+                                    @if ($userRole === 'Head Of Dapartement')
+                                        <li class="nav-item">
+                                            <a href="{{ route('admin.permissions.index') }}"
+                                                class="nav-link {{ request()->routeIs('admin.permissions.*') ? 'active' : '' }}">
+                                                Permissions
+                                            </a>
+                                        </li>
+                                        <li class="nav-item">
+                                            <a href="{{ route('admin.roles.index') }}"
+                                                class="nav-link {{ request()->routeIs('admin.roles.*') ? 'active' : '' }}">
+                                                Roles
+                                            </a>
+                                        </li>
+                                    @endif
+                                    <li class="nav-item">
+                                        <a href="{{ route('admin.users.permissions.index') }}"
+                                            class="nav-link {{ request()->routeIs('admin.users.permissions.*') ? 'active' : '' }}">
+                                            Users Permissions
+                                        </a>
+                                    </li>
+                                    <li class="nav-item">
+                                        <a href="{{ route('admin.users.roles.index') }}"
+                                            class="nav-link {{ request()->routeIs('admin.users.roles.*') ? 'active' : '' }}">
+                                            Users Roles
+                                        </a>
+                                    </li>
+                                </ul>
+                            </div>
+                        </li>
+                    @endif
+
+                    {{-- WARNA --}}
+                    @if (auth()->user()?->hasPermission('master-warna'))
                         <li class="nav-item">
                             <a href="{{ route('colors.index') }}"
                                 class="nav-link menu-link {{ request()->routeIs('colors.*') ? 'active' : '' }}">
@@ -645,7 +710,7 @@
                     @endif
 
                     {{-- MASTER DATA PM --}}
-                    @if (in_array($userRole, ['Head Of Dapartement', 'Supervisor', 'Foreman'], true))
+                    @if (auth()->user()?->hasPermission('pm-masterdata'))
                         <li class="nav-item">
 
                             <a href="#sidebarMasterDataPm"
@@ -727,7 +792,7 @@
                     @endif
 
                     {{-- MASTER DATA RM --}}
-                    @if (in_array($userRole, ['Head Of Dapartement', 'Supervisor', 'Foreman'], true))
+                    @if (auth()->user()?->hasPermission('rm-masterdata'))
                         <li class="nav-item">
 
                             <a href="#sidebarMasterDataRm"

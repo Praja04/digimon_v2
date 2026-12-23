@@ -20,7 +20,13 @@ class IdentitasRM extends Model
 
     protected $casts = [
         'exp_date' => 'date',
+        'spv_approved_at' => 'datetime',
     ];
+
+    public function spvApprover()
+    {
+        return $this->belongsTo(User::class, 'spv_approved_by');
+    }
 
     public function transaksiAnalisa()
     {

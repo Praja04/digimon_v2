@@ -86,6 +86,9 @@ class RMPMController extends Controller
 
             return DataTables::of($identitasRm)
                 ->addIndexColumn()
+                ->editColumn('jenis', fn($data) => mb_strtoupper((string) ($data->jenis ?? '-'), 'UTF-8'))
+                ->editColumn('supplier', fn($data) => mb_strtoupper((string) ($data->supplier ?? '-'), 'UTF-8'))
+                ->editColumn('asal_bahan', fn($data) => mb_strtoupper((string) ($data->asal_bahan ?? '-'), 'UTF-8'))
 
                 ->editColumn(
                     'tanggal_kedatangan',
@@ -125,7 +128,8 @@ class RMPMController extends Controller
                     $isSupervisor = $this->isSupervisorUp();
 
                     $docRmUrl = route('doc-rm.index', ['id' => $data->id, 'from' => 'rm']);
-                    $exportBtn = '
+                    $exportBtn = auth()->user()?->hasPermission('rm-analisis-export')
+                        ? '
                         <a
                             class="btn btn-sm btn-success me-1"
                             href="' . $docRmUrl . '"
@@ -134,7 +138,8 @@ class RMPMController extends Controller
                             <i class="ri-file-excel-2-line"></i>
                             Export
                         </a>
-                    ';
+                        '
+                        : '';
 
                     $btn = '
                         <a
@@ -147,6 +152,33 @@ class RMPMController extends Controller
                     ';
 
                     if ($isSupervisor) {
+                        $hasAnyDisposisi = !empty($data->disposisi)
+                            || $data->analisaLongTerm->whereNotNull('disposisi')->where('disposisi', '!=', '')->isNotEmpty()
+                            || $data->transaksiAnalisa->whereNotNull('disposisi')->where('disposisi', '!=', '')->isNotEmpty();
+
+                        if ($data->spv_approved_at) {
+                            $approverName = $data->spvApprover?->name ?? 'SPV';
+                            $approvedTime = \Carbon\Carbon::parse($data->spv_approved_at)->format('d/m/Y H:i');
+                            $btn .= '
+                                <span class="badge bg-soft-success text-success me-1 py-1 px-2" title="Diverifikasi oleh ' . htmlspecialchars($approverName, ENT_QUOTES) . ' pada ' . $approvedTime . '">
+                                    <i class="mdi mdi-check-decagram me-1"></i>Approved
+                                </span>
+                            ';
+                        } elseif ($hasAnyDisposisi) {
+                            $btn .= '
+                                <button
+                                    type="button"
+                                    class="btn btn-sm btn-primary me-1 btnApproveSpv"
+                                    data-id="' . $data->id . '"
+                                    data-spb="' . htmlspecialchars($data->no_spb ?? '-', ENT_QUOTES) . '"
+                                    title="Verifikasi & Approve Hasil Disposisi RM"
+                                >
+                                    <i class="mdi mdi-check-decagram"></i>
+                                    Approve
+                                </button>
+                            ';
+                        }
+
                         $btn .= '
                             <button
                                 type="button"
@@ -234,33 +266,57 @@ class RMPMController extends Controller
      */
     private function resolveRmStatus(IdentitasRM $item): array
     {
+        $formatKategori = function (?string $kat): string {
+            $k = strtolower(trim((string) $kat));
+            return match ($k) {
+                'incoming' => 'Incoming',
+                'sta', 'short_term', 'short term' => 'STA',
+                'monitoring' => 'Monitoring',
+                'long_term', 'long term' => 'Long Term',
+                '' => '',
+                default => ucwords(str_replace(['_', '-'], ' ', $k)),
+            };
+        };
+
         $isDraft = false;
         $draftName = null;
         $draftRole = null;
+        $draftCategories = [];
+        $activeCategories = [];
 
         foreach ($item->transaksiAnalisa as $transaksi) {
+            $katLabel = $formatKategori($transaksi->kategori ?? '');
             if (!empty($transaksi->disposisi) && $transaksi->status !== 'draft') {
-                return ['key' => 'final', 'label' => '✅ Selesai'];
+                $suffix = $katLabel !== '' ? ' (' . e($katLabel) . ')' : '';
+                return ['key' => 'final', 'label' => '✅ Selesai' . $suffix];
             }
             if ($transaksi->status === 'draft') {
                 $isDraft = true;
+                if ($katLabel !== '') {
+                    $draftCategories[] = $katLabel;
+                }
                 if ($transaksi->creator) {
                     $draftName = $transaksi->creator->name;
                     $draftRole = $transaksi->creator->role;
                 }
+            } elseif ($katLabel !== '') {
+                $activeCategories[] = $katLabel;
             }
         }
 
         foreach ($item->analisaLongTerm as $analisa) {
             if (!empty($analisa->disposisi) && $analisa->status !== 'draft') {
-                return ['key' => 'final', 'label' => '✅ Selesai'];
+                return ['key' => 'final', 'label' => '✅ Selesai (Long Term)'];
             }
             if ($analisa->status === 'draft') {
                 $isDraft = true;
+                $draftCategories[] = 'Long Term';
                 if (!$draftName && $analisa->user) {
                     $draftName = $analisa->user->name;
                     $draftRole = $analisa->user->role;
                 }
+            } else {
+                $activeCategories[] = 'Long Term';
             }
         }
 
@@ -270,10 +326,19 @@ class RMPMController extends Controller
                 if ($latestLog) {
                     $draftName = $latestLog->user_name;
                     $draftRole = $latestLog->user_role;
+                    if (empty($draftCategories) && !empty($latestLog->kategori)) {
+                        $logKat = $formatKategori($latestLog->kategori);
+                        if ($logKat !== '') {
+                            $draftCategories[] = $logKat;
+                        }
+                    }
                 }
             }
 
-            $label = '⌛ Draft';
+            $uniqueDraftKats = array_values(array_unique(array_filter($draftCategories)));
+            $katSuffix = !empty($uniqueDraftKats) ? ' (' . e(implode(', ', $uniqueDraftKats)) . ')' : '';
+
+            $label = '⌛ Draft' . $katSuffix;
             if ($draftName) {
                 $roleStr = $draftRole ? ' (' . e($draftRole) . ')' : '';
                 $label .= '<div class="small text-muted mt-1" style="font-size:11px;">oleh <strong>' . e($draftName) . '</strong>' . $roleStr . '</div>';
@@ -282,7 +347,20 @@ class RMPMController extends Controller
             return ['key' => 'draft', 'label' => $label];
         }
 
-        return ['key' => 'proses', 'label' => '⌛ Proses'];
+        if (empty($activeCategories) && $item->relationLoaded('analisaRmLoggers') && $item->analisaRmLoggers->isNotEmpty()) {
+            $latestLog = $item->analisaRmLoggers->sortByDesc('id')->first();
+            if ($latestLog && !empty($latestLog->kategori)) {
+                $logKat = $formatKategori($latestLog->kategori);
+                if ($logKat !== '') {
+                    $activeCategories[] = $logKat;
+                }
+            }
+        }
+
+        $uniqueActiveKats = array_values(array_unique(array_filter($activeCategories)));
+        $activeSuffix = !empty($uniqueActiveKats) ? ' (' . e(implode(', ', $uniqueActiveKats)) . ')' : '';
+
+        return ['key' => 'proses', 'label' => '⌛ Proses' . $activeSuffix];
     }
 
     /**
@@ -369,10 +447,7 @@ class RMPMController extends Controller
 
         $html = '<div class="d-flex flex-column gap-1" style="min-width:155px;"' . ($tooltip ? ' title="' . $tooltip . '"' : '') . '>';
         foreach ($stages as $st) {
-            $isRelease = strtolower(trim((string) $st['disposisi'])) === 'release';
-            $dispBadge = $isRelease
-                ? ''
-                : '<span class="badge ' . $badgeClassFor($st['disposisi']) . '" style="font-size:10.5px;">' . e($st['disposisi']) . '</span>';
+            $dispBadge = '<span class="badge ' . $badgeClassFor($st['disposisi']) . '" style="font-size:10.5px;">' . e($st['disposisi']) . '</span>';
             $draftTag = $st['is_draft'] ? ' <span class="text-muted" style="font-size:10px;">(Draft)</span>' : '';
             $meta = array_filter([$st['by'], $st['at']]);
             $metaHtml = !empty($meta) ? '<div class="text-muted" style="font-size:10.5px; line-height:1.15;">' . e(implode(' • ', $meta)) . '</div>' : '';
@@ -1127,9 +1202,7 @@ class RMPMController extends Controller
 
     private function isSupervisorUp(): bool
     {
-        $userRole = strtolower(trim(auth()->user()->role ?? ''));
-
-        return in_array($userRole, ['supervisor', 'head of dapartement', 'head of department', 'dept head'], true);
+        return (bool) auth()->user()?->hasPermission('rm-master-edit');
     }
 
     public function edit($id)
@@ -1377,7 +1450,10 @@ class RMPMController extends Controller
                 ], 422);
             }
             $konfirmasi->waktu_analisa = $request->jam;
-            $konfirmasi->dianalisa_by = $user->id;
+            $jamUserRole = strtolower(trim((string) ($user->role ?? '')));
+            if (!in_array($jamUserRole, ['supervisor', 'supervisor rmpm', 'head of dapartement', 'head of department', 'head of dept'], true)) {
+                $konfirmasi->dianalisa_by = $user->id;
+            }
             $konfirmasi->save();
             $message = 'Konfirmasi Jam Selesai Analisa 1 berhasil disimpan.';
         } elseif ($inputTipe === 'analisa_2') {
@@ -1631,7 +1707,10 @@ class RMPMController extends Controller
         // Update konfirmasi kedatangan agar Foreman Lab RM tercatat resmi pada form/dokumen saat simpan final
         if (!$isDraft) {
             $konfirmasi = KonfirmasiKedatangan::firstOrNew(['id_identitas' => $request->id_identitas]);
-            $konfirmasi->dianalisa_by = auth()->id();
+            $currentRole = strtolower(trim((string) (auth()->user()?->role ?? '')));
+            if ($currentRole === 'foreman') {
+                $konfirmasi->dianalisa_by = auth()->id();
+            }
             if (empty($konfirmasi->waktu_analisa)) {
                 $konfirmasi->waktu_analisa = now()->format('Y-m-d H:i:s');
             }
@@ -2089,7 +2168,10 @@ class RMPMController extends Controller
             // Update konfirmasi kedatangan agar personil Foreman Lab RM tercatat resmi sebagai pihak yang menganalisa di form/dokumen
             if ($statusToSave === 'final') {
                 $konfirmasi = KonfirmasiKedatangan::firstOrNew(['id_identitas' => $request->id_identitas]);
-                $konfirmasi->dianalisa_by = auth()->id();
+                $currentRole = strtolower(trim((string) (auth()->user()?->role ?? '')));
+                if ($currentRole === 'foreman') {
+                    $konfirmasi->dianalisa_by = auth()->id();
+                }
                 if (empty($konfirmasi->waktu_analisa)) {
                     $konfirmasi->waktu_analisa = now()->format('Y-m-d H:i:s');
                 }
@@ -2535,16 +2617,12 @@ class RMPMController extends Controller
             ];
         }
 
-        $rawRole = (int)($user->getRawOriginal('role') ?? 99);
-        $roleName = strtolower(trim((string)$user->role));
-
-        $isDeptHead = in_array($rawRole, [0]) || in_array($roleName, ['head of dapartement', 'head of department', 'dept head']);
-        $isSupervisor = $isDeptHead || in_array($rawRole, [1]) || in_array($roleName, ['supervisor']);
-        $isForeman = $isSupervisor || in_array($rawRole, [2]) || in_array($roleName, ['foreman']);
+        $isSupervisor = $user->hasPermission('rm-analisis-disposisi-spv');
+        $isForeman = $isSupervisor || $user->hasAnyPermission(['rm-analisis-disposisi-foreman', 'rm-analisis-disposisi-field']);
 
         $isGula = $this->isMaterialGulaTebuKelapa($jenisBahan);
         $canDisposisi = $isGula ? $isSupervisor : $isForeman;
-        $requiredRole = $isGula ? 'Supervisor' : 'Foreman / Supervisor';
+        $requiredRole = $isGula ? 'Supervisor RMPM (izin disposisi GK/GT)' : 'Foreman / Supervisor';
 
         return [
             'can_disposisi' => $canDisposisi,
@@ -2969,5 +3047,52 @@ class RMPMController extends Controller
         }
 
         return $samples;
+    }
+
+    /**
+     * Verifikasi & Approval SPV atas hasil analisis & disposisi RM.
+     * Menandatangani kolom "Dicek oleh" pada dokumen laporan RM.
+     */
+    public function approveSpv(int $id): \Illuminate\Http\JsonResponse
+    {
+        if (!$this->isSupervisorUp()) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Hanya Supervisor atau Head of Department yang dapat melakukan Approval SPV.',
+            ], 403);
+        }
+
+        $identitas = IdentitasRM::with(['analisaLongTerm', 'transaksiAnalisa'])->findOrFail($id);
+
+        $disposisiAktif = $identitas->disposisi
+            ?: ($identitas->analisaLongTerm->whereNotNull('disposisi')->where('disposisi', '!=', '')->last()?->disposisi
+                ?: $identitas->transaksiAnalisa->whereNotNull('disposisi')->where('disposisi', '!=', '')->last()?->disposisi);
+
+        if (empty($disposisiAktif)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Data RM belum memiliki disposisi sehingga belum dapat di-Approve.',
+            ], 422);
+        }
+
+        $identitas->update([
+            'spv_approved_by' => auth()->id(),
+            'spv_approved_at' => now(),
+        ]);
+
+        AnalisaRmLogger::create([
+            'id_identitas' => $identitas->id,
+            'user_id'      => auth()->id(),
+            'user_name'    => auth()->user()->name ?? 'Supervisor',
+            'user_role'    => auth()->user()->role ?? 'Supervisor',
+            'action'       => 'Approval SPV',
+            'disposisi'    => $disposisiAktif,
+            'keterangan'   => 'Crosscheck & validasi hasil disposisi oleh Supervisor.',
+        ]);
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => 'Data RM berhasil diverifikasi & di-Approve oleh Supervisor.',
+        ]);
     }
 }

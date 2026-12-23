@@ -311,6 +311,19 @@ class DocRmController extends Controller
             }
         }
 
+        // Kumpulkan keterangan unik dari hasil analisa (Incoming, STA, Long Term)
+        $keteranganList = collect($accumulatedSamples)
+            ->pluck('keterangan')
+            ->merge($identitas->analisaLongTerm->pluck('keterangan'))
+            ->map(fn($v) => trim((string) $v))
+            ->filter(fn($v) => $v !== '' && $v !== '-')
+            ->unique()
+            ->values();
+
+        $analisaKeterangan = $keteranganList->isNotEmpty()
+            ? $keteranganList->implode("\n")
+            : '-';
+
         // Ambil objek relasi sampling
         $dataMobil = $identitas->samplingKondisiMobil;
         $dataDokumen = $identitas->samplingDokumen;
@@ -376,7 +389,7 @@ class DocRmController extends Controller
         $jamSampling2 = $konfirmasi?->waktu_sampling_2 ? Carbon::parse($konfirmasi->waktu_sampling_2)->format('H:i') : '-';
         $ttdSampling2 = $konfirmasi?->waktu_sampling_2 ? ($konfirmasi?->sampling2By?->name ?? 'QC Field') : '-';
         $jamAnalisa = $konfirmasi?->waktu_analisa ? Carbon::parse($konfirmasi->waktu_analisa)->format('H:i') : '-';
-        $ttdAnalisa = $konfirmasi?->waktu_analisa ? ($konfirmasi?->dianalisaBy?->name ?? 'QC Analis') : '-';
+
         $latestLongTerm = $identitas->analisaLongTerm->last();
         $disposisiVal = $identitas->disposisi
             ?: ($latestLongTerm?->disposisi
@@ -386,6 +399,63 @@ class DocRmController extends Controller
             ?: ($latestLongTerm?->group
                 ?: ($accumulatedSamples->last()?->group
                     ?: ($accumulatedSamples->first()?->group ?: '-')));
+
+        $hasDisposisi = $disposisiVal !== 'Belum Disposisi';
+        $hasFinalTransaksi = \App\Models\TransaksiAnalisaRM::where('id_identitas', $identitas->id)
+            ->where('status', 'final')
+            ->exists();
+        $isAnalisaSelesai = ($konfirmasi?->waktu_analisa !== null) || $hasFinalTransaksi || $hasDisposisi;
+
+        $spvRoles = ['supervisor', 'supervisor rmpm', 'head of dapartement', 'head of department', 'head of dept', 'spv', 'manager'];
+        $foremanAnalisRoles = ['foreman', 'foreman rm', 'analis rm'];
+
+        // 1. "Dianalisis oleh" hanya muncul setelah analisis selesai/final atau sudah ada disposisi
+        $foremanUser = null;
+        $foremanAnalis = null;
+        if ($isAnalisaSelesai) {
+            $foremanLog = \App\Models\AnalisaRmLogger::where('id_identitas', $identitas->id)
+                ->whereIn(\Illuminate\Support\Facades\DB::raw('LOWER(TRIM(user_role))'), $foremanAnalisRoles)
+                ->whereRaw("LOWER(COALESCE(user_name, '')) NOT LIKE '%field%'")
+                ->where('action', '!=', 'Reset Draft')
+                ->latest('id')
+                ->first();
+
+            $foremanUser = $foremanLog?->user_id ? \App\Models\User::find($foremanLog->user_id) : null;
+            $foremanAnalis = $foremanUser?->name ?? $foremanLog?->user_name;
+
+            if (!$foremanAnalis && $konfirmasi?->dianalisaBy) {
+                $konfirmasiRole = strtolower(trim((string) ($konfirmasi->dianalisaBy->role ?? '')));
+                if (!in_array($konfirmasiRole, $spvRoles, true)) {
+                    $foremanUser = $konfirmasi->dianalisaBy;
+                    $foremanAnalis = $foremanUser->name;
+                }
+            }
+            if (!$foremanAnalis) {
+                $finalTransaksi = \App\Models\TransaksiAnalisaRM::with('creator')
+                    ->where('id_identitas', $identitas->id)
+                    ->where('status', 'final')
+                    ->latest('updated_at')
+                    ->get()
+                    ->first(function ($tx) use ($spvRoles) {
+                        $r = strtolower(trim((string) ($tx->creator?->role ?? '')));
+                        return $tx->creator && !in_array($r, $spvRoles, true);
+                    });
+                if ($finalTransaksi?->creator) {
+                    $foremanUser = $finalTransaksi->creator;
+                    $foremanAnalis = $foremanUser->name;
+                }
+            }
+        }
+
+        // 2. "Dicek oleh" hanya muncul setelah Supervisor klik Approve / Verifikasi SPV
+        $spvUser = null;
+        $spvName = null;
+        if ($identitas->spv_approved_by) {
+            $spvUser = $identitas->spvApprover ?: \App\Models\User::find($identitas->spv_approved_by);
+            $spvName = $spvUser?->name;
+        }
+
+        $ttdAnalisa = $isAnalisaSelesai ? ($foremanAnalis ?? 'QC Analis') : '-';
 
         $serahTerima = [
             'jam_sampling'    => $jamSampling,
@@ -402,21 +472,22 @@ class DocRmController extends Controller
             'group'           => $groupVal,
         ];
 
-        // Tanda tangan: Pastikan analis yang tercatat resmi adalah Foreman Lab RM yang memfinalisasi
-        $foremanAnalis = $konfirmasi?->dianalisaBy?->name;
-        if (!$foremanAnalis) {
-            $finalTransaksi = \App\Models\TransaksiAnalisaRM::with('creator')
-                ->where('id_identitas', $identitas->id)
-                ->where('status', 'final')
-                ->latest('updated_at')
-                ->first();
-            $foremanAnalis = $finalTransaksi?->creator?->name;
-        }
+        $fieldUser = $konfirmasi?->diterimaBy;
+
+        $formatRoleLabel = fn(?\App\Models\User $u, string $fallback): string => $u && $u->role
+            ? ($u->role === 'Head Of Dapartement' ? 'Head Of Department' : $u->role)
+            : $fallback;
 
         $signatures = [
-            'qc_field'  => $konfirmasi?->diterimaBy?->name ?? null,
-            'qc_analis' => $foremanAnalis,
-            'spv'       => null,
+            'qc_field'       => $fieldUser?->name ?? null,
+            'qc_field_ttd'   => $fieldUser?->getSignaturePath(),
+            'qc_field_role'  => $formatRoleLabel($fieldUser, 'QC Field'),
+            'qc_analis'      => $foremanAnalis,
+            'qc_analis_ttd'  => $foremanUser?->getSignaturePath(),
+            'qc_analis_role' => $formatRoleLabel($foremanUser, 'QC Analis'),
+            'spv'            => $spvName,
+            'spv_ttd'        => $spvUser?->getSignaturePath(),
+            'spv_role'       => $formatRoleLabel($spvUser, 'Staff / SPV / MNG QC'),
         ];
 
         // Standar Mutu Dinamis (prioritaskan snapshot yang tersimpan di DB transaksi jika sudah ada)
@@ -636,6 +707,8 @@ class DocRmController extends Controller
             'is_gula'         => $isGula,
             'is_gula_kelapa'  => $isGulaKelapa,
             'is_gula_tebu'    => $isGulaTebu,
+            'has_disposisi'   => $hasDisposisi,
+            'spv_approved'    => (bool) $identitas->spv_approved_at,
             'tgl_incoming'    => $identitas->tanggal_kedatangan ? Carbon::parse($identitas->tanggal_kedatangan)->format('d-M-Y') : '-',
             'jam_kedatangan'  => $jamKedatangan,
             'vendor'          => $identitas->supplier ?? '-',
@@ -662,9 +735,10 @@ class DocRmController extends Controller
             'signatures'      => $signatures,
 
             // Tabel Analisis Sampel
-            'sample_rows'     => $sampleRows,
-            'averages'        => $averages,
-            'note'            => $templateMeta['note'],
+            'sample_rows'        => $sampleRows,
+            'averages'           => $averages,
+            'analisa_keterangan' => $analisaKeterangan,
+            'note'               => $templateMeta['note'],
 
             // Standar Dinamis
             'ph_min_std'          => $phMinStd,

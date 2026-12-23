@@ -1006,27 +1006,30 @@
 
                 {{-- Footer Tanda Tangan (Matching Excel) --}}
                 @php
-                $creator = $sampling?->creator?->name ?? '..........................';
-                $updater = $sampling?->updater?->name ?? '..........................';
+                $isFinalDoc = !empty($docData['isFinal']);
+                $creator = $isFinalDoc ? ($sampling?->creator?->name ?? '..........................') : '..........................';
+                $updater = $isFinalDoc ? ($sampling?->updater?->name ?? '..........................') : '..........................';
+                $creatorSig = $isFinalDoc ? $sampling?->creator?->getSignaturePath() : null;
+                $updaterSig = $isFinalDoc ? $sampling?->updater?->getSignaturePath() : null;
                 @endphp
                 <table class="table-doc-sign">
                     <tr>
                         @if($cat === 'karton')
                         <td style="width: 25%;">
                             <div>Disampling oleh,</div>
-                            <div class="sign-space"></div>
+                            <div class="sign-space">@if($creatorSig)<img src="{{ asset('storage/' . $creatorSig) }}" alt="TTD" style="max-height:42px; max-width:120px; object-fit:contain;">@endif</div>
                             <div>( {{ $creator }} )</div>
                             <div class="text-muted fs-11">QRP</div>
                         </td>
                         <td style="width: 25%;">
                             <div>Dianalisis oleh,</div>
-                            <div class="sign-space"></div>
+                            <div class="sign-space">@if($creatorSig)<img src="{{ asset('storage/' . $creatorSig) }}" alt="TTD" style="max-height:42px; max-width:120px; object-fit:contain;">@endif</div>
                             <div>( {{ $creator }} )</div>
                             <div class="text-muted fs-11">QRP</div>
                         </td>
                         <td style="width: 25%;">
                             <div>Dianalisis oleh,</div>
-                            <div class="sign-space"></div>
+                            <div class="sign-space">@if($updaterSig)<img src="{{ asset('storage/' . $updaterSig) }}" alt="TTD" style="max-height:42px; max-width:120px; object-fit:contain;">@endif</div>
                             <div>( {{ $updater }} )</div>
                             <div class="text-muted fs-11">QC PM</div>
                         </td>
@@ -1039,13 +1042,13 @@
                         @elseif($cat === 'pouch')
                         <td style="width: 28%;">
                             <div>Disampling oleh,</div>
-                            <div class="sign-space"></div>
+                            <div class="sign-space">@if($creatorSig)<img src="{{ asset('storage/' . $creatorSig) }}" alt="TTD" style="max-height:42px; max-width:120px; object-fit:contain;">@endif</div>
                             <div>( {{ $creator }} )</div>
                             <div class="text-muted fs-11">QC PM</div>
                         </td>
                         <td style="width: 28%;">
                             <div>Dianalisis oleh,</div>
-                            <div class="sign-space"></div>
+                            <div class="sign-space">@if($creatorSig)<img src="{{ asset('storage/' . $creatorSig) }}" alt="TTD" style="max-height:42px; max-width:120px; object-fit:contain;">@endif</div>
                             <div>( {{ $creator }} )</div>
                             <div class="text-muted fs-11">QC PM</div>
                         </td>
@@ -1061,13 +1064,13 @@
                         @else
                         <td style="width: 28%;">
                             <div>Disampling oleh,</div>
-                            <div class="sign-space"></div>
+                            <div class="sign-space">@if($creatorSig)<img src="{{ asset('storage/' . $creatorSig) }}" alt="TTD" style="max-height:42px; max-width:120px; object-fit:contain;">@endif</div>
                             <div>( {{ $creator }} )</div>
                             <div class="text-muted fs-11">QRP</div>
                         </td>
                         <td style="width: 28%;">
                             <div>Dianalisis oleh,</div>
-                            <div class="sign-space"></div>
+                            <div class="sign-space">@if($creatorSig)<img src="{{ asset('storage/' . $creatorSig) }}" alt="TTD" style="max-height:42px; max-width:120px; object-fit:contain;">@endif</div>
                             <div>( {{ $creator }} )</div>
                             <div class="text-muted fs-11">QRP</div>
                         </td>

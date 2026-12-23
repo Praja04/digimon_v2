@@ -1530,6 +1530,50 @@
             });
         });
 
+        $('body').on('click', '.btnApproveSpv', function() {
+            let id = $(this).data('id');
+            let spb = $(this).data('spb') || ('#' + id);
+
+            Swal.fire({
+                title: 'Approve / Verifikasi SPV?',
+                text: 'Konfirmasi bahwa hasil analisis & disposisi untuk SPB "' + spb + '" sudah sesuai. Tanda tangan Anda akan ditampilkan di kolom "Dicek oleh" pada dokumen laporan.',
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#405189',
+                cancelButtonColor: '#6c757d',
+                confirmButtonText: '<i class="mdi mdi-check-decagram me-1"></i> Ya, Approve',
+                cancelButtonText: 'Batal',
+                reverseButtons: true
+            }).then(function(result) {
+                if (!result.isConfirmed) return;
+
+                $.ajax({
+                    url: "{{ url('/rmpm/rm') }}/" + id + "/approve-spv",
+                    type: 'POST',
+                    data: {
+                        _token: $('meta[name="csrf-token"]').attr('content')
+                    },
+                    success: function(response) {
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Berhasil!',
+                            text: response.message || 'Data RM berhasil diverifikasi.',
+                            timer: 1800,
+                            showConfirmButton: false
+                        });
+                        table.ajax.reload(null, false);
+                    },
+                    error: function(xhr) {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Gagal',
+                            text: xhr.responseJSON?.message || 'Gagal melakukan Approval SPV.'
+                        });
+                    }
+                });
+            });
+        });
+
         $('body').on('click', '.btnDelete', function() {
             let id = $(this).data('id');
             let spb = $(this).data('spb') || ('#' + id);

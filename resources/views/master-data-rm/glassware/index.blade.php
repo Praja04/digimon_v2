@@ -87,12 +87,14 @@
                                 <label for="jenis_glassware" class="form-label">
                                     Jenis Glassware <span class="text-danger">*</span>
                                 </label>
-                                <input type="text" class="form-control" id="jenis_glassware" name="jenis_glassware" list="jenisGlasswareList" placeholder="Contoh: BEAKER 250G, BEAKER 500G, CAWAN" required>
-                                <datalist id="jenisGlasswareList">
-                                    <option value="BEAKER 250G">
-                                    <option value="BEAKER 500G">
-                                    <option value="CAWAN">
-                                </datalist>
+                                <select class="form-select" id="jenis_glassware" name="jenis_glassware" required>
+                                    <option value="">-- Pilih Jenis Glassware --</option>
+                                    @foreach($jenisGlasswareOptions as $jenis)
+                                        <option value="{{ $jenis }}">{{ $jenis }}</option>
+                                    @endforeach
+                                    <option value="__NEW__">+ Tambah Jenis Baru...</option>
+                                </select>
+                                <input type="text" class="form-control text-uppercase mt-2 d-none" id="jenis_glassware_baru" placeholder="KETIK JENIS GLASSWARE BARU (KAPITAL)" autocapitalize="characters" autocomplete="off" oninput="const s=this.selectionStart,e=this.selectionEnd; this.value=this.value.toUpperCase(); if(s!==null) this.setSelectionRange(s,e);">
                                 <div class="invalid-feedback" id="errorJenisGlassware"></div>
                             </div>
 
@@ -100,7 +102,7 @@
                                 <label for="nomor_glassware" class="form-label">
                                     Nomor Glassware <span class="text-danger">*</span>
                                 </label>
-                                <input type="text" class="form-control" id="nomor_glassware" name="nomor_glassware" placeholder="Contoh: 1, 2, 3..." required>
+                                <input type="text" class="form-control text-uppercase" id="nomor_glassware" name="nomor_glassware" placeholder="Contoh: 1, 2, 3..." autocapitalize="characters" autocomplete="off" oninput="const s=this.selectionStart,e=this.selectionEnd; this.value=this.value.toUpperCase(); if(s!==null) this.setSelectionRange(s,e);" required>
                                 <div class="invalid-feedback" id="errorNomorGlassware"></div>
                             </div>
 
@@ -226,10 +228,20 @@
         function resetForm() {
             $('#formGlassware')[0].reset();
             $('#id').val('');
+            $('#jenis_glassware').val('');
+            $('#jenis_glassware_baru').val('').addClass('d-none').prop('required', false);
             $('#uom_berat').val('g');
             $('#statusAktif').prop('checked', true);
             clearValidation();
         }
+
+        $('#jenis_glassware').on('change', function () {
+            if ($(this).val() === '__NEW__') {
+                $('#jenis_glassware_baru').removeClass('d-none').prop('required', true).focus();
+            } else {
+                $('#jenis_glassware_baru').addClass('d-none').prop('required', false).val('');
+            }
+        });
 
         $('#btnAdd').on('click', function () {
             resetForm();
@@ -257,7 +269,11 @@
                     Swal.close();
                     if (response.status) {
                         $('#id').val(response.data.id);
-                        $('#jenis_glassware').val(response.data.jenis_glassware);
+                        const jenisVal = (response.data.jenis_glassware || '').toUpperCase();
+                        if (jenisVal && $('#jenis_glassware option[value="' + jenisVal.replace(/"/g, '\\"') + '"]').length === 0) {
+                            $('#jenis_glassware option[value="__NEW__"]').before(new Option(jenisVal, jenisVal));
+                        }
+                        $('#jenis_glassware').val(jenisVal).trigger('change');
                         $('#nomor_glassware').val(response.data.nomor_glassware);
                         $('#berat_glassware').val(response.data.berat_glassware);
                         $('#uom_berat').val(response.data.uom_berat || 'g');
@@ -282,7 +298,23 @@
             e.preventDefault();
             clearValidation();
 
-            const formData = $(this).serialize();
+            let selectedJenis = $('#jenis_glassware').val();
+            const newJenis = ($('#jenis_glassware_baru').val() || '').trim().toUpperCase();
+            if (selectedJenis === '__NEW__') {
+                if (!newJenis) {
+                    $('#jenis_glassware_baru').addClass('is-invalid');
+                    $('#errorJenisGlassware').text('Jenis glassware baru wajib diisi.').show();
+                    return;
+                }
+                selectedJenis = newJenis;
+            }
+
+            const formData = $(this).serializeArray().map(function (item) {
+                if (item.name === 'jenis_glassware') {
+                    return { name: 'jenis_glassware', value: selectedJenis };
+                }
+                return item;
+            });
             const btnSubmit = $('#btnSubmit');
             const originalBtnText = btnSubmit.html();
 
@@ -291,11 +323,14 @@
             $.ajax({
                 url: "{{ route('master-glassware.store') }}",
                 type: 'POST',
-                data: formData,
+                data: $.param(formData),
                 dataType: 'json',
                 success: function (response) {
                     btnSubmit.prop('disabled', false).html(originalBtnText);
                     if (response.status) {
+                        if (selectedJenis && $('#jenis_glassware option[value="' + selectedJenis.replace(/"/g, '\\"') + '"]').length === 0) {
+                            $('#jenis_glassware option[value="__NEW__"]').before(new Option(selectedJenis, selectedJenis));
+                        }
                         modalGlassware.hide();
                         table.ajax.reload(null, false);
                         Swal.fire({

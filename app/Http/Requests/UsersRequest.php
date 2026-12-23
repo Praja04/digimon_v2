@@ -45,13 +45,13 @@ class UsersRequest extends FormRequest
             ],
 
             'departemen' => [
-                'nullable',
+                'required',
                 'string',
                 'max:150',
             ],
 
             'bagian' => [
-                'nullable',
+                'required',
                 'string',
                 'max:150',
             ],
@@ -107,7 +107,9 @@ class UsersRequest extends FormRequest
             'email.email' => 'Format email tidak valid.',
             'email.unique' => 'Email sudah digunakan pengguna lain.',
 
-            'role.required' => 'Hak akses wajib dipilih.',
+            'role.required' => 'Jabatan wajib dipilih.',
+            'departemen.required' => 'Departemen wajib dipilih.',
+            'bagian.required' => 'Bagian wajib dipilih.',
 
             'password.required' => 'Password wajib diisi untuk pengguna baru.',
             'password.confirmed' => 'Konfirmasi password tidak sama.',

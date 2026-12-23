@@ -16,6 +16,7 @@ Route::get('/dashboard/rmpm/recent-data', [App\Http\Controllers\Api\Dashboard\RM
 Route::get('/dashboard/rmpm/transaction-standards', [App\Http\Controllers\Api\Dashboard\RMPMController::class, 'getTransactionStandards'])->name('api.dashboard.rmpm.transaction-standards');
 Route::get('/dashboard/rmpm/material-quality-trends', [App\Http\Controllers\Api\Dashboard\RMPMController::class, 'getMaterialQualityTrends'])->name('api.dashboard.rmpm.material-quality-trends');
 Route::get('/dashboard/rmpm/sugar-stability', [App\Http\Controllers\Api\Dashboard\RMPMController::class, 'getSugarStability'])->name('api.dashboard.rmpm.sugar-stability');
+Route::get('/dashboard/rmpm/gula-analytics', [App\Http\Controllers\Api\Dashboard\RMPMController::class, 'getGulaAnalytics'])->name('api.dashboard.rmpm.gula-analytics');
 
 // Dashboard - Pelarutan
 Route::get('/dashboard/pelarutan/analisa', [App\Http\Controllers\Api\Dashboard\PelarutanController::class, 'analisaPelarutan'])->name('api.dashboard.pelarutan.analisa');

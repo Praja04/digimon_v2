@@ -112,6 +112,16 @@ class RMPMController extends Controller
                   ->where('jenis', 'NOT LIKE', '%KARAMEL%')
                   ->where('jenis', 'NOT LIKE', '%LIQUID%');
             });
+        } elseif ($materialType !== 'all' && $materialType !== '') {
+            $upperType = strtoupper(trim($materialType));
+            $query->where(function ($q) use ($upperType) {
+                $q->whereRaw('UPPER(TRIM(jenis)) = ?', [$upperType]);
+                if ($upperType === 'GULA KELAPA') {
+                    $q->orWhereRaw('UPPER(TRIM(jenis)) = ?', ['GK']);
+                } elseif ($upperType === 'GULA TEBU') {
+                    $q->orWhereRaw('UPPER(TRIM(jenis)) = ?', ['GT']);
+                }
+            });
         }
 
         return $query;
@@ -175,6 +185,16 @@ class RMPMController extends Controller
                       $sub->where('nama', 'LIKE', '%inner%')
                           ->orWhere('nama', 'LIKE', '%outer%');
                   });
+            });
+        } elseif ($materialType !== 'all' && $materialType !== '') {
+            $upperType = strtoupper(trim($materialType));
+            $query->where(function ($q) use ($upperType) {
+                $q->whereRaw('UPPER(TRIM(jenis)) = ?', [$upperType]);
+                if ($upperType === 'GULA KELAPA') {
+                    $q->orWhereRaw('UPPER(TRIM(jenis)) = ?', ['GK']);
+                } elseif ($upperType === 'GULA TEBU') {
+                    $q->orWhereRaw('UPPER(TRIM(jenis)) = ?', ['GT']);
+                }
             });
         }
 
@@ -2333,5 +2353,381 @@ class RMPMController extends Controller
                 ],
             ],
         ]);
+    }
+
+    /**
+     * Histogram & Breakdown Analisis Mutu Gula Kelapa & Gula Tebu (tanpa Update Stock).
+     */
+    public function getGulaAnalytics(Request $request): JsonResponse
+    {
+        $query = IdentitasRM::with([
+            'transaksiAnalisa',
+            'analisaGaramGula',
+            'analisaShortTerm',
+            'analisaLongTerm',
+        ]);
+
+        $this->applyRmFilters($query, $request);
+
+        $materialType = strtoupper(trim((string) $request->input('material_type', 'all')));
+        if ($materialType === 'ALL' || $materialType === '') {
+            $query->where(function ($q) {
+                $q->where('jenis', 'LIKE', '%GULA KELAPA%')
+                  ->orWhere('jenis', 'LIKE', '%GULA TEBU%')
+                  ->orWhereRaw('UPPER(TRIM(jenis)) IN (?, ?)', ['GK', 'GT']);
+            });
+        }
+
+        $items = $query->get();
+
+        $totalSpb = $items->count();
+        $totalQtyKg = 0.0;
+        $disposisiQty = [];
+        $groupQty = [];
+        $supplierStats = [];
+        $kristalPositifSupplier = [];
+
+        $avgPhList = [];
+        $avgBrixList = [];
+        $avgKotList = [];
+        $avgKaList = [];
+
+        $phUnderVals = [];
+        $phOverVals = [];
+        $phOver7Vals = [];
+        $kot1014Vals = [];
+        $kotOver14Vals = [];
+
+        $totalSamplePh = 0;
+        $phUnderCount = 0;
+        $phOverCount = 0;
+        $phOver7Count = 0;
+
+        $totalSampleKot = 0;
+        $kot10to14Count = 0;
+        $kotOver14Count = 0;
+
+        $totalSampleKa = 0;
+        $kaOverCount = 0;
+
+        $dailyBuckets = [];
+
+        $isKelapaSelected = str_contains($materialType, 'KELAPA') || $materialType === 'GK';
+        $phMinLabel = $isKelapaSelected ? '5.3' : '5.5';
+        $phMaxLabel = $isKelapaSelected ? '6.5' : '6.7';
+
+        $organoBuckets = $isKelapaSelected
+            ? [
+                'OK' => 0,
+                'Agak asam' => 0,
+                'Asam' => 0,
+                'Agak pahit' => 0,
+                'Pahit' => 0,
+                'Sagu' => 0,
+                'Kapur' => 0,
+                'Lain-lain' => 0,
+                'Campuran' => 0,
+            ]
+            : [
+                'OK' => 0,
+                'Pahit' => 0,
+                'Agak pahit' => 0,
+                'Asam' => 0,
+                'Agak asam' => 0,
+                'Lain-lain' => 0,
+                'Campuran' => 0,
+            ];
+        $totalOrganoSamples = 0;
+
+        foreach ($items as $item) {
+            $qty = (float) ($item->jumlah_kedatangan ?? 0);
+            $totalQtyKg += $qty;
+
+            $jenisUpper = strtoupper(trim((string) $item->jenis));
+            $isKelapa = str_contains($jenisUpper, 'KELAPA') || $jenisUpper === 'GK';
+            $phMin = $isKelapa ? 5.3 : 5.5;
+            $phMax = $isKelapa ? 6.5 : 6.7;
+
+            $tx = $item->transaksiAnalisa->where('status', '!=', 'draft')->sortByDesc('id')->first()
+                ?? $item->transaksiAnalisa->sortByDesc('id')->first();
+            $lt = $item->analisaLongTerm->where('status', '!=', 'draft')->sortByDesc('id')->first();
+
+            $dispRaw = $item->disposisi ?: ($lt?->disposisi ?: ($tx?->disposisi ?: 'Pending'));
+            $dispLower = strtolower(trim((string) $dispRaw));
+            if (str_contains($dispLower, 'reject')) {
+                $dispLabel = 'Reject';
+            } elseif (str_contains($dispLower, 'bersyarat')) {
+                $dispLabel = 'Release Bersyarat';
+            } elseif (str_contains($dispLower, 'release') || str_contains($dispLower, 'terima')) {
+                $dispLabel = 'Release';
+            } else {
+                $dispLabel = 'Pending';
+            }
+            $dispQtyKey = $dispLabel;
+            $disposisiQty[$dispQtyKey] = ($disposisiQty[$dispQtyKey] ?? 0) + $qty;
+
+            $supName = trim((string) ($item->supplier ?: 'Unknown'));
+            if (!isset($supplierStats[$supName])) {
+                $supplierStats[$supName] = ['release' => 0.0, 'bersyarat' => 0.0, 'reject' => 0.0, 'total' => 0.0];
+            }
+            $supplierStats[$supName]['total'] += $qty;
+            if ($dispLabel === 'Reject') {
+                $supplierStats[$supName]['reject'] += $qty;
+            } elseif ($dispLabel === 'Release Bersyarat') {
+                $supplierStats[$supName]['bersyarat'] += $qty;
+            } elseif ($dispLabel === 'Release') {
+                $supplierStats[$supName]['release'] += $qty;
+            }
+
+            $grpRaw = $item->group ?: ($lt?->group ?: ($tx?->group ?: ($dispLabel === 'Reject' ? 'Reject' : 'Belum Ada Grup')));
+            $groupQty[$grpRaw] = ($groupQty[$grpRaw] ?? 0) + $qty;
+
+            $isKristalPositif = strtolower(trim((string) ($lt?->uji_kristal ?? $tx?->uji_kristal ?? ''))) === 'positif';
+            if ($isKristalPositif) {
+                $sup = trim((string) ($item->supplier ?: 'Unknown'));
+                $kristalPositifSupplier[$sup] = ($kristalPositifSupplier[$sup] ?? 0) + $qty;
+            }
+
+            $samples = $item->analisaGaramGula->merge($item->analisaShortTerm);
+            if ($samples->isEmpty()) {
+                continue;
+            }
+
+            $phVals = [];
+            $brixVals = [];
+            $kotVals = [];
+            $kaVals = [];
+
+            $dateKey = $item->tanggal_kedatangan ? Carbon::parse($item->tanggal_kedatangan)->format('Y-m-d') : null;
+            if ($dateKey && !isset($dailyBuckets[$dateKey])) {
+                $dailyBuckets[$dateKey] = [
+                    'ph_total' => 0, 'ph_under' => 0, 'ph_over' => 0, 'ph_over7' => 0,
+                    'kot_total' => 0, 'kot_10_14' => 0, 'kot_over14' => 0,
+                    'ka_total' => 0, 'ka_over' => 0,
+                ];
+            }
+
+            foreach ($samples as $s) {
+                if (is_numeric($s->ph)) {
+                    $v = (float) $s->ph;
+                    $phVals[] = $v;
+                    $totalSamplePh++;
+                    if ($v < $phMin) {
+                        $phUnderCount++;
+                        $phUnderVals[] = $v;
+                    }
+                    if ($isKelapa) {
+                        if ($v > $phMax) {
+                            $phOverCount++;
+                            $phOverVals[] = $v;
+                        }
+                    } else {
+                        if ($v >= 6.7 && $v <= 7.0) {
+                            $phOverCount++;
+                            $phOverVals[] = $v;
+                        }
+                        if ($v > 7.0) {
+                            $phOver7Count++;
+                            $phOver7Vals[] = $v;
+                        }
+                    }
+                    if ($dateKey) {
+                        $dailyBuckets[$dateKey]['ph_total']++;
+                        if ($v < $phMin) $dailyBuckets[$dateKey]['ph_under']++;
+                        if ($isKelapa) {
+                            if ($v > $phMax) $dailyBuckets[$dateKey]['ph_over']++;
+                        } else {
+                            if ($v >= 6.7 && $v <= 7.0) $dailyBuckets[$dateKey]['ph_over']++;
+                            if ($v > 7.0) $dailyBuckets[$dateKey]['ph_over7']++;
+                        }
+                    }
+                }
+                if (is_numeric($s->brix)) {
+                    $brixVals[] = (float) $s->brix;
+                }
+                if (is_numeric($s->kotoran)) {
+                    $v = (float) $s->kotoran;
+                    $kotVals[] = $v;
+                    $totalSampleKot++;
+                    if ($v >= 10 && $v <= 14) {
+                        $kot10to14Count++;
+                        $kot1014Vals[] = $v;
+                    }
+                    if ($v > 14) {
+                        $kotOver14Count++;
+                        $kotOver14Vals[] = $v;
+                    }
+                    if ($dateKey) {
+                        $dailyBuckets[$dateKey]['kot_total']++;
+                        if ($v >= 10 && $v <= 14) $dailyBuckets[$dateKey]['kot_10_14']++;
+                        if ($v > 14) $dailyBuckets[$dateKey]['kot_over14']++;
+                    }
+                }
+                if (is_numeric($s->ka)) {
+                    $v = (float) $s->ka;
+                    $kaVals[] = $v;
+                    $totalSampleKa++;
+                    if ($v > 10) $kaOverCount++;
+                    if ($dateKey) {
+                        $dailyBuckets[$dateKey]['ka_total']++;
+                        if ($v > 10) $dailyBuckets[$dateKey]['ka_over']++;
+                    }
+                }
+
+                $org = strtolower(trim((string) ($s->organo ?? $s->rasa ?? '')));
+                if ($org !== '' && $org !== '-') {
+                    $totalOrganoSamples++;
+                    if (str_contains($org, 'campur')) {
+                        $organoBuckets['Campuran']++;
+                    } elseif ($isKelapaSelected && str_contains($org, 'sagu')) {
+                        $organoBuckets['Sagu']++;
+                    } elseif ($isKelapaSelected && str_contains($org, 'kapur')) {
+                        $organoBuckets['Kapur']++;
+                    } elseif (str_contains($org, 'agak pahit')) {
+                        $organoBuckets['Agak pahit']++;
+                    } elseif (str_contains($org, 'pahit')) {
+                        $organoBuckets['Pahit']++;
+                    } elseif (str_contains($org, 'agak asam')) {
+                        $organoBuckets['Agak asam']++;
+                    } elseif (str_contains($org, 'asam')) {
+                        $organoBuckets['Asam']++;
+                    } elseif ($org === 'ok') {
+                        $organoBuckets['OK']++;
+                    } else {
+                        $organoBuckets['Lain-lain']++;
+                    }
+                }
+            }
+
+            if (!empty($phVals)) $avgPhList[] = round(array_sum($phVals) / count($phVals), 2);
+            if (!empty($brixVals)) $avgBrixList[] = round(array_sum($brixVals) / count($brixVals), 2);
+            if (!empty($kotVals)) $avgKotList[] = round(array_sum($kotVals) / count($kotVals), 2);
+            if (!empty($kaVals)) $avgKaList[] = round(array_sum($kaVals) / count($kaVals), 2);
+        }
+
+        arsort($kristalPositifSupplier);
+        $topKristalSuppliers = array_slice($kristalPositifSupplier, 0, 5, true);
+
+        uasort($supplierStats, fn($a, $b) => $b['total'] <=> $a['total']);
+        $topSuppliers = array_slice($supplierStats, 0, 6, true);
+
+        $organoPct = [];
+        foreach ($organoBuckets as $label => $cnt) {
+            $organoPct[] = [
+                'label' => $label,
+                'count' => $cnt,
+                'pct'   => $totalOrganoSamples > 0 ? round(($cnt / $totalOrganoSamples) * 100, 1) : 0,
+            ];
+        }
+
+        ksort($dailyBuckets);
+        $overTimeLabels = [];
+        $overTimeSeries = [
+            'ph_under' => [],
+            'ph_over' => [],
+            'ph_over7' => [],
+            'kot_10_14' => [],
+            'kot_over14' => [],
+            'ka_over' => [],
+        ];
+        foreach ($dailyBuckets as $dk => $b) {
+            $overTimeLabels[] = Carbon::parse($dk)->format('d M');
+            $overTimeSeries['ph_under'][] = $b['ph_total'] > 0 ? round(($b['ph_under'] / $b['ph_total']) * 100, 1) : 0;
+            $overTimeSeries['ph_over'][] = $b['ph_total'] > 0 ? round(($b['ph_over'] / $b['ph_total']) * 100, 1) : 0;
+            $overTimeSeries['ph_over7'][] = $b['ph_total'] > 0 ? round(($b['ph_over7'] / $b['ph_total']) * 100, 1) : 0;
+            $overTimeSeries['kot_10_14'][] = $b['kot_total'] > 0 ? round(($b['kot_10_14'] / $b['kot_total']) * 100, 1) : 0;
+            $overTimeSeries['kot_over14'][] = $b['kot_total'] > 0 ? round(($b['kot_over14'] / $b['kot_total']) * 100, 1) : 0;
+            $overTimeSeries['ka_over'][] = $b['ka_total'] > 0 ? round(($b['ka_over'] / $b['ka_total']) * 100, 1) : 0;
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'is_kelapa' => $isKelapaSelected,
+                'total_spb' => $totalSpb,
+                'total_qty_kg' => round($totalQtyKg, 2),
+                'ph_min_label' => $phMinLabel,
+                'ph_max_label' => $phMaxLabel,
+                'supplier_breakdown' => [
+                    'labels' => array_keys($topSuppliers),
+                    'release' => array_values(array_map(fn($s) => round($s['release'], 2), $topSuppliers)),
+                    'bersyarat' => array_values(array_map(fn($s) => round($s['bersyarat'], 2), $topSuppliers)),
+                    'reject' => array_values(array_map(fn($s) => round($s['reject'], 2), $topSuppliers)),
+                ],
+                'disposisi_breakdown' => $disposisiQty,
+                'group_breakdown' => $groupQty,
+                'kristal_positif_suppliers' => [
+                    'labels' => array_keys($topKristalSuppliers),
+                    'values' => array_values($topKristalSuppliers),
+                ],
+                'histograms' => [
+                    'ph' => $this->buildHistogramBins($avgPhList, 5, 2),
+                    'ph_under' => $this->buildHistogramBins($phUnderVals, 5, 2),
+                    'ph_over' => $this->buildHistogramBins($phOverVals, 5, 2),
+                    'ph_over7' => $this->buildHistogramBins($phOver7Vals, 5, 2),
+                    'brix' => $this->buildHistogramBins($avgBrixList, 5, 2),
+                    'kotoran' => $this->buildHistogramBins($avgKotList, 5, 2),
+                    'kot_10_14' => $this->buildHistogramBins($kot1014Vals, 5, 2),
+                    'kot_over14' => $this->buildHistogramBins($kotOver14Vals, 5, 2),
+                    'ka' => $this->buildHistogramBins($avgKaList, 5, 2),
+                ],
+                'sample_rates' => [
+                    'ph_under_pct' => $totalSamplePh > 0 ? round(($phUnderCount / $totalSamplePh) * 100, 1) : 0,
+                    'ph_over_pct' => $totalSamplePh > 0 ? round(($phOverCount / $totalSamplePh) * 100, 1) : 0,
+                    'ph_over7_pct' => $totalSamplePh > 0 ? round(($phOver7Count / $totalSamplePh) * 100, 1) : 0,
+                    'kotoran_10_14_pct' => $totalSampleKot > 0 ? round(($kot10to14Count / $totalSampleKot) * 100, 1) : 0,
+                    'kotoran_over_14_pct' => $totalSampleKot > 0 ? round(($kotOver14Count / $totalSampleKot) * 100, 1) : 0,
+                    'ka_over_pct' => $totalSampleKa > 0 ? round(($kaOverCount / $totalSampleKa) * 100, 1) : 0,
+                ],
+                'over_time' => [
+                    'labels' => $overTimeLabels,
+                    'series' => $overTimeSeries,
+                ],
+                'organoleptik' => $organoPct,
+            ],
+        ]);
+    }
+
+    private function buildHistogramBins(array $values, int $binCount = 5, int $decimals = 2): array
+    {
+        if (empty($values)) {
+            return ['labels' => [], 'counts' => []];
+        }
+
+        $min = min($values);
+        $max = max($values);
+
+        if ($min === $max) {
+            return [
+                'labels' => [number_format($min, $decimals, '.', '')],
+                'counts' => [count($values)],
+            ];
+        }
+
+        $step = ($max - $min) / $binCount;
+        $labels = [];
+        $counts = array_fill(0, $binCount, 0);
+
+        for ($i = 0; $i < $binCount; $i++) {
+            $low = $min + ($i * $step);
+            $high = ($i === $binCount - 1) ? $max : ($min + (($i + 1) * $step));
+            $labels[] = number_format($low, $decimals, '.', '') . ' - ' . number_format($high, $decimals, '.', '');
+        }
+
+        foreach ($values as $v) {
+            $idx = (int) floor(($v - $min) / $step);
+            if ($idx >= $binCount) {
+                $idx = $binCount - 1;
+            }
+            if ($idx < 0) {
+                $idx = 0;
+            }
+            $counts[$idx]++;
+        }
+
+        return [
+            'labels' => $labels,
+            'counts' => $counts,
+        ];
     }
 }

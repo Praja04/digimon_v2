@@ -36,27 +36,54 @@
                 </div>
             </div>
 
-            {{-- USER TABLE --}}
-            <div class="row">
+            {{-- TOOLBAR (WPM STYLE) --}}
+            <div class="row mb-3 align-items-center g-2">
+                <div class="col-md-5 col-lg-4">
+                    <div class="input-group">
+                        <span class="input-group-text bg-white border-end-0 text-muted">
+                            <i class="mdi mdi-magnify"></i>
+                        </span>
+                        <input type="text" id="gridSearchInput" class="form-control border-start-0"
+                            placeholder="Cari nama, email, NIK, bagian...">
+                    </div>
+                </div>
+                <div class="col-md-7 col-lg-8 d-flex justify-content-md-end align-items-center gap-2 flex-wrap">
+                    <button type="button" class="btn btn-primary" id="btnStatistikUsers">
+                        <i class="mdi mdi-chart-bar me-1"></i> Statistik Users
+                    </button>
+                    <div class="btn-group" role="group" aria-label="Tampilan">
+                        <button type="button" class="btn btn-primary active" id="btnViewGrid" title="Tampilan Grid">
+                            <i class="mdi mdi-view-grid"></i>
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary" id="btnViewList" title="Tampilan List">
+                            <i class="mdi mdi-format-list-bulleted"></i>
+                        </button>
+                    </div>
+                    <button type="button" id="btnAdd" class="btn btn-success">
+                        <i class="mdi mdi-plus me-1"></i> Tambah Pengguna
+                    </button>
+                </div>
+            </div>
+
+            {{-- GRID VIEW --}}
+            <div id="usersGridWrapper">
+                <div class="row g-3" id="usersGridContainer"></div>
+                <div id="usersGridEmpty" class="text-center text-muted py-5 d-none">
+                    <i class="mdi mdi-account-search-outline fs-1 d-block mb-2"></i>
+                    Pengguna tidak ditemukan.
+                </div>
+            </div>
+
+            {{-- LIST VIEW (DATATABLE) --}}
+            <div class="row d-none" id="usersListWrapper">
                 <div class="col-lg-12">
 
                     <div class="card">
 
                         <div class="card-header d-flex align-items-center justify-content-between">
-
                             <h5 class="card-title mb-0">
                                 Daftar @yield('title')
                             </h5>
-
-                            <button
-                                type="button"
-                                id="btnAdd"
-                                class="btn btn-primary btn-sm"
-                            >
-                                <i class="mdi mdi-plus-circle-outline me-1"></i>
-                                Tambah Data
-                            </button>
-
                         </div>
 
                         <div class="card-body">
@@ -91,7 +118,15 @@
                                             </th>
 
                                             <th>
-                                                Hak Akses
+                                                Jabatan
+                                            </th>
+
+                                            <th>
+                                                Departemen
+                                            </th>
+
+                                            <th>
+                                                Bagian
                                             </th>
 
                                             <th style="width: 170px;">
@@ -112,6 +147,22 @@
                 </div>
             </div>
 
+        </div>
+    </div>
+
+    {{-- MODAL STATISTIK USERS --}}
+    <div class="modal fade" id="modalStatistikUsers" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="mdi mdi-chart-bar me-1 text-primary"></i> Statistik Users</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body" id="statistikUsersBody"></div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Tutup</button>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -207,20 +258,6 @@
 
                             <small class="text-danger errorNik"></small>
 
-                        </div>
-
-                        {{-- DEPARTEMEN & BAGIAN --}}
-                        <div class="row">
-                            <div class="col-md-6 mb-3">
-                                <label for="departemen" class="form-label">Departemen</label>
-                                <input type="text" id="departemen" name="departemen" class="form-control" maxlength="150" placeholder="Contoh: Quality Control (QC)">
-                                <small class="text-danger errorDepartemen"></small>
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label for="bagian" class="form-label">Bagian</label>
-                                <input type="text" id="bagian" name="bagian" class="form-control" maxlength="150" placeholder="Contoh: QC RM / QC Lab">
-                                <small class="text-danger errorBagian"></small>
-                            </div>
                         </div>
 
                         {{-- EMAIL --}}
@@ -344,62 +381,53 @@
 
                         </div>
 
-                        {{-- HAK AKSES --}}
+                        {{-- JABATAN --}}
                         <div class="mb-3">
-
-                            <label
-                                for="role"
-                                class="form-label"
-                            >
-                                Hak Akses
+                            <label for="role" class="form-label">
+                                Jabatan
                                 <span class="text-danger">*</span>
                             </label>
-
-                            <select
-                                id="role"
-                                name="role"
-                                class="select2 form-control"
-                                style="width: 100%;"
-                            >
-                                <option value="">
-                                    -- Pilih Hak Akses --
-                                </option>
-
-                                <option value="0">
-                                    Head Of Department
-                                </option>
-
-                                <option value="1">
-                                    Supervisor
-                                </option>
-
-                                <option value="2">
-                                    Foreman
-                                </option>
-
-                                <option value="3">
-                                    Analis Kimia
-                                </option>
-
-                                <option value="4">
-                                    Analis Mikro
-                                </option>
-
-                                <option value="5">
-                                    Analis RM
-                                </option>
-
-                                <option value="6">
-                                    Analis Field
-                                </option>
-
-                                <option value="7">
-                                    Operator
-                                </option>
+                            <select id="role" name="role" class="form-select">
+                                <option value="">Pilih Jabatan</option>
+                                @foreach ($jabatans as $jabatan)
+                                    <option value="{{ $jabatan->legacy_role_id !== null && $jabatan->legacy_role_id !== '' ? $jabatan->legacy_role_id : $jabatan->nama }}">
+                                        {{ $jabatan->nama }}
+                                    </option>
+                                @endforeach
                             </select>
-
                             <small class="text-danger errorRole"></small>
+                        </div>
 
+                        {{-- DEPARTEMEN --}}
+                        <div class="mb-3">
+                            <label for="departemen" class="form-label">
+                                Departemen
+                                <span class="text-danger">*</span>
+                            </label>
+                            <select id="departemen" name="departemen" class="form-select">
+                                <option value="">Pilih Departemen</option>
+                                @foreach ($departemens as $dept)
+                                    <option value="{{ $dept->nama }}">{{ $dept->nama }}</option>
+                                @endforeach
+                            </select>
+                            <small class="text-danger errorDepartemen"></small>
+                        </div>
+
+                        {{-- BAGIAN --}}
+                        <div class="mb-3">
+                            <label for="bagian" class="form-label">
+                                Bagian
+                                <span class="text-danger">*</span>
+                            </label>
+                            <select id="bagian" name="bagian" class="form-select">
+                                <option value="">Pilih Bagian</option>
+                                @foreach ($bagians as $bagian)
+                                    <option value="{{ $bagian->nama }}" data-departemen="{{ $bagian->departemen?->nama ?? '' }}">
+                                        {{ $bagian->nama }}
+                                    </option>
+                                @endforeach
+                            </select>
+                            <small class="text-danger errorBagian"></small>
                         </div>
 
                         {{-- UPLOAD PHOTO --}}
@@ -499,6 +527,151 @@
             const modalElement = $('#modal');
             const formElement = document.getElementById('form');
             const defaultPhoto = "{{ asset('assets/images/users/avatar-default.png') }}";
+            let usersGridData = @json($usersList);
+
+            function getRoleBadgeClass(role) {
+                const r = (role || '').toLowerCase();
+                if (r.includes('head') || r.includes('dept')) return 'bg-danger';
+                if (r.includes('supervisor')) return 'bg-success';
+                if (r.includes('foreman')) return 'bg-primary';
+                if (r.includes('analis')) return 'bg-info';
+                return 'bg-secondary';
+            }
+
+            function escapeHtml(text) {
+                return String(text ?? '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#039;');
+            }
+
+            function renderUsersGrid() {
+                const keyword = ($('#gridSearchInput').val() || '').toLowerCase().trim();
+                const filtered = usersGridData.filter(function (u) {
+                    if (!keyword) return true;
+                    const haystack = [u.name, u.email, u.nik, u.role, u.departemen, u.bagian]
+                        .map(v => String(v || '').toLowerCase())
+                        .join(' ');
+                    return haystack.includes(keyword);
+                });
+
+                const $container = $('#usersGridContainer');
+                $container.empty();
+
+                if (filtered.length === 0) {
+                    $('#usersGridEmpty').removeClass('d-none');
+                    return;
+                }
+                $('#usersGridEmpty').addClass('d-none');
+
+                filtered.forEach(function (u) {
+                    const badgeCls = getRoleBadgeClass(u.role);
+                    const subText = [u.departemen, u.bagian].filter(Boolean).join(' • ') || '-';
+                    const isDefaultSvg = String(u.photo || '').startsWith('data:image/svg+xml');
+                    const photoHtml = isDefaultSvg
+                        ? `<div class="d-flex align-items-center justify-content-center w-100 h-100" style="background: #f1f3f7;">
+                               <img src="${escapeHtml(u.photo)}" alt="${escapeHtml(u.name)}"
+                                   style="width: 105px; height: 105px; border-radius: 50%; object-fit: contain;">
+                           </div>`
+                        : `<img src="${escapeHtml(u.photo)}" alt="${escapeHtml(u.name)}"
+                               style="width: 100%; height: 100%; object-fit: cover; object-position: center;">`;
+                    const cardHtml = `
+                        <div class="col-xl-3 col-lg-4 col-md-6">
+                            <div class="card h-100 shadow-sm border-0 overflow-hidden">
+                                <div class="bg-light" style="height: 210px; overflow: hidden;">
+                                    ${photoHtml}
+                                </div>
+                                <div class="card-body d-flex flex-column">
+                                    <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                                        <h6 class="fw-semibold mb-0 text-truncate" title="${escapeHtml(u.name)}">${escapeHtml(u.name)}</h6>
+                                        <span class="text-success fs-12 fw-medium flex-shrink-0">Aktif</span>
+                                    </div>
+                                    <div class="mb-2">
+                                        <span class="badge ${badgeCls}">${escapeHtml(u.role || '-')}</span>
+                                    </div>
+                                    <div class="text-muted fs-12 mb-1 text-truncate" title="${escapeHtml(u.email)}">${escapeHtml(u.email)}</div>
+                                    <div class="text-muted fs-12 mb-1">${escapeHtml(u.nik || '-')}</div>
+                                    <div class="text-muted fs-12 mb-3 text-truncate" title="${escapeHtml(subText)}">${escapeHtml(subText)}</div>
+                                    <div class="mt-auto d-flex gap-2 pt-2 border-top">
+                                        <button type="button" class="btn btn-sm btn-outline-primary" id="btnEdit" data-id="${u.id}">
+                                            Edit
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-outline-danger" id="btnDelete" data-id="${u.id}">
+                                            Delete
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                    $container.append(cardHtml);
+                });
+            }
+
+            function refreshUsersGrid() {
+                $.getJSON("{{ route('users.index') }}", { cards: 1 }, function (res) {
+                    if (res && Array.isArray(res.data)) {
+                        usersGridData = res.data;
+                        renderUsersGrid();
+                    }
+                });
+            }
+
+            renderUsersGrid();
+
+            $('#gridSearchInput').on('input', function () {
+                renderUsersGrid();
+                if (!$('#usersListWrapper').hasClass('d-none')) {
+                    table.search($(this).val()).draw();
+                }
+            });
+
+            $('#btnViewGrid').on('click', function () {
+                $(this).addClass('btn-primary active').removeClass('btn-outline-secondary');
+                $('#btnViewList').removeClass('btn-primary active').addClass('btn-outline-secondary');
+                $('#usersGridWrapper').removeClass('d-none');
+                $('#usersListWrapper').addClass('d-none');
+            });
+
+            $('#btnViewList').on('click', function () {
+                $(this).addClass('btn-primary active').removeClass('btn-outline-secondary');
+                $('#btnViewGrid').removeClass('btn-primary active').addClass('btn-outline-secondary');
+                $('#usersListWrapper').removeClass('d-none');
+                $('#usersGridWrapper').addClass('d-none');
+                table.columns.adjust().draw();
+            });
+
+            $('#btnStatistikUsers').on('click', function () {
+                const byRole = {};
+                const byBagian = {};
+                usersGridData.forEach(function (u) {
+                    const r = u.role || 'Lainnya';
+                    const b = u.bagian || 'Belum Diisi';
+                    byRole[r] = (byRole[r] || 0) + 1;
+                    byBagian[b] = (byBagian[b] || 0) + 1;
+                });
+
+                const renderGroup = (title, obj, badgeClass) => {
+                    const items = Object.entries(obj).sort((a, b) => b[1] - a[1])
+                        .map(([k, v]) => `<div class="d-flex justify-content-between py-1 border-bottom"><span>${escapeHtml(k)}</span><span class="badge ${badgeClass}">${v}</span></div>`)
+                        .join('');
+                    return `<div class="col-md-6"><h6 class="fw-semibold mb-2">${title}</h6>${items || '<p class="text-muted">-</p>'}</div>`;
+                };
+
+                $('#statistikUsersBody').html(`
+                    <div class="alert alert-primary d-flex justify-content-between align-items-center mb-3">
+                        <span class="fw-semibold">Total Pengguna Terdaftar (Selain Akun Aktif)</span>
+                        <span class="fs-5 fw-bold">${usersGridData.length}</span>
+                    </div>
+                    <div class="row g-3">
+                        ${renderGroup('Berdasarkan Jabatan', byRole, 'bg-primary')}
+                        ${renderGroup('Berdasarkan Bagian', byBagian, 'bg-info')}
+                    </div>
+                `);
+                $('#modalStatistikUsers').modal('show');
+            });
 
             /*
              * Select2
@@ -557,6 +730,14 @@
                     {
                         data: 'role',
                         name: 'role'
+                    },
+                    {
+                        data: 'departemen',
+                        name: 'departemen'
+                    },
+                    {
+                        data: 'bagian',
+                        name: 'bagian'
                     },
                     {
                         data: 'action',
@@ -636,6 +817,35 @@
                     .removeClass('d-none');
             }
 
+            function filterBagianByDepartemen(deptVal) {
+                $('#bagian option').each(function () {
+                    const optDept = $(this).data('departemen');
+                    if (!optDept || !deptVal || optDept === deptVal) {
+                        $(this).show().prop('disabled', false);
+                    } else {
+                        $(this).hide().prop('disabled', true);
+                    }
+                });
+            }
+
+            $('#departemen').on('change.filterBagian', function () {
+                const deptVal = $(this).val();
+                filterBagianByDepartemen(deptVal);
+                const selectedOpt = $('#bagian option:selected');
+                if (selectedOpt.length && selectedOpt.prop('disabled')) {
+                    $('#bagian').val('');
+                }
+            });
+
+            function setSelectWithFallback(selector, value) {
+                const val = value ?? '';
+                const $el = $(selector);
+                if (val !== '' && $el.find('option').filter(function () { return $(this).val() === val; }).length === 0) {
+                    $el.append($('<option>', { value: val, text: val }));
+                }
+                $el.val(val);
+            }
+
             /*
              * Reset form untuk Tambah Pengguna.
              */
@@ -644,6 +854,8 @@
 
                 $('#id').val('');
                 $('#role').val('').trigger('change');
+                $('#departemen').val('').trigger('change');
+                $('#bagian').val('').trigger('change');
 
                 $('#password')
                     .prop('required', true);
@@ -748,10 +960,11 @@
                         $('#id').val(user.id ?? '');
                         $('#name').val(user.name ?? '');
                         $('#nik').val(user.nik ?? '');
-                        $('#departemen').val(user.departemen ?? '');
-                        $('#bagian').val(user.bagian ?? '');
+                        setSelectWithFallback('#departemen', user.departemen);
+                        filterBagianByDepartemen(user.departemen ?? '');
+                        setSelectWithFallback('#bagian', user.bagian);
                         $('#email').val(user.email ?? '');
-                        $('#role').val(user.role ?? '').trigger('change');
+                        $('#role').val(user.role ?? '');
 
                         if (user.photo) {
                             showPhotoPreview(user.photo);
@@ -936,6 +1149,7 @@
                         clearValidationErrors();
 
                         table.ajax.reload(null, false);
+                        refreshUsersGrid();
 
                         Swal.fire({
                             icon: 'success',
@@ -992,6 +1206,20 @@
 
                                 $('.errorRole')
                                     .html(errors.role.join('<br>'));
+                            }
+
+                            if (errors.departemen) {
+                                $('#departemen').addClass('is-invalid');
+
+                                $('.errorDepartemen')
+                                    .html(errors.departemen.join('<br>'));
+                            }
+
+                            if (errors.bagian) {
+                                $('#bagian').addClass('is-invalid');
+
+                                $('.errorBagian')
+                                    .html(errors.bagian.join('<br>'));
                             }
 
                             if (errors.photo) {
@@ -1051,6 +1279,7 @@
                             });
 
                             table.ajax.reload(null, false);
+                        refreshUsersGrid();
                         },
 
                         error: function (xhr) {
@@ -1074,6 +1303,8 @@
 
                 $('#id').val('');
                 $('#role').val('').trigger('change');
+                $('#departemen').val('').trigger('change');
+                $('#bagian').val('').trigger('change');
 
                 $('#password')
                     .attr('type', 'password');

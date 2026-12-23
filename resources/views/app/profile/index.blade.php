@@ -249,6 +249,18 @@
                                 @endif
                             </div>
                         </div>
+                        <div class="profile-info-row">
+                            <div class="profile-info-label">Tanda Tangan:</div>
+                            <div class="profile-info-value">
+                                @php $userSigPath = auth()->user()->getSignaturePath(); @endphp
+                                @if ($userSigPath)
+                                    <img src="{{ asset('storage/' . $userSigPath) }}?v={{ time() }}" alt="TTD"
+                                        style="max-height: 44px; border: 1px solid #e2e8f0; border-radius: 6px; padding: 2px; background: #fff;">
+                                @else
+                                    <span class="text-muted fw-normal fst-italic small">Belum ada tanda tangan tersimpan</span>
+                                @endif
+                            </div>
+                        </div>
 
                         <div class="profile-action-row">
                             <button type="button" class="btn btn-change-pw" data-bs-toggle="modal" data-bs-target="#modalChangePassword">
@@ -266,50 +278,81 @@
 
     {{-- Modal Edit Profile --}}
     <div class="modal fade" id="modalEditProfile" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content border-0 shadow">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <form id="formProfile" class="modal-content border-0 shadow">
                 <div class="modal-header">
                     <h5 class="modal-title fw-bold">Edit Profile</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
-                <form id="formProfile">
-                    <div class="modal-body">
+                <div class="modal-body">
                         <input type="hidden" name="id" value="{{ auth()->user()->id }}">
-                        <div class="mb-3">
-                            <label for="name" class="form-label fw-semibold">Nama Lengkap <span class="text-danger">*</span></label>
-                            <input type="text" class="form-control" id="name" name="name" value="{{ auth()->user()->name }}">
-                            <small class="text-danger errorName"></small>
-                        </div>
-                        <div class="mb-3">
-                            <label for="nik" class="form-label fw-semibold">NIK</label>
-                            <input type="text" class="form-control" id="nik" name="nik" maxlength="50"
-                                value="{{ auth()->user()->nik }}">
-                            <small class="text-danger errorNik"></small>
-                        </div>
-                        <div class="mb-3">
-                            <label for="departemen" class="form-label fw-semibold">Departemen</label>
-                            <input type="text" class="form-control" id="departemen" name="departemen" maxlength="150"
-                                value="{{ auth()->user()->departemen }}" placeholder="Contoh: Quality Control (QC)">
-                            <small class="text-danger errorDepartemen"></small>
-                        </div>
-                        <div class="mb-3">
-                            <label for="bagian" class="form-label fw-semibold">Bagian</label>
-                            <input type="text" class="form-control" id="bagian" name="bagian" maxlength="150"
-                                value="{{ auth()->user()->bagian }}" placeholder="Contoh: QC RM / QC Lab">
-                            <small class="text-danger errorBagian"></small>
-                        </div>
-                        <div class="mb-0">
-                            <label for="email" class="form-label fw-semibold">Email <span class="text-danger">*</span></label>
-                            <input type="email" class="form-control" id="email" name="email" value="{{ auth()->user()->email }}">
-                            <small class="text-danger errorEmail"></small>
+                        <input type="hidden" name="signature_data" id="signatureData">
+                        <input type="hidden" name="clear_signature" id="clearSignature" value="0">
+
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label for="name" class="form-label fw-semibold">Nama Lengkap <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="name" name="name" value="{{ auth()->user()->name }}">
+                                <small class="text-danger errorName"></small>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="nik" class="form-label fw-semibold">NIK</label>
+                                <input type="text" class="form-control" id="nik" name="nik" maxlength="50"
+                                    value="{{ auth()->user()->nik }}">
+                                <small class="text-danger errorNik"></small>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="departemen" class="form-label fw-semibold">Departemen</label>
+                                <input type="text" class="form-control" id="departemen" name="departemen" maxlength="150"
+                                    value="{{ auth()->user()->departemen }}" placeholder="Contoh: Quality Control (QC)">
+                                <small class="text-danger errorDepartemen"></small>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="bagian" class="form-label fw-semibold">Bagian</label>
+                                <input type="text" class="form-control" id="bagian" name="bagian" maxlength="150"
+                                    value="{{ auth()->user()->bagian }}" placeholder="Contoh: QC RM / QC Lab">
+                                <small class="text-danger errorBagian"></small>
+                            </div>
+                            <div class="col-12">
+                                <label for="email" class="form-label fw-semibold">Email <span class="text-danger">*</span></label>
+                                <input type="email" class="form-control" id="email" name="email" value="{{ auth()->user()->email }}">
+                                <small class="text-danger errorEmail"></small>
+                            </div>
+
+                            {{-- Tanda Tangan Digital (Model WPM) --}}
+                            <div class="col-12">
+                                <label class="form-label fw-semibold">Tanda Tangan Digital <span class="text-muted fw-normal">(opsional)</span></label>
+                                <div class="border rounded p-3 bg-light">
+                                    <canvas id="signatureCanvas" style="width: 100%; height: 150px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 6px; touch-action: none; cursor: crosshair;"></canvas>
+                                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2">
+                                        <button type="button" class="btn btn-sm btn-outline-danger" id="btnClearSignature">
+                                            <i class="ri-eraser-line me-1"></i> Hapus Coretan
+                                        </button>
+                                        <small class="text-muted">Gambarkan tanda tangan Anda menggunakan mouse atau layar sentuh.</small>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="col-12">
+                                <div class="text-center border rounded p-3 bg-light-subtle">
+                                    <div class="fw-semibold small mb-2">Tanda Tangan Saat Ini</div>
+                                    <div id="currentSignaturePreview">
+                                        @if ($userSigPath)
+                                            <img src="{{ asset('storage/' . $userSigPath) }}?v={{ time() }}" alt="Tanda Tangan Saat Ini"
+                                                style="max-height: 90px; background: #fff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 6px;">
+                                        @else
+                                            <div class="text-muted small py-3 border rounded bg-white">Belum ada tanda tangan tersimpan</div>
+                                        @endif
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                     <div class="modal-footer bg-light py-2">
                         <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
-                        <button type="submit" id="btnProfile" class="btn btn-edit-profile py-2 px-3">Simpan</button>
+                        <button type="submit" id="btnProfile" class="btn btn-edit-profile py-2 px-3">Simpan Perubahan</button>
                     </div>
-                </form>
-            </div>
+            </form>
         </div>
     </div>
 
@@ -362,8 +405,68 @@
                 }
             });
 
+            // Signature Pad (Canvas mouse + layar sentuh)
+            const sigCanvas = document.getElementById('signatureCanvas');
+            const sigCtx = sigCanvas ? sigCanvas.getContext('2d') : null;
+            let isDrawingSig = false;
+            let hasDrawnSig = false;
+
+            function resizeSignatureCanvas() {
+                if (!sigCanvas || !sigCtx) return;
+                const rect = sigCanvas.getBoundingClientRect();
+                if (rect.width > 0) {
+                    sigCanvas.width = rect.width;
+                    sigCanvas.height = 150;
+                    sigCtx.lineWidth = 2.2;
+                    sigCtx.lineCap = 'round';
+                    sigCtx.lineJoin = 'round';
+                    sigCtx.strokeStyle = '#0f172a';
+                }
+            }
+
+            $('#modalEditProfile').on('shown.bs.modal', function() {
+                resizeSignatureCanvas();
+                hasDrawnSig = false;
+                $('#signatureData').val('');
+                $('#clearSignature').val('0');
+            });
+
+            if (sigCanvas && sigCtx) {
+                const getPos = (e) => {
+                    const rect = sigCanvas.getBoundingClientRect();
+                    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+                };
+                sigCanvas.addEventListener('pointerdown', (e) => {
+                    isDrawingSig = true;
+                    hasDrawnSig = true;
+                    $('#clearSignature').val('0');
+                    const pos = getPos(e);
+                    sigCtx.beginPath();
+                    sigCtx.moveTo(pos.x, pos.y);
+                });
+                sigCanvas.addEventListener('pointermove', (e) => {
+                    if (!isDrawingSig) return;
+                    const pos = getPos(e);
+                    sigCtx.lineTo(pos.x, pos.y);
+                    sigCtx.stroke();
+                });
+                window.addEventListener('pointerup', () => { isDrawingSig = false; });
+            }
+
+            $('#btnClearSignature').on('click', function() {
+                if (sigCtx && sigCanvas) {
+                    sigCtx.clearRect(0, 0, sigCanvas.width, sigCanvas.height);
+                }
+                hasDrawnSig = false;
+                $('#signatureData').val('');
+                $('#clearSignature').val('1');
+            });
+
             $('#formProfile').submit(function(e) {
                 e.preventDefault();
+                if (hasDrawnSig && sigCanvas) {
+                    $('#signatureData').val(sigCanvas.toDataURL('image/png'));
+                }
                 $.ajax({
                     data: new FormData(this),
                     url: "{{ route('profile.update') }}",

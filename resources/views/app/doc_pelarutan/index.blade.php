@@ -684,7 +684,7 @@
                             <div class="row g-0 text-center h-100">
                                 <div class="col-4 sig-col d-flex flex-column justify-content-between p-2">
                                     <div class="fw-semibold fs-12">Disampling oleh,</div>
-                                    <div class="sig-space" style="height: 40px;"></div>
+                                    <div class="sig-space d-flex align-items-center justify-content-center" style="height: 40px;">${currentDocData?.pic_sampling_ttd ? `<img src="${currentDocData.pic_sampling_ttd}" style="max-height:38px;max-width:110px;object-fit:contain;">` : ''}</div>
                                     <div>
                                         <div class="fw-bold border-bottom pb-1">${escapeHtml(picSamp || '-')}</div>
                                         <small class="text-muted d-block mt-1">Produksi</small>
@@ -692,7 +692,7 @@
                                 </div>
                                 <div class="col-4 sig-col d-flex flex-column justify-content-between p-2">
                                     <div class="fw-semibold fs-12">Dianalisis oleh,</div>
-                                    <div class="sig-space" style="height: 40px;"></div>
+                                    <div class="sig-space d-flex align-items-center justify-content-center" style="height: 40px;">${currentDocData?.pic_analis_ttd ? `<img src="${currentDocData.pic_analis_ttd}" style="max-height:38px;max-width:110px;object-fit:contain;">` : ''}</div>
                                     <div>
                                         <div class="fw-bold border-bottom pb-1">${escapeHtml(picAnalis || '-')}</div>
                                         <small class="text-muted d-block mt-1">QC Analis</small>
@@ -700,7 +700,7 @@
                                 </div>
                                 <div class="col-4 sig-col d-flex flex-column justify-content-between p-2">
                                     <div class="fw-semibold fs-12">Dicek oleh,</div>
-                                    <div class="sig-space" style="height: 40px;"></div>
+                                    <div class="sig-space d-flex align-items-center justify-content-center" style="height: 40px;">${currentDocData?.pic_checker_ttd ? `<img src="${currentDocData.pic_checker_ttd}" style="max-height:38px;max-width:110px;object-fit:contain;">` : ''}</div>
                                     <div>
                                         <div class="fw-bold border-bottom pb-1">${escapeHtml(picCheck || '-')}</div>
                                         <small class="text-muted d-block mt-1">Staff/SPV/MNG QC</small>

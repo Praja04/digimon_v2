@@ -835,15 +835,24 @@ class LaporanKalkulasiSheetExport implements WithEvents, WithTitle
             $sheet->getStyle("{$colLetter}{$currR}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
         }
 
-        $sheet->getStyle("{$startColLetter}11:{$endColLetter}{$currR}")->applyFromArray($thinBorder);
+        // Row Keterangan (below Average)
+        $currR++;
+        $ketStartCol = Coordinate::stringFromColumnIndex($startColIdx + 1);
+        $sheet->setCellValue("{$startColLetter}{$currR}", 'Keterangan');
+        $sheet->getStyle("{$startColLetter}{$currR}")->getFont()->setBold(true);
+        $sheet->getStyle("{$startColLetter}{$currR}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB($subHeaderFill);
+        $sheet->getStyle("{$startColLetter}{$currR}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER)->setVertical(Alignment::VERTICAL_CENTER);
 
-        // Note below table
-        if (!empty($docData['note'])) {
-            $currR++;
-            $sheet->setCellValue("{$startColLetter}{$currR}", 'Catatan: ' . $docData['note']);
-            $sheet->mergeCells("{$startColLetter}{$currR}:{$endColLetter}{$currR}");
-            $sheet->getStyle("{$startColLetter}{$currR}")->getFont()->setItalic(true);
+        $sheet->setCellValue("{$ketStartCol}{$currR}", $docData['analisa_keterangan'] ?? '-');
+        if ($startColIdx + 1 < $endColIdx) {
+            $sheet->mergeCells("{$ketStartCol}{$currR}:{$endColLetter}{$currR}");
         }
+        $sheet->getStyle("{$ketStartCol}{$currR}:{$endColLetter}{$currR}")->getAlignment()
+            ->setHorizontal(Alignment::HORIZONTAL_LEFT)
+            ->setVertical(Alignment::VERTICAL_CENTER)
+            ->setWrapText(true);
+
+        $sheet->getStyle("{$startColLetter}11:{$endColLetter}{$currR}")->applyFromArray($thinBorder);
 
         // 5. Signatures Block (Below tables)
         $rSig = max($leftMaxRow, $currR) + 2;
@@ -857,6 +866,26 @@ class LaporanKalkulasiSheetExport implements WithEvents, WithTitle
         $sheet->getStyle("B{$rSig}:N{$rSig}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
         $sheet->getStyle("B{$rSig}:N{$rSig}")->getFont()->setBold(true);
 
+        // Sisipkan gambar TTD jika user sudah mendaftarkan TTD di Profile
+        $sigPositions = [
+            'qc_field_ttd'  => 'C' . ($rSig + 1),
+            'qc_analis_ttd' => 'H' . ($rSig + 1),
+            'spv_ttd'       => 'M' . ($rSig + 1),
+        ];
+        foreach ($sigPositions as $sigKey => $coord) {
+            $relPath = $docData['signatures'][$sigKey] ?? null;
+            if ($relPath) {
+                $fullPath = storage_path('app/public/' . $relPath);
+                if (file_exists($fullPath)) {
+                    $drawing = new \PhpOffice\PhpSpreadsheet\Worksheet\Drawing();
+                    $drawing->setPath($fullPath);
+                    $drawing->setHeight(38);
+                    $drawing->setCoordinates($coord);
+                    $drawing->setWorksheet($sheet);
+                }
+            }
+        }
+
         $rSigName = $rSig + 3;
         $sheet->setCellValue("B{$rSigName}", '( ' . ($docData['signatures']['qc_field'] ?? '....................................') . ' )');
         $sheet->mergeCells("B{$rSigName}:D{$rSigName}");
@@ -868,11 +897,11 @@ class LaporanKalkulasiSheetExport implements WithEvents, WithTitle
         $sheet->getStyle("B{$rSigName}:N{$rSigName}")->getFont()->setBold(true);
 
         $rSigRole = $rSigName + 1;
-        $sheet->setCellValue("B{$rSigRole}", 'QC Field');
+        $sheet->setCellValue("B{$rSigRole}", $docData['signatures']['qc_field_role'] ?? 'QC Field');
         $sheet->mergeCells("B{$rSigRole}:D{$rSigRole}");
-        $sheet->setCellValue("G{$rSigRole}", 'QC Analis');
+        $sheet->setCellValue("G{$rSigRole}", $docData['signatures']['qc_analis_role'] ?? 'QC Analis');
         $sheet->mergeCells("G{$rSigRole}:I{$rSigRole}");
-        $sheet->setCellValue("L{$rSigRole}", 'Staff / SPV / MNG QC');
+        $sheet->setCellValue("L{$rSigRole}", $docData['signatures']['spv_role'] ?? 'Staff / SPV / MNG QC');
         $sheet->mergeCells("L{$rSigRole}:N{$rSigRole}");
         $sheet->getStyle("B{$rSigRole}:N{$rSigRole}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
 

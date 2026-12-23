@@ -33,7 +33,7 @@ class MasterStandarRmController extends Controller
                 })
                 ->addColumn('parameter_display', function (MasterStandarRm $item) {
                     $html = '<span class="fw-semibold text-dark fs-14">' . e($item->parameter) . '</span>';
-                    if ($item->jenis_standar === 'kuali' && $item->target_text && stripos($item->parameter, 'organo') === false) {
+                    if ($item->jenis_standar === 'kuali' && $item->target_text) {
                         $html .= '<br><span class="text-muted small fs-12"><i class="mdi mdi-information-outline me-1"></i>' . e($item->target_text) . '</span>';
                     }
                     return $html;
@@ -50,9 +50,6 @@ class MasterStandarRmController extends Controller
                             return '<span class="fw-semibold text-dark">OK = ' . floatval($item->min_standar) . '%</span>';
                         }
                         return '<span class="fw-semibold text-dark">' . floatval($item->min_standar) . '</span>';
-                    }
-                    if ($item->jenis_standar === 'kuali' && $item->target_text && stripos($item->parameter, 'organo') !== false) {
-                        return '<span class="fw-semibold text-dark">' . e($item->target_text) . '</span>';
                     }
                     return '<span class="text-muted">—</span>';
                 })

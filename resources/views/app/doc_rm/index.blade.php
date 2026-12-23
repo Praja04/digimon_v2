@@ -523,6 +523,18 @@
                         $backUrl = route('rmpm.rm', ['open' => 'data']);
                         }
                         @endphp
+                        @php
+                        $canApproveSpv = auth()->user() && in_array(strtolower(trim((string) auth()->user()->role)), ['supervisor', 'head of dapartement'], true);
+                        @endphp
+                        @if($docData && !empty($docData['has_disposisi']) && empty($docData['spv_approved']) && $canApproveSpv)
+                        <button type="button" id="btnApproveSpvDoc" data-id="{{ $docData['id'] }}" data-spb="{{ $docData['spb'] }}" class="btn btn-primary btn-sm">
+                            <i class="mdi mdi-check-decagram me-1"></i> Approve SPV
+                        </button>
+                        @elseif($docData && !empty($docData['spv_approved']))
+                        <span class="badge bg-soft-success text-success py-2 px-2">
+                            <i class="mdi mdi-check-decagram me-1"></i> Approved SPV
+                        </span>
+                        @endif
                         <a href="{{ $backUrl }}" class="btn btn-outline-secondary btn-sm">
                             <i class="ri-arrow-left-line me-1"></i> Kembali
                         </a>
@@ -1222,16 +1234,17 @@
                                                     </td>
                                                     @endforeach
                                                 </tr>
+
+                                                {{-- Baris Keterangan --}}
+                                                <tr>
+                                                    <td class="cell-center fw-bold" style="background-color: #f8f9fa;">Keterangan</td>
+                                                    <td colspan="{{ count($docData['template_meta']['param_keys']) }}" style="text-align: left; padding: 6px 8px;">
+                                                        {!! nl2br(e($docData['analisa_keterangan'] ?? '-')) !!}
+                                                    </td>
+                                                </tr>
                                         </tbody>
                                     </table>
                                 </div>
-
-                                {{-- Catatan / Note Khusus Template --}}
-                                @if(!empty($docData['note']))
-                                <div class="mt-2 text-muted fst-italic small">
-                                    Catatan: {{ $docData['note'] }}
-                                </div>
-                                @endif
                             </div>
 
                         </div>
@@ -1240,19 +1253,34 @@
                         <div class="signature-block">
                             <div class="row text-center">
                                 <div class="col-4">
-                                    <div class="small text-muted mb-4">Disampling oleh,</div>
+                                    <div class="small text-muted mb-1">Disampling oleh,</div>
+                                    <div style="height: 48px;" class="d-flex align-items-center justify-content-center my-1">
+                                        @if(!empty($docData['signatures']['qc_field_ttd']))
+                                            <img src="{{ asset('storage/' . $docData['signatures']['qc_field_ttd']) }}" alt="TTD QC Field" style="max-height: 46px; max-width: 140px; object-fit: contain;">
+                                        @endif
+                                    </div>
                                     <div class="fw-bold text-dark">({{ $docData['signatures']['qc_field'] ?: '....................................' }})</div>
-                                    <div class="small text-muted">QC Field</div>
+                                    <div class="small text-muted">{{ $docData['signatures']['qc_field_role'] ?? 'QC Field' }}</div>
                                 </div>
                                 <div class="col-4">
-                                    <div class="small text-muted mb-4">Dianalisis oleh,</div>
+                                    <div class="small text-muted mb-1">Dianalisis oleh,</div>
+                                    <div style="height: 48px;" class="d-flex align-items-center justify-content-center my-1">
+                                        @if(!empty($docData['signatures']['qc_analis_ttd']))
+                                            <img src="{{ asset('storage/' . $docData['signatures']['qc_analis_ttd']) }}" alt="TTD QC Analis" style="max-height: 46px; max-width: 140px; object-fit: contain;">
+                                        @endif
+                                    </div>
                                     <div class="fw-bold text-dark">({{ $docData['signatures']['qc_analis'] ?: '....................................' }})</div>
-                                    <div class="small text-muted">QC Analis</div>
+                                    <div class="small text-muted">{{ $docData['signatures']['qc_analis_role'] ?? 'QC Analis' }}</div>
                                 </div>
                                 <div class="col-4">
-                                    <div class="small text-muted mb-4">Dicek oleh,</div>
+                                    <div class="small text-muted mb-1">Dicek oleh,</div>
+                                    <div style="height: 48px;" class="d-flex align-items-center justify-content-center my-1">
+                                        @if(!empty($docData['signatures']['spv_ttd']))
+                                            <img src="{{ asset('storage/' . $docData['signatures']['spv_ttd']) }}" alt="TTD SPV" style="max-height: 46px; max-width: 140px; object-fit: contain;">
+                                        @endif
+                                    </div>
                                     <div class="fw-bold text-dark">({{ $docData['signatures']['spv'] ?: '....................................' }})</div>
-                                    <div class="small text-muted">Staff / SPV / MNG QC</div>
+                                    <div class="small text-muted">{{ $docData['signatures']['spv_role'] ?? 'Staff / SPV / MNG QC' }}</div>
                                 </div>
                             </div>
                         </div>
@@ -1347,6 +1375,32 @@
             }
             const standartBps = encodeURIComponent($('#inputStandartBps').val() || '');
             window.location.href = "{{ route('doc-rm.export') }}?id=" + id + "&standart_bps=" + standartBps;
+        });
+
+        // Approve SPV langsung dari Dokumen RM
+        $('#btnApproveSpvDoc').on('click', function() {
+            const id = $(this).data('id');
+            const spb = $(this).data('spb') || ('#' + id);
+            Swal.fire({
+                title: 'Approve / Verifikasi SPV?',
+                text: 'Konfirmasi hasil analisis & disposisi SPB "' + spb + '" sudah sesuai. Tanda tangan Anda akan langsung muncul di kolom "Dicek oleh".',
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#405189',
+                cancelButtonColor: '#6c757d',
+                confirmButtonText: 'Ya, Approve',
+                cancelButtonText: 'Batal'
+            }).then(function(result) {
+                if (!result.isConfirmed) return;
+                $.post("{{ url('/rmpm/rm') }}/" + id + "/approve-spv", {
+                    _token: $('meta[name="csrf-token"]').attr('content')
+                }).done(function(res) {
+                    Swal.fire({ icon: 'success', title: 'Berhasil', text: res.message, timer: 1400, showConfirmButton: false })
+                        .then(() => location.reload());
+                }).fail(function(xhr) {
+                    Swal.fire({ icon: 'error', title: 'Gagal', text: xhr.responseJSON?.message || 'Gagal melakukan Approval SPV.' });
+                });
+            });
         });
     });
 </script>

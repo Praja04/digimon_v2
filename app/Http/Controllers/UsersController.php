@@ -18,6 +18,27 @@ class UsersController extends Controller
      */
     public function index(Request $request)
     {
+        if ($request->ajax() && $request->boolean('cards')) {
+            $users = User::query()
+                ->where('id', '!=', auth()->id())
+                ->orderBy('name', 'asc')
+                ->get()
+                ->map(function (User $user): array {
+                    return [
+                        'id' => $user->id,
+                        'name' => $user->name,
+                        'nik' => $user->nik,
+                        'email' => $user->email,
+                        'role' => $user->role,
+                        'departemen' => $user->departemen,
+                        'bagian' => $user->bagian,
+                        'photo' => $this->getUserPhotoUrl($user),
+                    ];
+                });
+
+            return response()->json(['data' => $users]);
+        }
+
         if ($request->ajax()) {
             $users = User::query()
                 ->where('id', '!=', auth()->id())
@@ -27,6 +48,12 @@ class UsersController extends Controller
                 ->addIndexColumn()
                 ->editColumn('nik', function (User $user): string {
                     return $user->nik ? e($user->nik) : '-';
+                })
+                ->editColumn('departemen', function (User $user): string {
+                    return $user->departemen ? e($user->departemen) : '-';
+                })
+                ->editColumn('bagian', function (User $user): string {
+                    return $user->bagian ? e($user->bagian) : '-';
                 })
 
                 /*
@@ -94,7 +121,33 @@ class UsersController extends Controller
                 ->make(true);
         }
 
-        return view('app.users.index');
+        if (\App\Models\MasterDepartemen::count() === 0 && \App\Models\MasterJabatan::count() === 0) {
+            (new \Database\Seeders\MasterOrganisasiSeeder())->run();
+        }
+
+        $rbacRoles = \App\Models\RbacRole::orderBy('id')->get();
+        $jabatans = \App\Models\MasterJabatan::where('is_active', true)->orderBy('legacy_role_id')->orderBy('nama')->get();
+        $departemens = \App\Models\MasterDepartemen::where('is_active', true)->orderBy('nama')->get();
+        $bagians = \App\Models\MasterBagian::with('departemen')->where('is_active', true)->orderBy('nama')->get();
+
+        $usersList = User::query()
+            ->where('id', '!=', auth()->id())
+            ->orderBy('name', 'asc')
+            ->get()
+            ->map(function (User $user): array {
+                return [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'nik' => $user->nik,
+                    'email' => $user->email,
+                    'role' => $user->role,
+                    'departemen' => $user->departemen,
+                    'bagian' => $user->bagian,
+                    'photo' => $this->getUserPhotoUrl($user),
+                ];
+            });
+
+        return view('app.users.index', compact('rbacRoles', 'jabatans', 'departemens', 'bagians', 'usersList'));
     }
 
     /**
@@ -165,6 +218,19 @@ class UsersController extends Controller
 
             $user->save();
 
+            // Otomatis konek ke Role Otorisasi (Users Roles) saat tambah/edit user
+            if ($request->filled('rbac_role_id')) {
+                $user->rbacRoles()->sync([(int) $request->rbac_role_id]);
+            } else {
+                $inferredSlug = $this->inferRbacSlugForUser($user);
+                if ($inferredSlug) {
+                    $rbacRole = \App\Models\RbacRole::where('slug', $inferredSlug)->first();
+                    if ($rbacRole) {
+                        $user->rbacRoles()->syncWithoutDetaching([$rbacRole->id]);
+                    }
+                }
+            }
+
             return response()->json([
                 'status' => 'success',
 
@@ -180,6 +246,7 @@ class UsersController extends Controller
                     'bagian' => $user->bagian,
                     'email' => $user->email,
                     'role' => $user->getRawOriginal('role'),
+                    'rbac_role_id' => $user->rbacRoles()->value('rbac_roles.id'),
                     'photo' => $this->getUserPhotoUrl($user),
                 ],
             ], $isEdit ? 200 : 201);
@@ -220,6 +287,7 @@ class UsersController extends Controller
                     'bagian' => $user->bagian,
                     'email' => $user->email,
                     'role' => $user->getRawOriginal('role'),
+                    'rbac_role_id' => $user->rbacRoles()->value('rbac_roles.id'),
                     'photo' => $this->getUserPhotoUrl($user),
                 ],
             ]);
@@ -369,5 +437,35 @@ class UsersController extends Controller
 
         return 'data:image/svg+xml;base64,'
             . base64_encode($svg);
+    }
+
+    private function inferRbacSlugForUser(User $user): ?string
+    {
+        $role = strtolower(trim((string) ($user->role ?? '')));
+        $ctx = strtolower(trim(($user->bagian ?? '') . ' ' . ($user->name ?? '') . ' ' . ($user->email ?? '')));
+
+        if ($role === 'head of dapartement') return 'head-of-dept';
+        if ($role === 'supervisor') {
+            return preg_match('/\b(rm|pm|rmpm|hesti)\b/i', $ctx) ? 'supervisor-rmpm' : 'supervisor';
+        }
+        if ($role === 'foreman') {
+            if (str_contains($ctx, 'field') && str_contains($ctx, 'rm')) return 'foreman-field-rm';
+            if (preg_match('/\brm\b/i', $ctx)) return 'foreman-rm';
+            if (preg_match('/\bpm\b|locita/i', $ctx)) return 'foreman-pm';
+            if (str_contains($ctx, 'retail')) return 'foreman-retail';
+            if (str_contains($ctx, 'lab')) return 'foreman-lab';
+            return 'foreman-proses';
+        }
+        if ($role === 'analis kimia') return 'analis-kimia';
+        if ($role === 'analis mikro') return 'analis-mikro';
+        if ($role === 'analis rm') return 'foreman-rm';
+        if ($role === 'analis field') {
+            if (preg_match('/\brm\b/i', $ctx)) return 'foreman-field-rm';
+            if (preg_match('/\bpm\b/i', $ctx)) return 'field-pm';
+            if (str_contains($ctx, 'retail')) return 'field-retail';
+            return 'field-proses';
+        }
+
+        return 'operator';
     }
 }
