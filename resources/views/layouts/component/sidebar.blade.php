@@ -353,7 +353,7 @@
                     </li>
 
                     {{-- RMPM --}}
-                    @if (auth()->user()?->hasAnyPermission(['rm-incoming-input', 'rm-sampling-input', 'rm-analisis-input', 'rm-master-edit', 'pm-incoming-input', 'pm-inner-outer-sampling', 'pm-inner-outer-input', 'pm-karton-sampling', 'pm-pouch-sampling']))
+                    @if (auth()->user()?->hasAnyPermission(['rm-incoming-input', 'rm-sampling-input', 'rm-sampling-konfirmasi-jam', 'rm-sampling-gross-weight', 'rm-analisis-input', 'rm-analisis-disposisi-field', 'rm-analisis-disposisi-foreman', 'rm-analisis-disposisi-spv', 'rm-analisis-cetak-kode', 'rm-analisis-export', 'rm-master-edit', 'rm-masterdata', 'pm-incoming-input', 'pm-inner-outer-sampling', 'pm-inner-outer-input', 'pm-inner-outer-export', 'pm-karton-sampling', 'pm-karton-bct', 'pm-karton-berat', 'pm-karton-fisik', 'pm-karton-export', 'pm-pouch-sampling', 'pm-pouch-input', 'pm-pouch-export', 'pm-master-edit', 'pm-masterdata']))
                         <li class="nav-item">
                             <a href="{{ route('rmpm.index') }}"
                                 class="nav-link menu-link {{ request()->routeIs(['rmpm.*', 'doc-rm.*']) ? 'active' : '' }}">
