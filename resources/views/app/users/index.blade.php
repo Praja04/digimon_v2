@@ -488,6 +488,30 @@
 
                         </div>
 
+                        {{-- TANDA TANGAN DIGITAL --}}
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <label class="form-label mb-0">Tanda Tangan Digital (Opsional)</label>
+                                <button type="button" id="btnClearUserSignature" class="btn btn-sm btn-outline-danger">
+                                    <i class="mdi mdi-eraser me-1"></i> Ulangi / Hapus TTD
+                                </button>
+                            </div>
+                            <input type="hidden" name="signature_data" id="userSignatureData">
+                            <input type="hidden" name="clear_signature" id="userClearSignature" value="0">
+
+                            <div id="userSignaturePreviewWrapper" class="mb-2 d-none">
+                                <div class="border rounded p-2 bg-light d-inline-flex align-items-center gap-3">
+                                    <img id="userSignaturePreview" src="" alt="TTD Pengguna" style="max-height: 60px; max-width: 180px; object-fit: contain; background: #fff; border: 1px solid #dee2e6; padding: 4px; border-radius: 4px;">
+                                    <small class="text-muted">TTD tersimpan saat ini.<br>Gambar di kotak bawah jika ingin mengganti.</small>
+                                </div>
+                            </div>
+
+                            <div class="border rounded bg-white p-1" style="max-width: 440px;">
+                                <canvas id="userSignatureCanvas" width="420" height="140" style="width: 100%; height: 140px; cursor: crosshair; touch-action: none; display: block;"></canvas>
+                            </div>
+                            <small class="text-muted">Gunakan mouse atau sentuhan jari untuk menggambar tanda tangan langsung di kotak atas.</small>
+                        </div>
+
                     </div>
 
                     <div class="modal-footer">
@@ -847,6 +871,83 @@
             }
 
             /*
+             * Reset canvas TTD Pengguna.
+             */
+            const sigCanvas = document.getElementById('userSignatureCanvas');
+            const sigCtx = sigCanvas ? sigCanvas.getContext('2d') : null;
+            let isDrawingSig = false;
+            let hasDrawnSig = false;
+
+            function resetUserSignatureCanvas(clearSavedPreview = true) {
+                if (sigCtx && sigCanvas) {
+                    sigCtx.clearRect(0, 0, sigCanvas.width, sigCanvas.height);
+                }
+                hasDrawnSig = false;
+                $('#userSignatureData').val('');
+                if (clearSavedPreview) {
+                    $('#userSignaturePreview').attr('src', '');
+                    $('#userSignaturePreviewWrapper').addClass('d-none');
+                    $('#userClearSignature').val('0');
+                }
+            }
+
+            if (sigCanvas && sigCtx) {
+                const getCanvasPos = (evt) => {
+                    const rect = sigCanvas.getBoundingClientRect();
+                    const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+                    const clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
+                    return {
+                        x: (clientX - rect.left) * (sigCanvas.width / rect.width),
+                        y: (clientY - rect.top) * (sigCanvas.height / rect.height)
+                    };
+                };
+
+                const startSig = (evt) => {
+                    evt.preventDefault();
+                    isDrawingSig = true;
+                    const pos = getCanvasPos(evt);
+                    sigCtx.beginPath();
+                    sigCtx.moveTo(pos.x, pos.y);
+                    sigCtx.lineWidth = 2.2;
+                    sigCtx.lineCap = 'round';
+                    sigCtx.lineJoin = 'round';
+                    sigCtx.strokeStyle = '#111827';
+                };
+
+                const moveSig = (evt) => {
+                    if (!isDrawingSig) return;
+                    evt.preventDefault();
+                    const pos = getCanvasPos(evt);
+                    sigCtx.lineTo(pos.x, pos.y);
+                    sigCtx.stroke();
+                    hasDrawnSig = true;
+                };
+
+                const endSig = () => {
+                    if (!isDrawingSig) return;
+                    isDrawingSig = false;
+                    if (hasDrawnSig) {
+                        $('#userSignatureData').val(sigCanvas.toDataURL('image/png'));
+                        $('#userClearSignature').val('0');
+                    }
+                };
+
+                sigCanvas.addEventListener('mousedown', startSig);
+                sigCanvas.addEventListener('mousemove', moveSig);
+                window.addEventListener('mouseup', endSig);
+                sigCanvas.addEventListener('touchstart', startSig, { passive: false });
+                sigCanvas.addEventListener('touchmove', moveSig, { passive: false });
+                window.addEventListener('touchend', endSig);
+            }
+
+            $('#btnClearUserSignature').on('click', function () {
+                resetUserSignatureCanvas(true);
+                if ($('#id').val()) {
+                    $('#userClearSignature').val('1');
+                }
+            });
+
+            /*
              * Reset form untuk Tambah Pengguna.
              */
             function prepareCreateForm() {
@@ -856,6 +957,7 @@
                 $('#role').val('').trigger('change');
                 $('#departemen').val('').trigger('change');
                 $('#bagian').val('').trigger('change');
+                resetUserSignatureCanvas(true);
 
                 $('#password')
                     .prop('required', true);
@@ -970,6 +1072,12 @@
                             showPhotoPreview(user.photo);
                         } else {
                             clearPhotoPreview();
+                        }
+
+                        resetUserSignatureCanvas(true);
+                        if (user.signature_url) {
+                            $('#userSignaturePreview').attr('src', user.signature_url);
+                            $('#userSignaturePreviewWrapper').removeClass('d-none');
                         }
 
                         modalElement.modal('show');
@@ -1321,6 +1429,7 @@
                     .addClass('mdi-eye-outline');
 
                 clearPhotoPreview();
+                resetUserSignatureCanvas(true);
                 clearValidationErrors();
             });
 
