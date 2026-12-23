@@ -238,7 +238,7 @@
                                 </div>
                             </div>
 
-                            @if (auth()->check() && auth()->user()->role === 'Analis Field')
+                            @if (auth()->check() && auth()->user()->isQcFieldRm())
                             <div class="alert alert-info border-info align-items-center mb-3" role="alert">
                                 <div class="d-flex align-items-start gap-2">
                                     <i class="ri-information-line fs-4 text-info flex-shrink-0 mt-0.5"></i>
@@ -1303,7 +1303,7 @@
     const SERVER_INITIAL_PARAMETERS = @json($initialParameters ?? null);
     const SERVER_DYNAMIC_FIELDS = @json($dynamicFields ?? []);
     const USER_ROLE = @json(auth()->user()->role ?? '');
-    const IS_ANALIS_FIELD = (USER_ROLE === 'Analis Field');
+    const IS_ANALIS_FIELD = {{ auth()->check() && auth()->user()->isQcFieldRm() ? 'true' : 'false' }};
     const CAN_GIVE_DISPOSISI = @json($canGiveDisposisi ?? false);
     const CAN_EDIT_FINAL = @json($canEditFinal ?? false);
     const REQUIRED_ROLE_TEXT = @json($requiredRoleText ?? 'Foreman / Supervisor');

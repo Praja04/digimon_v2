@@ -1355,9 +1355,13 @@ class RMPMController extends Controller
             $user = auth()->user();
             $rawRole = $user->role ?? '';
             $roleNorm = strtolower(trim($rawRole));
+            $isSupervisor = in_array($roleNorm, ['supervisor', 'supervisor rmpm', 'head of dapartement', 'head of department', 'head of dept', 'dept head'], true);
+            $isQcField = $user?->isQcFieldRm() ?? false;
+            $isAnalis = (!$isQcField && in_array($roleNorm, ['analis rm', 'analis kimia', 'analis mikro', 'foreman'], true))
+                || (!$isSupervisor && $user?->hasPermission('rm-analisis-konfirmasi-jam'));
 
-            $canEditSampling = in_array($roleNorm, ['analis field', 'qc field', 'supervisor', 'head of dapartement', 'dept head'], true);
-            $canEditAnalisa = in_array($roleNorm, ['analis rm', 'analis kimia', 'analis mikro', 'foreman', 'supervisor', 'head of dapartement', 'dept head'], true);
+            $canEditSampling = $isQcField || $isSupervisor;
+            $canEditAnalisa = $isAnalis || $isSupervisor;
 
             $jamSamplingExist = !empty($konfirmasi?->waktu_kedatangan);
             $jamSampling2Exist = !empty($konfirmasi?->waktu_sampling_2);
@@ -1417,9 +1421,10 @@ class RMPMController extends Controller
         $rawRole = $user->role ?? '';
         $roleNorm = strtolower(trim($rawRole));
 
-        $isQcField = in_array($roleNorm, ['analis field', 'qc field'], true);
-        $isAnalis = in_array($roleNorm, ['analis rm', 'analis kimia', 'analis mikro', 'foreman'], true);
-        $isSupervisor = in_array($roleNorm, ['supervisor', 'head of dapartement', 'dept head'], true);
+        $isSupervisor = in_array($roleNorm, ['supervisor', 'supervisor rmpm', 'head of dapartement', 'head of department', 'head of dept', 'dept head'], true);
+        $isQcField = $user?->isQcFieldRm() ?? false;
+        $isAnalis = (!$isQcField && in_array($roleNorm, ['analis rm', 'analis kimia', 'analis mikro', 'foreman'], true))
+            || (!$isSupervisor && $user?->hasPermission('rm-analisis-konfirmasi-jam'));
 
         $inputTipe = $request->input('tipe', 'sampling');
         $isSamplingGroup = in_array($inputTipe, ['kedatangan', 'sampling', 'sampling_2'], true);
@@ -1510,6 +1515,7 @@ class RMPMController extends Controller
 
         $saveAction = $request->input('save_action', 'final');
         $userRole = strtolower(trim(auth()->user()->role ?? ''));
+        $isFieldUser = auth()->user()?->isQcFieldRm() ?? false;
 
         $existingLongTerm = AnalisaLongTerm::where('id_identitas', $request->id_identitas)->latest()->first();
         $isEditingFinal = ($existingLongTerm && $existingLongTerm->status && $existingLongTerm->status !== 'draft');
@@ -1536,7 +1542,7 @@ class RMPMController extends Controller
                 $saveAction = 'draft';
             }
 
-            if ($userRole === 'analis field') {
+            if ($isFieldUser) {
                 $saveAction = 'draft';
             }
         }
@@ -1735,7 +1741,7 @@ class RMPMController extends Controller
             $loggerAction = $isDraft
                 ? 'Simpan Sementara (Draft)'
                 : ($isEditingFinal ? 'Update Data Final Analisis' : 'Simpan Final Analisis');
-            if ($userRole === 'analis field') {
+            if ($isFieldUser) {
                 $loggerAction = 'Input Gross Weight (QC Field)';
             }
 
@@ -1792,6 +1798,7 @@ class RMPMController extends Controller
 
         $saveAction = $request->input('save_action', 'final');
         $userRole = strtolower(trim(auth()->user()->role ?? ''));
+        $isFieldUser = auth()->user()?->isQcFieldRm() ?? false;
 
         // Cek apakah data untuk kategori ini sudah FINAL
         $existing = TransaksiAnalisaRM::where('id_identitas', $request->id_identitas)
@@ -1801,7 +1808,7 @@ class RMPMController extends Controller
         $canEditFinal = $authCheck['is_foreman'];
 
         if ($isEditingFinal) {
-            if (!$canEditFinal && $userRole !== 'analis field') {
+            if (!$canEditFinal && !$isFieldUser) {
                 $kategoriLabels = [
                     'incoming'   => 'Incoming',
                     'sta'        => 'STA (Short Term Analisa)',
@@ -1813,7 +1820,7 @@ class RMPMController extends Controller
                     'message' => "Data analisa {$label} sudah berstatus FINAL dan tidak dapat diubah lagi.",
                 ], 422);
             }
-            $saveAction = ($userRole === 'analis field') ? 'draft' : 'final';
+            $saveAction = ($isFieldUser) ? 'draft' : 'final';
         } else {
             // Otorisasi Disposisi RM: Gula Tebu & Kelapa oleh Supervisor; Material lain oleh Foreman/Supervisor
             if (!$authCheck['can_disposisi']) {
@@ -1828,7 +1835,7 @@ class RMPMController extends Controller
                 $saveAction = 'draft';
             }
 
-            if ($userRole === 'analis field') {
+            if ($isFieldUser) {
                 $saveAction = 'draft';
             }
         }
@@ -1856,22 +1863,22 @@ class RMPMController extends Controller
             $jumlah = max(1, ...$counts);
 
             $statusToSave = $isDraft ? 'draft' : 'final';
-            if ($userRole === 'analis field' && $existing) {
+            if ($isFieldUser && $existing) {
                 $statusToSave = $existing->status;
             }
 
             $effectiveDisposisi = $authCheck['can_disposisi']
-                ? ($userRole === 'analis field' ? ($existing->disposisi ?? null) : $request->disposisi)
+                ? ($isFieldUser ? ($existing->disposisi ?? null) : $request->disposisi)
                 : ($existing->disposisi ?? null);
             $groupVal = in_array($effectiveDisposisi, ['Release', 'Release Bersyarat', 'Diterima Bersyarat'])
-                ? ($authCheck['can_disposisi'] && $userRole !== 'analis field'
+                ? ($authCheck['can_disposisi'] && !$isFieldUser
                     ? ($request->filled('group') ? $request->group : null)
                     : ($existing->group ?? null))
                 : null;
 
             // Pastikan pada form & record utama, yang tercatat sebagai penyimpan analisis final adalah pihak berwenang
             $createdByToSave = auth()->id();
-            if ($userRole === 'analis field' && $existing && $existing->created_by) {
+            if ($isFieldUser && $existing && $existing->created_by) {
                 $createdByToSave = $existing->created_by;
             } elseif ($existing && $existing->status === 'final' && !$authCheck['can_disposisi']) {
                 $createdByToSave = $existing->created_by;
@@ -1887,7 +1894,7 @@ class RMPMController extends Controller
                     'disposisi'    => $effectiveDisposisi,
                     'group'        => $groupVal,
                     'status'       => $statusToSave,
-                    'keterangan'   => $userRole === 'analis field' ? ($existing->keterangan ?? null) : $request->keterangan,
+                    'keterangan'   => $isFieldUser ? ($existing->keterangan ?? null) : $request->keterangan,
                     'created_by'   => $createdByToSave,
                 ]
             );
@@ -1895,7 +1902,7 @@ class RMPMController extends Controller
             $isAutoSave = $request->boolean('is_auto_save') || $request->input('is_auto_save') == '1';
 
             // Hapus sampel yang melebihi jumlah baru jika jumlah sampel dikurangi (hanya oleh tim Lab/Foreman/SPV, bukan QC Field)
-            if ($userRole !== 'analis field') {
+            if (!$isFieldUser) {
                 $transaksi->details()->where('sampel_ke', '>', $jumlah)->delete();
                 $transaksi->glasswares()->where('sampel_ke', '>', $jumlah)->delete();
             }
@@ -1920,7 +1927,7 @@ class RMPMController extends Controller
                         && (str_contains($upper, 'WEIGHT') || str_contains($upper, 'BERAT') || str_contains($upper, 'GROSS'));
 
                     // QC Field (Analis Field) HANYA boleh menulis parameter Gross Weight agar tidak menimpa data lab lain
-                    if ($userRole === 'analis field' && !$isGrossWeightParam) {
+                    if ($isFieldUser && !$isGrossWeightParam) {
                         continue;
                     }
 
@@ -2015,7 +2022,7 @@ class RMPMController extends Controller
                 }
 
                 // 2. Simpan parameter tambahan form jika ada nilai tapi belum masuk master standar
-                $extraParams = ($userRole === 'analis field')
+                $extraParams = ($isFieldUser)
                     ? [
                         'Gross Weight' => $request->gross_weight[$i] ?? null,
                     ]
@@ -2071,7 +2078,7 @@ class RMPMController extends Controller
                 }
 
                 // 3. Simpan glassware HANYA jika alat benar-benar dipakai menimbang (mencegah kuota cawan/beaker habis palsu dari default dropdown)
-                if ($userRole !== 'analis field') {
+                if (!$isFieldUser) {
                     $timbangAVal = $this->nullableFloat($request->timbang_a[$i] ?? null);
                     $timbangBVal = $this->nullableFloat($request->timbang_b[$i] ?? null);
                     $timbangAaVal = $this->nullableFloat($request->timbang_aa[$i] ?? null);
@@ -2102,7 +2109,7 @@ class RMPMController extends Controller
             // agar auto-save dari 2 perangkat/analis berbeda tidak saling menghapus parameter yang belum termuat di layar.
             // PENTING: JANGAN pernah menghapus Gross Weight yang sudah diinput QC Field saat QC Lab menyimpan draft/final dengan kolom gross_weight kosong!
             if (!$isAutoSave) {
-                if ($userRole !== 'analis field') {
+                if (!$isFieldUser) {
                     for ($s = 1; $s <= $jumlah; $s++) {
                         $activeParams = collect($detailsBatch)->where('sampel_ke', $s)->pluck('parameter')->toArray();
                         $transaksi->details()
@@ -2180,7 +2187,7 @@ class RMPMController extends Controller
 
             // Catat ke Data Logger Sistem (selama bukan silent auto-save)
             if (!$isAutoSave) {
-                if ($userRole === 'analis field') {
+                if ($isFieldUser) {
                     $loggerAction = 'Input Gross Weight (QC Field)';
                 } elseif ($isEditingFinal) {
                     $loggerAction = 'Update Data Final Analisis';

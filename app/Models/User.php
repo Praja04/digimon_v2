@@ -246,4 +246,32 @@ class User extends Authenticatable
     {
         return $this->userSignature?->signature_path ?: ($this->signature ?: null);
     }
+
+    /**
+     * Cek apakah user termasuk petugas QC Field RM (Analis Field atau Foreman Field RM).
+     */
+    public function isQcFieldRm(): bool
+    {
+        $roleNorm = strtolower(trim((string) ($this->role ?? '')));
+        if (in_array($roleNorm, ['analis field', 'qc field'], true)) {
+            return true;
+        }
+
+        $isSupervisor = in_array($roleNorm, ['supervisor', 'supervisor rmpm', 'head of dapartement', 'head of department', 'head of dept', 'dept head'], true);
+        if ($isSupervisor) {
+            return false;
+        }
+
+        $isFieldByIdentity = $roleNorm === 'foreman' && (
+            str_contains(strtolower((string) ($this->name ?? '')), 'field')
+            || str_contains(strtolower((string) ($this->bagian ?? '')), 'field')
+        );
+
+        if ($isFieldByIdentity) {
+            return true;
+        }
+
+        return ($this->hasPermission('rm-sampling-konfirmasi-jam') || $this->hasPermission('rm-sampling-gross-weight'))
+            && !$this->hasPermission('rm-analisis-input');
+    }
 }

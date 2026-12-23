@@ -31,12 +31,14 @@ $isBahanKering = ($matCategory === 'kering');
 $isBahanCair = ($matCategory === 'cair');
 $isGulaKristal = $isKelapaTebu;
 
-$userRole = auth()->user()->role ?? '';
+$authUser = auth()->user();
+$userRole = $authUser->role ?? '';
 $userRoleNorm = strtolower(trim($userRole));
-$isQcField = in_array($userRoleNorm, ['analis field', 'qc field'], true);
+$isSupervisor = in_array($userRoleNorm, ['supervisor', 'supervisor rmpm', 'head of dapartement', 'head of department', 'head of dept', 'dept head'], true);
+$isQcField = $authUser?->isQcFieldRm() ?? false;
 $isAnalisField = $isQcField;
-$isAnalisLab = in_array($userRoleNorm, ['analis rm', 'analis kimia', 'analis mikro', 'foreman'], true);
-$isSupervisor = in_array($userRoleNorm, ['supervisor', 'head of dapartement', 'head of department', 'dept head'], true);
+$isAnalisLab = (!$isQcField && in_array($userRoleNorm, ['analis rm', 'analis kimia', 'analis mikro', 'foreman'], true))
+    || (!$isSupervisor && $authUser?->hasPermission('rm-analisis-konfirmasi-jam'));
 @endphp
 <div class="page-content">
     <div class="container-fluid">
