@@ -1202,7 +1202,27 @@ class RMPMController extends Controller
 
     private function isSupervisorUp(): bool
     {
-        return (bool) auth()->user()?->hasPermission('rm-master-edit');
+        $user = auth()->user();
+        if (!$user) {
+            return false;
+        }
+
+        $roleNorm = strtolower(trim((string) ($user->role ?? '')));
+        $isSpvRole = in_array($roleNorm, [
+            'supervisor',
+            'supervisor rmpm',
+            'head of dapartement',
+            'head of department',
+            'head of dept',
+        ], true);
+
+        if (!$isSpvRole) {
+            return false;
+        }
+
+        return str_starts_with($roleNorm, 'head of')
+            || $user->hasPermission('rm-master-edit')
+            || $user->hasPermission('rm-analisis-disposisi-spv');
     }
 
     public function edit($id)
