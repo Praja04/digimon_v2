@@ -114,7 +114,7 @@ class RbacSeeder extends Seeder
             ['name' => 'dashboard-pm', 'section' => 'Dashboard', 'description' => 'Melihat dashboard Packaging Material (PM)'],
             ['name' => 'master-pengguna', 'section' => 'Master Data', 'description' => 'Manajemen data pengguna (Tambah & Edit)'],
             ['name' => 'master-permissions', 'section' => 'Master Data', 'description' => 'Manajemen Permissions, Roles, dan Hak Akses User'],
-            ['name' => 'master-warna', 'section' => 'Master Data', 'description' => 'Manajemen Master Data Warna'],
+            ['name' => 'master-warna', 'section' => 'Lab', 'description' => 'Manajemen Master Data Warna'],
         ];
 
         // Hapus permission dashboard lama yang sudah diganti oleh 6 permission baru
