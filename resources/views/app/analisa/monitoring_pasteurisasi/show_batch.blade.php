@@ -492,6 +492,13 @@
                                                         Leveling
                                                     </option>
 
+                                                    @if ((int) ($pasteurisasi->split_ke ?? 1) < 2)
+                                                        <option value="Pisah STK"
+                                                            {{ ($draft?->disposition ?? $pasteurisasi->disposition) == 'Pisah STK' ? 'selected' : '' }}>
+                                                            Pisah STK
+                                                        </option>
+                                                    @endif
+
                                                 </select>
 
                                                 <small class="text-danger errorDisposition"></small>

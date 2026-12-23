@@ -8,6 +8,8 @@ use App\Http\Requests\Analisa\MonitoringPasteurisasiUpdateRequest;
 use App\Http\Requests\Analisa\MonitoringStorageKimiaUpdateRequest;
 use App\Models\Color;
 use App\Models\MonitoringStorageKimia;
+use App\Models\MonitoringStorageKimiaAnalysis;
+use App\Models\MonitoringStorageSample;
 use App\Models\ProductionBatch;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -230,12 +232,17 @@ class MonitoringStorageKimiaController extends Controller
         try {
             $id = $request->id;
 
-            $monitoringStorageKimia = MonitoringStorageKimia::findOrFail($id);
-            $isUpdate = !is_null($monitoringStorageKimia->status);
+            $sample = MonitoringStorageSample::with(['master', 'kimiaAnalysis'])->findOrFail($id);
+            $master = $sample->master;
+            $analysis = $sample->kimiaAnalysis ?: MonitoringStorageKimiaAnalysis::firstOrCreate([
+                'monitoring_storage_sample_id' => $sample->id,
+            ]);
+
+            $isUpdate = !is_null($analysis->status);
             $userRole = auth()->user()->role;
 
             if ($userRole === 'Analis Kimia') {
-                if (!is_null($monitoringStorageKimia->disposition)) {
+                if (!is_null($analysis->disposition)) {
                     DB::rollBack();
                     return response()->json([
                         'status' => 'error',
@@ -243,7 +250,7 @@ class MonitoringStorageKimiaController extends Controller
                     ], 403);
                 }
             } elseif ($userRole === 'Foreman') {
-                if (is_null($monitoringStorageKimia->status)) {
+                if (is_null($analysis->status)) {
                     DB::rollBack();
                     return response()->json([
                         'status' => 'error',
@@ -264,10 +271,10 @@ class MonitoringStorageKimiaController extends Controller
             }
 
             // Cek apakah status berubah
-            $statusChanged = ($monitoringStorageKimia->status !== $status_disposition);
+            $statusChanged = ($analysis->status !== $status_disposition);
             $dispositionChanged = false;
 
-            $updateData = [
+            $analysisUpdate = [
                 'brix' => $request->brix,
                 'visco' => $request->visco,
                 'nacl' => $request->nacl,
@@ -284,11 +291,13 @@ class MonitoringStorageKimiaController extends Controller
                 'disposition_remark' => $remark,
             ];
 
+            $sampleUpdate = [];
+
             if ($userRole === 'Analis Kimia') {
-                $updateData['disposition'] = null;
+                $analysisUpdate['disposition'] = null;
 
                 if (!$isUpdate) {
-                    $updateData['created_by'] = auth()->user()->id;
+                    $analysisUpdate['created_by'] = auth()->user()->id;
                 }
             } elseif ($userRole === 'Foreman') {
                 // Foreman wajib pilih disposition
@@ -301,8 +310,8 @@ class MonitoringStorageKimiaController extends Controller
                 }
 
                 $disposition = $request->disposition;
-                $dispositionChanged = ($monitoringStorageKimia->disposition !== $disposition);
-                $updateData['disposition'] = $disposition;
+                $dispositionChanged = ($analysis->disposition !== $disposition);
+                $analysisUpdate['disposition'] = $disposition;
             }
 
             // Handle Adjustment
@@ -321,47 +330,50 @@ class MonitoringStorageKimiaController extends Controller
                     $adjustmentGula = str_replace(',', '.', $request->adjustment_qty_gula);
                 }
 
-                $updateData['adjustment_qty_air'] = $adjustmentAir;
-                $updateData['adjustment_qty_garam'] = $adjustmentGaram;
-                $updateData['adjustment_qty_gula'] = $adjustmentGula;
-                $updateData['not_standard'] = true;
+                $analysisUpdate['adjustment_qty_air'] = $adjustmentAir;
+                $analysisUpdate['adjustment_qty_garam'] = $adjustmentGaram;
+                $analysisUpdate['adjustment_qty_gula'] = $adjustmentGula;
+                $sampleUpdate['not_standard'] = true;
             } else {
                 // Jika status bukan Adjustment lagi, clear adjustment data
                 if ($statusChanged) {
-                    $updateData['adjustment_qty_air'] = null;
-                    $updateData['adjustment_qty_garam'] = null;
-                    $updateData['adjustment_qty_gula'] = null;
-                    $updateData['not_standard'] = false;
+                    $analysisUpdate['adjustment_qty_air'] = null;
+                    $analysisUpdate['adjustment_qty_garam'] = null;
+                    $analysisUpdate['adjustment_qty_gula'] = null;
+                    $sampleUpdate['not_standard'] = false;
                 }
             }
 
-            // Handle Resampling (hanya untuk Foreman)
+            // Handle Resampling / Drain / Leveling / Jalan Bareng (hanya untuk Foreman)
             if ($userRole === 'Foreman') {
-                if ($updateData['disposition'] === 'Resampling') {
-                    $updateData['disposition_remark'] = $remark ? $remark . ' (Resampling)' : 'Resampling';
-                    $updateData['not_standard'] = true;
+                if ($analysisUpdate['disposition'] === 'Resampling') {
+                    $analysisUpdate['disposition_remark'] = $remark ? $remark . ' (Resampling)' : 'Resampling';
+                    $sampleUpdate['not_standard'] = true;
                 }
 
-                if ($updateData['disposition'] === 'Jalan Bareng') {
-                    $updateData['not_standard'] = true;
+                if ($analysisUpdate['disposition'] === 'Jalan Bareng') {
+                    $sampleUpdate['not_standard'] = true;
                 }
 
-                if ($updateData['disposition'] === 'Leveling') {
-                    $updateData['not_standard'] = true;
+                if ($analysisUpdate['disposition'] === 'Leveling') {
+                    $sampleUpdate['not_standard'] = true;
                 }
 
-                if ($updateData['disposition'] === 'Drain') {
-                    $updateData['not_standard'] = true;
+                if ($analysisUpdate['disposition'] === 'Drain') {
+                    $sampleUpdate['not_standard'] = true;
                 }
             }
 
             if ($request->filled('revisi')) {
-                $updateData['revisi'] = $request->revisi;
-            } else {
-                $updateData['revisi'] = $monitoringStorageKimia->revisi;
+                $sampleUpdate['revisi'] = $request->revisi;
             }
 
-            $monitoringStorageKimia->update($updateData);
+            $analysis->update($analysisUpdate);
+            if (!empty($sampleUpdate)) {
+                $sample->update($sampleUpdate);
+            }
+            $sample->refresh();
+            $analysis->refresh();
 
             // Build remark text for API payload
             if ($remark !== null && $remark !== '-' && $status_disposition !== 'Adjustment') {
@@ -373,37 +385,58 @@ class MonitoringStorageKimiaController extends Controller
                     $adjustmentGaram ?? 0,
                     $adjustmentGula ?? 0
                 );
-            } elseif ($updateData['not_standard'] ?? false) {
+            } elseif ((bool) $sample->not_standard) {
                 $remarkText = 'Adjustment';
             } else {
                 $remarkText = '-';
             }
 
-            if ($userRole === 'Foreman' && $dispositionChanged) {
+            if ($statusChanged || ($userRole === 'Foreman' && $dispositionChanged)) {
+                $syncPayload = [
+                    'id' => $sample->id,
+                    'production_batch_id' => $master->production_batch_id,
+                    'monitoring_pasteurisasi_id' => $master->monitoring_pasteurisasi_id,
+                    'batch_range' => $master->batch_range,
+                    'nomor_blending' => $master->nomor_blending,
+                    'volume' => $master->volume,
+                    'disposition' => $analysis->disposition,
+                    'disposition_remark' => $remarkText,
+                    'revisi' => $sample->revisi,
+                    'is_adjustment' => $status_disposition === 'Adjustment',
+                    'not_standard' => (bool) $sample->not_standard,
+                    'storage' => $master->storage,
+                    'jenis_sampel' => $sample->jenis_sampel,
+                    'status' => $status_disposition,
+                ];
+
+                $prdSynced = false;
                 try {
-                    Http::post(env('PRODUCTION_URL') . 'api/monitoring-storage-kimia', [
-                        'id' => $monitoringStorageKimia->id,
-                        'production_batch_id' => $monitoringStorageKimia->production_batch_id,
-                        'batch_range' => $monitoringStorageKimia->batch_range,
-                        'nomor_blending' => $monitoringStorageKimia->nomor_blending,
-                        'volume' => $monitoringStorageKimia->volume,
-                        'disposition' => $updateData['disposition'],
-                        'disposition_remark' => $remarkText,
-                        'revisi' => $updateData['revisi'],
-                        'is_adjustment' => $status_disposition === 'Adjustment',
-                        'not_standard' => $updateData['not_standard'] ?? false,
-                        'storage' => $monitoringStorageKimia->storage,
-                        'status' => $status_disposition,
-                    ]);
+                    $prodUrl = rtrim(env('PRODUCTION_URL', 'http://127.0.0.1:8001/'), '/');
+                    $syncRes = Http::timeout(5)->post("{$prodUrl}/api/monitoring-storage-kimia", $syncPayload);
+                    $prdSynced = $syncRes->successful();
+                    if (!$prdSynced) {
+                        Log::error('API Monitoring Storage Kimia Error: ' . $syncRes->body());
+                    }
                 } catch (\Exception $apiException) {
                     Log::error('API Monitoring Storage Kimia Error: ' . $apiException->getMessage());
+                }
+
+                if (!$prdSynced) {
+                    try {
+                        DB::table('production.monitoring_storage_kimia')->updateOrInsert(
+                            ['id' => $sample->id],
+                            $syncPayload + ['updated_at' => now()]
+                        );
+                    } catch (\Throwable $dbEx) {
+                        // abaikan jika DB PRD terpisah server
+                    }
                 }
             }
 
             DB::commit();
 
             $shouldSendNotification = false;
-            $notificationTitle = "Monitoring Storage Kimia - Batch " . $monitoringStorageKimia->batch_range;
+            $notificationTitle = "Monitoring Storage Kimia - Batch " . $master->batch_range . ($sample->jenis_sampel ? " ({$sample->jenis_sampel})" : '');
 
             if ($userRole === 'Analis Kimia') {
                 $shouldSendNotification = true;
@@ -413,11 +446,11 @@ class MonitoringStorageKimiaController extends Controller
             if ($shouldSendNotification) {
                 event(new ProcessOutsideDisposition(
                     $notificationTitle,
-                    $monitoringStorageKimia->production_batch_id,
+                    $master->production_batch_id,
                     'Monitoring Storage Kimia',
                     $status_disposition,
                     $remarkText,
-                    route('analisa.monitoring-storage-kimia.show', $monitoringStorageKimia->production_batch_id)
+                    route('analisa.monitoring-storage-kimia.show', $master->production_batch_id)
                 ));
             }
 

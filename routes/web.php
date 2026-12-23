@@ -709,6 +709,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/monitoring-storage-kimia/{id}', [App\Http\Controllers\MonitoringStorageKimiaController::class, 'show'])->name('monitoring-storage-kimia.show');
         Route::post('/monitoring-storage-kimia', [App\Http\Controllers\MonitoringStorageKimiaController::class, 'store'])->name('monitoring-storage-kimia.store');
         Route::post('/monitoring-storage-kimia/revisi', [App\Http\Controllers\MonitoringStorageKimiaController::class, 'storeRevisi'])->name('monitoring-storage-kimia.storeRevisi');
+        Route::post('/monitoring-storage-kimia/cetak-code/{id}', [App\Http\Controllers\MonitoringStorageKimiaController::class, 'cetakCode'])->name('monitoring-storage-kimia.cetak-code');
 
         Route::middleware([
             'user-access:Head Of Dapartement,Supervisor,Foreman',
@@ -1137,6 +1138,8 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/report/data', [ScanKempuController::class, 'reportData'])->name('report.data');
         Route::get('/report/stats', [ScanKempuController::class, 'reportStats'])->name('report.stats');
         Route::get('/report/export', [ScanKempuController::class, 'reportExport'])->name('report.export');
+        Route::get('/report/history/{id}', [ScanKempuController::class, 'reportHistory'])->name('report.history');
+        Route::get('/report/photo', [ScanKempuController::class, 'photoProxy'])->name('report.photo');
 
         // Traceability & Stats Data
         Route::get('/traceability/data', [ScanKempuController::class, 'traceabilityData'])->name('traceability.data');

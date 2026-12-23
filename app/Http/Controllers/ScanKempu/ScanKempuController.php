@@ -9,10 +9,12 @@ use Illuminate\Support\Facades\Http;
 class ScanKempuController extends Controller
 {
     protected string $warehouseApi;
+    protected string $productionUrl;
 
     public function __construct()
     {
         $this->warehouseApi = env('WAREHOUSE_API_URL', 'http://127.0.0.1:8000/api');
+        $this->productionUrl = rtrim((string) (config('services.production.url') ?: env('PRODUCTION_URL', 'http://10.11.10.130:8095')), '/');
     }
 
     /**
@@ -126,7 +128,8 @@ class ScanKempuController extends Controller
             ]);
         }
 
-        return view('app.scan_kempu.pm.index', compact('cards', 'totalQcPmPending', 'totalSpbPending'));
+        $canManualInput = $this->canManualInput();
+        return view('app.scan_kempu.pm.index', compact('cards', 'totalQcPmPending', 'totalSpbPending', 'canManualInput'));
     }
 
     /**
@@ -176,7 +179,8 @@ class ScanKempuController extends Controller
             ]);
         }
 
-        return view('app.scan_kempu.proses.index', compact('cards', 'totalPreCuciPending', 'totalAfterFillingPending', 'totalReturPending'));
+        $canManualInput = $this->canManualInput();
+        return view('app.scan_kempu.proses.index', compact('cards', 'totalPreCuciPending', 'totalAfterFillingPending', 'totalReturPending', 'canManualInput'));
     }
 
     /**
@@ -197,8 +201,19 @@ class ScanKempuController extends Controller
         }
 
         $card = $configs[$type];
+        $pendingItems = [];
+        if (!in_array($type, ['qc-force', 'qc-pm-force', 'qc-proses-force'])) {
+            try {
+                $pendingRes = Http::timeout(5)->get("{$this->warehouseApi}/kempu/qc/pending/{$type}");
+                if ($pendingRes->successful()) {
+                    $pendingItems = $pendingRes->json('data.pending_items') ?? [];
+                }
+            } catch (\Throwable $e) {
+                // Abaikan jika API timeout, halaman scanner tetap bisa dibuka
+            }
+        }
         $canManualInput = $this->canManualInput();
-        return view('app.scan_kempu.proses.scan', compact('card', 'canManualInput'));
+        return view('app.scan_kempu.proses.scan', compact('card', 'canManualInput', 'pendingItems'));
     }
 
     /**
@@ -225,6 +240,22 @@ class ScanKempuController extends Controller
     {
         try {
             $response = Http::get("{$this->warehouseApi}/kempu/traceability/history/{$id}");
+            return response()->json($response->json(), $response->status());
+        } catch (\Throwable $e) {
+            return response()->json([
+                'status'  => false,
+                'message' => 'Gagal mengambil data riwayat: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * API Proxy: Mengambil detail traceability, foto per siklus & timeline audit trail (format dashboard WFG)
+     */
+    public function reportHistory($id)
+    {
+        try {
+            $response = Http::timeout(10)->get("{$this->warehouseApi}/kempu/dashboard/history/" . rawurlencode((string) $id));
             return response()->json($response->json(), $response->status());
         } catch (\Throwable $e) {
             return response()->json([
@@ -295,5 +326,82 @@ class ScanKempuController extends Controller
         } catch (\Throwable $e) {
             return redirect()->back()->with('error', 'Gagal mengunduh report: ' . $e->getMessage());
         }
+    }
+
+    /**
+     * Proxy untuk Memuat Foto Filling Kempu dari Server Production maupun Server Warehouse (arsip lama)
+     */
+    public function photoProxy(Request $request)
+    {
+        $rawInput = trim((string) ($request->input('path') ?: $request->input('url')));
+        if ($rawInput === '') {
+            abort(404);
+        }
+
+        $warehouseBase  = rtrim(preg_replace('#/api/?$#', '', $this->warehouseApi), '/');
+        $productionBase = rtrim($this->productionUrl, '/');
+
+        $isProductionHint = false;
+        $path = $rawInput;
+
+        if (str_starts_with($path, 'production:')) {
+            $isProductionHint = true;
+            $path = substr($path, strlen('production:'));
+        } elseif (filter_var($path, FILTER_VALIDATE_URL)) {
+            $parsed      = parse_url($path);
+            $whParsed    = parse_url($warehouseBase);
+            $prodParsed  = parse_url($productionBase);
+            $inputHost   = strtolower((string) ($parsed['host'] ?? ''));
+            $inputPort   = (int) ($parsed['port'] ?? 80);
+            $whHost      = strtolower((string) ($whParsed['host'] ?? ''));
+            $whPort      = (int) ($whParsed['port'] ?? 80);
+            $prodHost    = strtolower((string) ($prodParsed['host'] ?? ''));
+            $prodPort    = (int) ($prodParsed['port'] ?? 80);
+
+            if (
+                ($inputHost === $prodHost && $inputPort === $prodPort) ||
+                $inputPort === 8095 ||
+                str_contains($inputHost, 'production') ||
+                ($inputHost !== '' && ($inputHost !== $whHost || $inputPort !== $whPort))
+            ) {
+                $isProductionHint = true;
+            }
+
+            $path = $parsed['path'] ?? '';
+        }
+
+        // Sanitasi path traversal
+        if (str_contains($path, '..') || str_contains($path, '\\')) {
+            abort(400);
+        }
+
+        $path = ltrim($path, '/');
+        if (!str_starts_with($path, 'storage/')) {
+            $path = 'storage/' . $path;
+        }
+
+        $candidates = $isProductionHint
+            ? [$productionBase, $warehouseBase]
+            : [$warehouseBase, $productionBase];
+
+        // Deduplikasi candidate base URL yang kosong atau sama
+        $candidates = array_values(array_unique(array_filter($candidates)));
+
+        foreach ($candidates as $baseUrl) {
+            $fullUrl = $baseUrl . '/' . $path;
+            try {
+                $response = Http::timeout(10)->get($fullUrl);
+                if ($response->successful()) {
+                    return response($response->body(), 200, [
+                        'Content-Type'  => $response->header('Content-Type') ?: 'image/jpeg',
+                        'Cache-Control' => 'public, max-age=86400',
+                    ]);
+                }
+            } catch (\Throwable $e) {
+                // lanjut coba fallback base URL berikutnya
+            }
+        }
+
+        abort(404);
     }
 }

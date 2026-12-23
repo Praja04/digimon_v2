@@ -216,6 +216,11 @@
                                                     <option value="Leveling"
                                                         {{ ($draft->disposition ?? $blending->disposition) == 'Leveling' ? 'selected' : '' }}>
                                                         Leveling</option>
+                                                    @if ((int) ($blending->split_ke ?? 1) < 2)
+                                                        <option value="Pisah STK"
+                                                            {{ ($draft->disposition ?? $blending->disposition) == 'Pisah STK' ? 'selected' : '' }}>
+                                                            Pisah STK</option>
+                                                    @endif
                                                 </select>
                                             </div>
                                         @endif
