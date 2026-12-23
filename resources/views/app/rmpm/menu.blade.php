@@ -50,6 +50,7 @@
         <div class="row g-4">
 
             {{-- RAW MATERIAL --}}
+            @if (auth()->user()?->hasAnyPermission(['rm-incoming-input', 'rm-sampling-input', 'rm-sampling-konfirmasi-jam', 'rm-sampling-gross-weight', 'rm-analisis-input', 'rm-analisis-disposisi-field', 'rm-analisis-disposisi-foreman', 'rm-analisis-disposisi-spv', 'rm-analisis-cetak-kode', 'rm-analisis-export', 'rm-master-edit', 'rm-masterdata']))
             <div class="col-xl-6 col-lg-6 col-md-12">
 
                 <div class="card border-0 shadow-sm h-100 overflow-hidden module-card">
@@ -116,8 +117,10 @@
                 </div>
 
             </div>
+            @endif
 
             {{-- PACKAGING MATERIAL --}}
+            @if (auth()->user()?->hasAnyPermission(['pm-incoming-input', 'pm-inner-outer-sampling', 'pm-inner-outer-input', 'pm-inner-outer-export', 'pm-karton-sampling', 'pm-karton-bct', 'pm-karton-berat', 'pm-karton-fisik', 'pm-karton-export', 'pm-pouch-sampling', 'pm-pouch-input', 'pm-pouch-export', 'pm-master-edit', 'pm-masterdata']))
             <div class="col-xl-6 col-lg-6 col-md-12">
 
                 <div class="card border-0 shadow-sm h-100 overflow-hidden module-card">
@@ -184,6 +187,7 @@
                 </div>
 
             </div>
+            @endif
 
         </div>
 
