@@ -278,7 +278,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get(
             '/rmpm/rm',
             [App\Http\Controllers\RMPMController::class, 'rm']
-        )->name('rmpm.rm');
+        )->name('rmpm.rm')->middleware('permission:rm-incoming-input|rm-sampling-input|rm-sampling-konfirmasi-jam|rm-sampling-gross-weight|rm-analisis-input|rm-analisis-disposisi-field|rm-analisis-disposisi-foreman|rm-analisis-disposisi-spv|rm-analisis-cetak-kode|rm-analisis-export|rm-master-edit|rm-masterdata');
 
         Route::middleware(['user-access:Head Of Dapartement,Supervisor'])->group(function () {
             Route::get(
@@ -310,7 +310,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get(
             '/rmpm/pm',
             [App\Http\Controllers\RMPMController::class, 'pm']
-        )->name('rmpm.pm');
+        )->name('rmpm.pm')->middleware('permission:pm-incoming-input|pm-inner-outer-sampling|pm-inner-outer-input|pm-inner-outer-export|pm-karton-sampling|pm-karton-bct|pm-karton-berat|pm-karton-fisik|pm-karton-export|pm-pouch-sampling|pm-pouch-input|pm-pouch-export|pm-master-edit|pm-masterdata');
 
         /*
 |--------------------------------------------------------------------------

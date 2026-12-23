@@ -367,7 +367,7 @@
                     @endif
 
                     {{-- PELARUTAN --}}
-                    @if (in_array($userRole, ['Head Of Dapartement', 'Supervisor', 'Foreman', 'Analis Kimia'], true))
+                    @if (auth()->user()?->hasAnyPermission(['lab-pelarutan-1-detail', 'lab-pelarutan-1-input', 'lab-pelarutan-1-disposisi', 'lab-pelarutan-2-detail', 'lab-pelarutan-2-input', 'lab-pelarutan-2-disposisi', 'lab-pelarutan-laporan']))
                         <li class="nav-item">
                             <a href="{{ route('pelarutan-1.menu') }}"
                                 class="nav-link menu-link {{ request()->routeIs([
@@ -391,10 +391,7 @@
                     @endif
 
                     {{-- BLENDING --}}
-                    @if (in_array(
-                            $userRole,
-                            ['Head Of Dapartement', 'Supervisor', 'Foreman', 'Analis Kimia', 'Analis Mikro', 'Analis Field'],
-                            true))
+                    @if (auth()->user()?->hasAnyPermission(['lab-blending-awal-detail', 'lab-blending-awal-input', 'lab-blending-awal-disposisi', 'lab-blending-adj-detail', 'lab-blending-adj-input', 'lab-blending-adj-disposisi', 'lab-blending-laporan', 'proses-blending-adj-cetak']))
                         <li class="nav-item">
                             <a href="{{ route('analisa.blending-awal.menu') }}"
                                 class="nav-link menu-link {{ request()->routeIs([
@@ -418,10 +415,7 @@
                     @endif
 
                     {{-- MONITORING --}}
-                    @if (in_array(
-                            $userRole,
-                            ['Head Of Dapartement', 'Supervisor', 'Foreman', 'Analis Kimia', 'Analis Field', 'Analis Mikro'],
-                            true))
+                    @if (auth()->user()?->hasAnyPermission(['lab-pasteurisasi-detail', 'lab-pasteurisasi-input', 'lab-pasteurisasi-disposisi', 'lab-pasteurisasi-laporan', 'proses-monitoring-storage-input', 'proses-monitoring-storage-cetak', 'proses-storage-before-use-input']))
                         <li class="nav-item">
                             <a href="{{ route('analisa.monitoring-turun-blending.menu') }}"
                                 class="nav-link menu-link {{ request()->routeIs([
@@ -452,7 +446,9 @@
                                 </span>
                             </a>
                         </li>
+                    @endif
 
+                    @if (in_array($userRole, ['Head Of Dapartement', 'Supervisor', 'Analis Kimia', 'Analis Mikro'], true) || auth()->user()?->hasAnyPermission(['dashboard-retail', 'dashboard-masak']))
                         <li class="nav-item">
                             <a href="{{ route('monitoring-daily-tank.menu') }}"
                                 class="nav-link menu-link {{ request()->routeIs([
@@ -479,10 +475,7 @@
                     @endif
 
                     {{-- SHELF LIFE --}}
-                    @if (in_array(
-                            $userRole,
-                            ['Head Of Dapartement', 'Supervisor', 'Foreman', 'Helper', 'Analis Kimia', 'Analis Mikro'],
-                            true))
+                    @if (in_array($userRole, ['Head Of Dapartement', 'Supervisor', 'Helper', 'Analis Kimia', 'Analis Mikro'], true) || auth()->user()?->hasAnyPermission(['dashboard-shelf-life', 'dashboard-retail', 'dashboard-masak']))
                         <li class="nav-item">
                             <a href="{{ route('shelf-life.index') }}"
                                 class="nav-link menu-link {{ request()->routeIs([
@@ -508,7 +501,7 @@
                     @endif
 
                     {{-- PRESS TEST DATA --}}
-                    @if (in_array($userRole, ['Head Of Dapartement', 'Supervisor', 'Foreman', 'Helper'], true))
+                    @if (in_array($userRole, ['Head Of Dapartement', 'Supervisor', 'Helper'], true) || auth()->user()?->hasAnyPermission(['dashboard-retail', 'dashboard-masak']))
                         <li class="nav-item">
                             <a href="{{ route('press-test-data.index') }}"
                                 class="nav-link menu-link {{ request()->routeIs('press-test-data.index') ? 'active' : '' }}">
@@ -536,7 +529,7 @@
                     @endif
 
                     {{-- SCAN KEMPU --}}
-                    @if (in_array($userRole, ['Head Of Dapartement', 'Supervisor', 'Foreman', 'Helper', 'QC', 'Analis Field'], true))
+                    @if (auth()->user()?->hasPermission('proses-scan-kempu'))
                         <li class="nav-item">
                             <a class="nav-link menu-link {{ $scanKempuActive ? 'active' : '' }}" href="#ScanKempu"
                                 data-bs-toggle="collapse" role="button"
