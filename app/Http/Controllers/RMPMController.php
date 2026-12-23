@@ -152,33 +152,6 @@ class RMPMController extends Controller
                     ';
 
                     if ($isSupervisor) {
-                        $hasAnyDisposisi = !empty($data->disposisi)
-                            || $data->analisaLongTerm->whereNotNull('disposisi')->where('disposisi', '!=', '')->isNotEmpty()
-                            || $data->transaksiAnalisa->whereNotNull('disposisi')->where('disposisi', '!=', '')->isNotEmpty();
-
-                        if ($data->spv_approved_at) {
-                            $approverName = $data->spvApprover?->name ?? 'SPV';
-                            $approvedTime = \Carbon\Carbon::parse($data->spv_approved_at)->format('d/m/Y H:i');
-                            $btn .= '
-                                <span class="badge bg-soft-success text-success me-1 py-1 px-2" title="Diverifikasi oleh ' . htmlspecialchars($approverName, ENT_QUOTES) . ' pada ' . $approvedTime . '">
-                                    <i class="mdi mdi-check-decagram me-1"></i>Approved
-                                </span>
-                            ';
-                        } elseif ($hasAnyDisposisi) {
-                            $btn .= '
-                                <button
-                                    type="button"
-                                    class="btn btn-sm btn-primary me-1 btnApproveSpv"
-                                    data-id="' . $data->id . '"
-                                    data-spb="' . htmlspecialchars($data->no_spb ?? '-', ENT_QUOTES) . '"
-                                    title="Verifikasi & Approve Hasil Disposisi RM"
-                                >
-                                    <i class="mdi mdi-check-decagram"></i>
-                                    Approve
-                                </button>
-                            ';
-                        }
-
                         $btn .= '
                             <button
                                 type="button"
@@ -445,21 +418,43 @@ class RMPMController extends Controller
         }
         $tooltip = !empty($historyLines) ? implode('&#10;', array_map('e', $historyLines)) : '';
 
-        $html = '<div class="d-flex flex-column gap-1" style="min-width:155px;"' . ($tooltip ? ' title="' . $tooltip . '"' : '') . '>';
-        foreach ($stages as $st) {
-            $dispBadge = '<span class="badge ' . $badgeClassFor($st['disposisi']) . '" style="font-size:10.5px;">' . e($st['disposisi']) . '</span>';
+        $html = '<div class="border rounded px-2 py-1 bg-white" style="min-width:185px;"' . ($tooltip ? ' title="' . $tooltip . '"' : '') . '>';
+        $hasFinalStage = false;
+        foreach ($stages as $idx => $st) {
+            if (!$st['is_draft']) {
+                $hasFinalStage = true;
+            }
+            $dispBadge = '<span class="badge ' . $badgeClassFor($st['disposisi']) . '" style="font-size:10px; padding:2px 6px;">' . e($st['disposisi']) . '</span>';
             $draftTag = $st['is_draft'] ? ' <span class="text-muted" style="font-size:10px;">(Draft)</span>' : '';
             $meta = array_filter([$st['by'], $st['at']]);
-            $metaHtml = !empty($meta) ? '<div class="text-muted" style="font-size:10.5px; line-height:1.15;">' . e(implode(' • ', $meta)) . '</div>' : '';
+            $metaStr = !empty($meta) ? ' <span class="text-muted" style="font-size:10px;">(' . e(implode(' • ', $meta)) . ')</span>' : '';
+            $dotColor = $st['is_draft'] ? '#f59e0b' : (str_contains(strtolower((string) $st['disposisi']), 'reject') ? '#dc2626' : '#15803d');
+            $borderTop = $idx > 0 ? ' border-top: 1px dashed #e9ecef; padding-top: 3px; margin-top: 3px;' : '';
 
-            $html .= '<div class="border rounded px-2 py-1 bg-white">'
-                . '<div class="d-flex align-items-center justify-content-between gap-1 flex-wrap">'
-                . '<span class="fw-semibold text-dark" style="font-size:11px;">' . e($st['stage']) . '</span>'
-                . $dispBadge . $draftTag
+            $html .= '<div style="line-height:1.25;' . $borderTop . '">'
+                . '<div class="d-flex align-items-center justify-content-between gap-1">'
+                . '<span class="fw-semibold text-dark text-truncate" style="font-size:11px;"><span style="color:' . $dotColor . '; margin-right:3px;">●</span>' . e($st['stage']) . '</span>'
+                . '<span>' . $dispBadge . $draftTag . '</span>'
                 . '</div>'
-                . $metaHtml
+                . ($metaStr !== '' ? '<div style="padding-left:10px;">' . $metaStr . '</div>' : '')
                 . '</div>';
         }
+
+        if ($item->spv_approved_at) {
+            $approverName = $item->spvApprover?->name ?? 'SPV';
+            $approvedAt = \Carbon\Carbon::parse($item->spv_approved_at)->format('d/m H:i');
+            $html .= '<div class="d-flex align-items-center gap-1 mt-1 pt-1" style="border-top:1px solid #e9ecef; font-size:10.5px;">'
+                . '<i class="mdi mdi-check-decagram text-success"></i>'
+                . '<span class="text-success fw-semibold">Approved</span>'
+                . '<span class="text-muted text-truncate">• ' . e($approverName) . ' • ' . e($approvedAt) . '</span>'
+                . '</div>';
+        } elseif ($hasFinalStage) {
+            $html .= '<div class="d-flex align-items-center gap-1 mt-1 pt-1" style="border-top:1px solid #e9ecef; font-size:10.5px;">'
+                . '<i class="mdi mdi-clock-outline text-warning"></i>'
+                . '<span class="text-warning fw-medium">Menunggu Approval SPV</span>'
+                . '</div>';
+        }
+
         $html .= '</div>';
 
         return $html;
