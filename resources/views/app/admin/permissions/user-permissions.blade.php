@@ -150,11 +150,9 @@ $(function() {
                 $('.role-origin-badge').addClass('d-none');
 
                 (res.role_perm_ids || []).forEach(function(pId) {
-                    const $chk = $(`#uperm_${pId}`);
-                    $chk.prop('checked', true);
-                    $chk.closest('.form-check').find('.role-origin-badge').removeClass('d-none');
+                    $(`#uperm_${pId}`).closest('.form-check').find('.role-origin-badge').removeClass('d-none');
                 });
-                (res.direct_perm_ids || []).forEach(function(pId) {
+                (res.effective_ids || []).forEach(function(pId) {
                     $(`#uperm_${pId}`).prop('checked', true);
                 });
 
@@ -176,17 +174,18 @@ $(function() {
 
     $('#btnSaveUserPerms').on('click', function() {
         const userId = $('#activePermUserId').val();
-        const directIds = $('.user-perm-chk:checked').filter(function() {
-            return $(this).closest('.form-check').find('.role-origin-badge').hasClass('d-none');
-        }).map((_, el) => $(el).val()).get();
+        const checkedIds = $('.user-perm-chk:checked').map((_, el) => $(el).val()).get();
 
-        $.post(`{{ url('/admin/users') }}/${userId}/permissions`, { permission_ids: directIds })
+        $.post(`{{ url('/admin/users') }}/${userId}/permissions`, {
+            _token: "{{ csrf_token() }}",
+            permission_ids: checkedIds
+        })
             .done(function(res) {
                 modal.hide();
                 Swal.fire({ icon: 'success', title: 'Berhasil', text: res.message, timer: 1400, showConfirmButton: false })
                     .then(() => location.reload());
             })
-            .fail(() => Swal.fire('Error', 'Gagal menyimpan permission user.', 'error'));
+            .fail((xhr) => Swal.fire('Error', xhr.responseJSON?.message || 'Gagal menyimpan permission user.', 'error'));
     });
 });
 </script>

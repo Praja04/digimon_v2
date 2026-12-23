@@ -180,11 +180,12 @@ class User extends Authenticatable
 
     public function directPermissions()
     {
-        return $this->belongsToMany(Permission::class, 'rbac_user_permission', 'user_id', 'permission_id');
+        return $this->belongsToMany(Permission::class, 'rbac_user_permission', 'user_id', 'permission_id')
+            ->withPivot('is_revoked');
     }
 
     /**
-     * Gabungan semua nama permission dari Role + Direct User Permission.
+     * Gabungan semua nama permission dari Role + Direct User Permission (dikurangi yang di-revoke).
      *
      * @return \Illuminate\Support\Collection<int, string>
      */
@@ -193,9 +194,15 @@ class User extends Authenticatable
         $rolePerms = $this->rbacRoles()->with('permissions')->get()
             ->flatMap(fn(RbacRole $role) => $role->permissions->pluck('name'));
 
-        $directPerms = $this->directPermissions()->pluck('name');
+        $directRows = $this->directPermissions()->get();
+        $grantedPerms = $directRows->filter(fn($p) => !($p->pivot->is_revoked ?? false))->pluck('name');
+        $revokedPerms = $directRows->filter(fn($p) => (bool) ($p->pivot->is_revoked ?? false))->pluck('name')->all();
 
-        return $rolePerms->merge($directPerms)->unique()->values();
+        return $rolePerms
+            ->merge($grantedPerms)
+            ->unique()
+            ->reject(fn($name) => in_array($name, $revokedPerms, true))
+            ->values();
     }
 
     public function hasPermission(string $permissionName): bool

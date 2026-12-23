@@ -150,23 +150,52 @@ class PermissionController extends Controller
         $user = User::with(['rbacRoles.permissions', 'directPermissions'])->findOrFail($id);
 
         $rolePermIds = $user->rbacRoles->flatMap(fn($r) => $r->permissions->pluck('id'))->unique()->values()->all();
-        $directPermIds = $user->directPermissions->pluck('id')->values()->all();
+        $grantedDirectIds = $user->directPermissions
+            ->filter(fn($p) => !($p->pivot->is_revoked ?? false))
+            ->pluck('id')
+            ->values()
+            ->all();
+        $revokedDirectIds = $user->directPermissions
+            ->filter(fn($p) => (bool) ($p->pivot->is_revoked ?? false))
+            ->pluck('id')
+            ->values()
+            ->all();
+
+        $effectiveIds = array_values(array_diff(
+            array_unique(array_merge($rolePermIds, $grantedDirectIds)),
+            $revokedDirectIds
+        ));
 
         return response()->json([
             'status'           => true,
             'user_name'        => $user->name,
             'user_role_label'  => $user->rbacRoles->pluck('name')->implode(', ') ?: $user->role,
             'role_perm_ids'    => $rolePermIds,
-            'direct_perm_ids'  => $directPermIds,
-            'effective_ids'    => array_values(array_unique(array_merge($rolePermIds, $directPermIds))),
+            'direct_perm_ids'  => $grantedDirectIds,
+            'revoked_perm_ids' => $revokedDirectIds,
+            'effective_ids'    => $effectiveIds,
         ]);
     }
 
     public function syncUserPermissions(Request $request, $id): JsonResponse
     {
-        $user = User::findOrFail($id);
-        $permissionIds = array_filter((array) $request->input('permission_ids', []));
-        $user->directPermissions()->sync($permissionIds);
+        $user = User::with('rbacRoles.permissions')->findOrFail($id);
+        $checkedIds = array_values(array_unique(array_map('intval', array_filter((array) $request->input('permission_ids', [])))));
+        $rolePermIds = $user->rbacRoles->flatMap(fn($r) => $r->permissions->pluck('id'))->map(fn($v) => (int) $v)->unique()->values()->all();
+
+        $syncPayload = [];
+        foreach ($checkedIds as $pid) {
+            if (!in_array($pid, $rolePermIds, true)) {
+                $syncPayload[$pid] = ['is_revoked' => false];
+            }
+        }
+        foreach ($rolePermIds as $rpid) {
+            if (!in_array($rpid, $checkedIds, true)) {
+                $syncPayload[$rpid] = ['is_revoked' => true];
+            }
+        }
+
+        $user->directPermissions()->sync($syncPayload);
 
         return response()->json([
             'status'  => true,
