@@ -587,6 +587,7 @@
         <div class="row g-4 mb-4" id="rmProcessRow">
 
             {{-- INPUT INCOMING --}}
+            @if (auth()->user()?->hasPermission('rm-incoming-input'))
             <div class="col-xl-6 col-lg-6 col-md-6 rm-card-column" id="incomingCardColumn">
                 <div class="card rm-process-card incoming h-100" id="incomingProcessCard">
                     <div class="card-body p-4 d-flex flex-column">
@@ -844,9 +845,10 @@
                     </div>
                 </div>
             </div>
+            @endif
 
             {{-- DATA RAW MATERIAL --}}
-            <div class="col-xl-6 col-lg-6 col-md-6 rm-card-column" id="dataCardColumn">
+            <div class="{{ auth()->user()?->hasPermission('rm-incoming-input') ? 'col-xl-6 col-lg-6 col-md-6' : 'col-12' }} rm-card-column" id="dataCardColumn">
                 <div class="card rm-process-card analysis h-100" id="dataProcessCard">
                     <div class="card-body p-4 d-flex flex-column">
                         <div class="d-flex align-items-start justify-content-between gap-3">

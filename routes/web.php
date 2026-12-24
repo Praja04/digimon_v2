@@ -519,7 +519,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post(
             '/rmpm',
             [App\Http\Controllers\RMPMController::class, 'store']
-        )->name('rmpm.store');
+        )->name('rmpm.store')->middleware('permission:rm-incoming-input');
 
         Route::get(
             '/rmpm/pm/incoming/create',
