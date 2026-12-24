@@ -102,7 +102,7 @@
                 {{-- ===================================================== --}}
                 {{-- DASHBOARD --}}
                 {{-- ===================================================== --}}
-                @if ($showDashboardSection)
+                @if ($showDashboardSection && auth()->user()?->hasAnyPermission(['dashboard-masak', 'dashboard-storage', 'dashboard-rm', 'dashboard-pm', 'dashboard-shelf-life', 'dashboard-retail']))
                     <li class="menu-title">
                         <span data-key="t-menu">
                             Dashboard
@@ -134,6 +134,7 @@
                                 </li>
                                 END HIDE --}}
 
+                                @if (auth()->user()?->hasPermission('dashboard-masak'))
                                 <li class="nav-item">
                                     <a href="{{ route('dashboard.proses-masak-keseluruhan.index') }}"
                                         class="nav-link {{ request()->routeIs('dashboard.proses-masak-keseluruhan.index') ? 'active' : '' }}">
@@ -181,7 +182,9 @@
                                         Monitoring Pasteurisasi
                                     </a>
                                 </li>
+                                @endif
 
+                                @if (auth()->user()?->hasPermission('dashboard-storage'))
                                 <li class="nav-item">
                                     <a href="{{ route('dashboard.monitoring-storage-kimia.index') }}"
                                         class="nav-link {{ request()->routeIs('dashboard.monitoring-storage-kimia.index') ? 'active' : '' }}">
@@ -205,6 +208,7 @@
                                         Monitoring On Going Mikro
                                     </a>
                                 </li>
+                                @endif
 
                                 {{-- RMPM (SUB-COLLAPSE DI DASHBOARD) --}}
                                 @if (auth()->user()?->hasAnyPermission(['dashboard-rm', 'dashboard-pm']))
@@ -244,6 +248,7 @@
                                 </li>
                                 @endif
 
+                                @if (auth()->user()?->hasPermission('dashboard-shelf-life'))
                                 <li class="nav-item">
                                     <a href="{{ route('dashboard.shelf-life.index') }}"
                                         class="nav-link {{ request()->routeIs('dashboard.shelf-life.index') ? 'active' : '' }}">
@@ -251,8 +256,10 @@
                                         Shelf Life
                                     </a>
                                 </li>
+                                @endif
 
                                 {{-- RETAIL FINISH GOOD --}}
+                                @if (auth()->user()?->hasPermission('dashboard-retail'))
                                 <li class="nav-item">
 
                                     <a class="nav-link menu-link {{ $retailFinishGoodActive ? 'active' : '' }}"
@@ -334,6 +341,7 @@
                                     </div>
 
                                 </li>
+                                @endif
 
                             </ul>
                         </div>

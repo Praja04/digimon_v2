@@ -770,6 +770,9 @@
                                 </div>
 
                                 <div class="d-flex align-items-center gap-2 flex-wrap">
+                                    <span id="materialFilterSyncBadge" class="badge bg-primary-subtle text-primary border border-primary-subtle d-none" title="Filter atas sedang memilih bahan tertentu. Ubah Filter Atas ke 'Semua' untuk memilih bebas.">
+                                        <i class="ri-lock-line me-1"></i>Mengikuti Filter Atas
+                                    </span>
                                     <label class="form-label mb-0 small text-muted fw-semibold text-nowrap">Pilih Bahan:</label>
                                     <select class="form-select form-select-sm" id="materialSelectDropdown" style="max-width: 240px;">
                                         <option value="GULA TEBU" selected>GULA TEBU</option>
@@ -1225,7 +1228,23 @@
             // Trigger load data immediately on page load
             loadAllData();
 
+            function syncMaterialControlsWithTopFilter() {
+                const topMat = $('#materialTypeFilter').val();
+                if (topMat && topMat !== 'all') {
+                    currentSelectedMaterial = topMat;
+                    $('#materialSelectDropdown').val(topMat).prop('disabled', true);
+                    $('#materialQuickPills .filter-tab-pill').removeClass('active').prop('disabled', true).css('opacity', '0.55');
+                    $(`#materialQuickPills .filter-tab-pill[data-mat="${topMat}"]`).addClass('active');
+                    $('#materialFilterSyncBadge').removeClass('d-none');
+                } else {
+                    $('#materialSelectDropdown').prop('disabled', false);
+                    $('#materialQuickPills .filter-tab-pill').prop('disabled', false).css('opacity', '1');
+                    $('#materialFilterSyncBadge').addClass('d-none');
+                }
+            }
+
             $('#applyFilter').on('click', function() {
+                syncMaterialControlsWithTopFilter();
                 loadAllData();
             });
 
@@ -1233,6 +1252,7 @@
                 $('#periodFilter').val('all');
                 $('#dateFilter').val(defaultFilterDate);
                 $('#materialTypeFilter').val('all');
+                syncMaterialControlsWithTopFilter();
                 $('#datePickerCol').hide();
                 $('#dateRangePickerCol').hide();
                 $('#dispositionChartFilterGroup button').removeClass('active');
