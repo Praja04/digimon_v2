@@ -34,10 +34,35 @@ class TimbanganRetailMesinController extends Controller
         'Sachet YB 20gr RENCENG (6+1)' => ['min' =>  284.46, 'std' =>  288.96, 'max' =>  302.96, 'tu1' =>  263.76, 'tu2' =>  238.56, 'code' => 'S20G-R(6+1)'],
         'Sachet YB 20gr RENCENG (12+1)' => ['min' =>  268.32, 'std' =>  268.32, 'max' =>  281.32, 'tu1' =>  244.92, 'tu2' =>  221.52, 'code' => 'S20G-R(12+1)'],
         'Pouch BB 430gr'                => ['min' =>  434.50, 'std' =>  439.50, 'max' =>  444.50, 'tu1' =>  426.60, 'tu2' =>  413.70, 'code' => 'P430G'],
+        'Pouch BB 74gr'                 => ['min' =>   75.70, 'std' =>   76.20, 'max' =>   79.70, 'tu1' =>   71.70, 'tu2' =>   67.20, 'code' => 'P74G-BB'],
+        'Pouch YB 74gr'                 => ['min' =>   75.70, 'std' =>   76.20, 'max' =>   79.70, 'tu1' =>   71.70, 'tu2' =>   67.20, 'code' => 'P74G-YB'],
+        'Pouch BB 700gr'                => ['min' =>  705.00, 'std' =>  710.00, 'max' =>  715.00, 'tu1' =>  695.00, 'tu2' =>  680.00, 'code' => 'P700G-BB'],
+        'Pouch YB 685gr'                => ['min' =>  691.00, 'std' =>  696.00, 'max' =>  701.00, 'tu1' =>  681.00, 'tu2' =>  666.00, 'code' => 'P685G'],
+        'Sachet BB 36gr PCS'            => ['min' =>   35.10, 'std' =>   37.10, 'max' =>   38.10, 'tu1' =>   33.86, 'tu2' =>   30.62, 'code' => 'S36G-P'],
+        'Sachet BB 36gr RENCENG (12+1)' => ['min' =>  482.30, 'std' =>  482.30, 'max' =>  495.30, 'tu1' =>  440.18, 'tu2' =>  398.06, 'code' => 'S36G-R(12+1)'],
+        'Sachet YB 18gr PCS'            => ['min' =>   17.14, 'std' =>   18.64, 'max' =>   19.64, 'tu1' =>   17.02, 'tu2' =>   15.40, 'code' => 'S18G-P'],
+        'Sachet YB 18gr RENCENG (12+1)' => ['min' =>  242.32, 'std' =>  242.32, 'max' =>  255.32, 'tu1' =>  221.26, 'tu2' =>  200.20, 'code' => 'S18G-R(12+1)'],
     ];
 
     // ── ALIASES DARI SCALE LOGGER / EXCEL EKSTERNAL ─────────────────────────
     private const VARIANT_ALIASES = [
+        // Pouch 74g
+        'yb p74g' => 'Pouch YB 74gr',
+        'p74g yb' => 'Pouch YB 74gr',
+        'p74g-yb' => 'Pouch YB 74gr',
+        'p74gyb'  => 'Pouch YB 74gr',
+        'pouch yb 74g' => 'Pouch YB 74gr',
+        'pouch yb 74gr' => 'Pouch YB 74gr',
+        'pouch yb 74' => 'Pouch YB 74gr',
+
+        'bb p74g' => 'Pouch BB 74gr',
+        'p74g bb' => 'Pouch BB 74gr',
+        'p74g-bb' => 'Pouch BB 74gr',
+        'p74gbb'  => 'Pouch BB 74gr',
+        'pouch bb 74g' => 'Pouch BB 74gr',
+        'pouch bb 74gr' => 'Pouch BB 74gr',
+        'pouch bb 74' => 'Pouch BB 74gr',
+
         // Pouch 77g
         'yb p77g' => 'Pouch YB 77gr',
         'p77g yb' => 'Pouch YB 77gr',
@@ -91,14 +116,34 @@ class TimbanganRetailMesinController extends Controller
         'pouch 550g' => 'Pouch YB 550gr',
         'pouch 550gr' => 'Pouch YB 550gr',
 
+        // Pouch 685g
+        'yb p685g' => 'Pouch YB 685gr',
+        'p685g yb' => 'Pouch YB 685gr',
+        'p685g'    => 'Pouch YB 685gr',
+        'pouch yb 685g' => 'Pouch YB 685gr',
+        'pouch yb 685gr' => 'Pouch YB 685gr',
+        'pouch 685g' => 'Pouch YB 685gr',
+        'pouch 685gr' => 'Pouch YB 685gr',
+
         // Pouch 700g
         'yb p700g' => 'Pouch YB 700gr',
         'p700g yb' => 'Pouch YB 700gr',
+        'p700g-yb' => 'Pouch YB 700gr',
+        'p700gyb'  => 'Pouch YB 700gr',
         'p700g'    => 'Pouch YB 700gr',
         'pouch yb 700g' => 'Pouch YB 700gr',
         'pouch yb 700gr' => 'Pouch YB 700gr',
+        'pouch yb 700' => 'Pouch YB 700gr',
         'pouch 700g' => 'Pouch YB 700gr',
         'pouch 700gr' => 'Pouch YB 700gr',
+
+        'bb p700g' => 'Pouch BB 700gr',
+        'p700g bb' => 'Pouch BB 700gr',
+        'p700g-bb' => 'Pouch BB 700gr',
+        'p700gbb'  => 'Pouch BB 700gr',
+        'pouch bb 700g' => 'Pouch BB 700gr',
+        'pouch bb 700gr' => 'Pouch BB 700gr',
+        'pouch bb 700' => 'Pouch BB 700gr',
 
         // Pouch 725g
         'bb p725g' => 'Pouch BB 725gr',
@@ -121,6 +166,29 @@ class TimbanganRetailMesinController extends Controller
         'p1kg yb'   => 'Pouch YB 1000gr',
         'p1kg'      => 'Pouch YB 1000gr',
         'pouch 1kg' => 'Pouch YB 1000gr',
+
+        // Sachet 18g
+        'yb s18g pcs'     => 'Sachet YB 18gr PCS',
+        'yb s18g'         => 'Sachet YB 18gr PCS',
+        's18g yb pcs'     => 'Sachet YB 18gr PCS',
+        's18g yb'         => 'Sachet YB 18gr PCS',
+        's18g p'          => 'Sachet YB 18gr PCS',
+        'sachet yb 18g pcs' => 'Sachet YB 18gr PCS',
+        'sachet yb 18gr pcs' => 'Sachet YB 18gr PCS',
+        'sachet yb 18g'   => 'Sachet YB 18gr PCS',
+        'sachet yb 18gr'  => 'Sachet YB 18gr PCS',
+
+        'yb s18g renceng 12 1' => 'Sachet YB 18gr RENCENG (12+1)',
+        'yb s18g 12 1'         => 'Sachet YB 18gr RENCENG (12+1)',
+        's18g r 12 1'          => 'Sachet YB 18gr RENCENG (12+1)',
+        's18g r 12+1'          => 'Sachet YB 18gr RENCENG (12+1)',
+        'sachet yb 18g 12 1'   => 'Sachet YB 18gr RENCENG (12+1)',
+        'sachet yb 18gr renceng 12+1' => 'Sachet YB 18gr RENCENG (12+1)',
+        'yb s18g renceng'      => 'Sachet YB 18gr RENCENG (12+1)',
+        's18g yb renceng'      => 'Sachet YB 18gr RENCENG (12+1)',
+        's18g r'               => 'Sachet YB 18gr RENCENG (12+1)',
+        'sachet yb 18g renceng' => 'Sachet YB 18gr RENCENG (12+1)',
+        'sachet yb 18gr renceng' => 'Sachet YB 18gr RENCENG (12+1)',
 
         // Sachet 20g
         'yb s20g pcs'     => 'Sachet YB 20gr PCS',
@@ -152,6 +220,29 @@ class TimbanganRetailMesinController extends Controller
         's20g r 12+1'          => 'Sachet YB 20gr RENCENG (12+1)',
         'sachet yb 20g 12 1'   => 'Sachet YB 20gr RENCENG (12+1)',
         'sachet yb 20gr renceng 12+1' => 'Sachet YB 20gr RENCENG (12+1)',
+
+        // Sachet 36g
+        'bb s36g pcs'     => 'Sachet BB 36gr PCS',
+        'bb s36g'         => 'Sachet BB 36gr PCS',
+        's36g bb pcs'     => 'Sachet BB 36gr PCS',
+        's36g bb'         => 'Sachet BB 36gr PCS',
+        's36g p'          => 'Sachet BB 36gr PCS',
+        'sachet bb 36g pcs' => 'Sachet BB 36gr PCS',
+        'sachet bb 36gr pcs' => 'Sachet BB 36gr PCS',
+        'sachet bb 36g'   => 'Sachet BB 36gr PCS',
+        'sachet bb 36gr'  => 'Sachet BB 36gr PCS',
+
+        'bb s36g renceng 12 1' => 'Sachet BB 36gr RENCENG (12+1)',
+        'bb s36g 12 1'         => 'Sachet BB 36gr RENCENG (12+1)',
+        's36g r 12 1'          => 'Sachet BB 36gr RENCENG (12+1)',
+        's36g r 12+1'          => 'Sachet BB 36gr RENCENG (12+1)',
+        'sachet bb 36g 12 1'   => 'Sachet BB 36gr RENCENG (12+1)',
+        'sachet bb 36gr renceng 12+1' => 'Sachet BB 36gr RENCENG (12+1)',
+        'bb s36g renceng'      => 'Sachet BB 36gr RENCENG (12+1)',
+        's36g bb renceng'      => 'Sachet BB 36gr RENCENG (12+1)',
+        's36g r'               => 'Sachet BB 36gr RENCENG (12+1)',
+        'sachet bb 36g renceng' => 'Sachet BB 36gr RENCENG (12+1)',
+        'sachet bb 36gr renceng' => 'Sachet BB 36gr RENCENG (12+1)',
 
         // Sachet 40g
         'bb s40g pcs'     => 'Sachet BB 40gr PCS',
@@ -229,17 +320,27 @@ class TimbanganRetailMesinController extends Controller
         // 4. Heuristik cerdas berdasarkan kata kunci (brand, jenis kemasan, gramatur)
         $isBB = str_contains($stripped, 'bb');
         $isYB = str_contains($stripped, 'yb');
-        $isSachet = str_contains($stripped, 'sachet') || str_contains($stripped, 's20') || str_contains($stripped, 's40');
+        $isSachet = str_contains($stripped, 'sachet')
+            || str_contains($stripped, 's18')
+            || str_contains($stripped, 's20')
+            || str_contains($stripped, 's36')
+            || str_contains($stripped, 's40');
         $isRenceng = str_contains($stripped, 'renceng') || str_contains($stripped, 'rencan') || str_contains($stripped, ' r ') || str_ends_with($stripped, ' r');
         $is6plus1 = str_contains($stripped, '6+1') || str_contains($stripped, '6 1');
         $is12plus1 = str_contains($stripped, '12+1') || str_contains($stripped, '12 1');
 
         if ($isSachet) {
+            if (str_contains($stripped, '36')) {
+                return ($is12plus1 || $isRenceng) ? 'Sachet BB 36gr RENCENG (12+1)' : 'Sachet BB 36gr PCS';
+            }
+            if (str_contains($stripped, '18')) {
+                return ($is12plus1 || $isRenceng) ? 'Sachet YB 18gr RENCENG (12+1)' : 'Sachet YB 18gr PCS';
+            }
             if ($is6plus1) {
                 return ($isBB || str_contains($stripped, '40')) ? 'Sachet BB 40gr RENCENG (6+1)' : 'Sachet YB 20gr RENCENG (6+1)';
             }
             if ($is12plus1) {
-                return 'Sachet YB 20gr RENCENG (12+1)';
+                return $isBB ? 'Sachet BB 36gr RENCENG (12+1)' : 'Sachet YB 20gr RENCENG (12+1)';
             }
             if ($isRenceng) {
                 return ($isBB || str_contains($stripped, '40')) ? 'Sachet BB 40gr RENCENG' : 'Sachet YB 20gr RENCENG';
@@ -248,6 +349,9 @@ class TimbanganRetailMesinController extends Controller
         }
 
         // Pouch
+        if (str_contains($stripped, '74')) {
+            return $isBB ? 'Pouch BB 74gr' : 'Pouch YB 74gr';
+        }
         if (str_contains($stripped, '77')) {
             return $isBB ? 'Pouch BB 77gr' : 'Pouch YB 77gr';
         }
@@ -263,8 +367,11 @@ class TimbanganRetailMesinController extends Controller
         if (str_contains($stripped, '550')) {
             return 'Pouch YB 550gr';
         }
+        if (str_contains($stripped, '685')) {
+            return 'Pouch YB 685gr';
+        }
         if (str_contains($stripped, '700')) {
-            return 'Pouch YB 700gr';
+            return $isBB ? 'Pouch BB 700gr' : 'Pouch YB 700gr';
         }
         if (str_contains($stripped, '725')) {
             return 'Pouch BB 725gr';
