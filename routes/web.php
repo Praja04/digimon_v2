@@ -1186,6 +1186,12 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/traceability/data', [ScanKempuController::class, 'traceabilityData'])->name('traceability.data');
         Route::get('/traceability/history/{id}', [ScanKempuController::class, 'traceabilityHistory'])->name('traceability.history');
         Route::get('/traceability/stats', [ScanKempuController::class, 'traceabilityStats'])->name('traceability.stats');
+
+        // Edit Data Kempu (Master, Siklus Reused / PO, Status) - Otorisasi Khusus
+        Route::prefix('edit-data')->name('edit-data.')->middleware(['permission:kempu-edit-data'])->group(function () {
+            Route::get('/{id}', [ScanKempuController::class, 'editDataShow'])->name('show');
+            Route::post('/{id}', [ScanKempuController::class, 'editDataUpdate'])->name('update');
+        });
     });
 
     /*------------------------------------------

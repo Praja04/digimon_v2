@@ -404,4 +404,44 @@ class ScanKempuController extends Controller
 
         abort(404);
     }
+
+    /**
+     * Proxy API: Ambil data Kempu untuk modal Edit Data (Detail Report)
+     */
+    public function editDataShow(Request $request, $id)
+    {
+        try {
+            $response = Http::timeout(10)->acceptJson()->get("{$this->warehouseApi}/kempu/edit-data/" . rawurlencode((string) $id));
+            return response()->json($response->json(), $response->status());
+        } catch (\Throwable $e) {
+            return response()->json([
+                'status'  => false,
+                'message' => 'Gagal mengambil data edit Kempu dari Warehouse: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Proxy API: Simpan perubahan data Kempu (append-only audit trail di Warehouse)
+     */
+    public function editDataUpdate(Request $request, $id)
+    {
+        $user = auth()->user();
+
+        $payload = array_merge($request->except('_token'), [
+            'operator_name'  => $user?->nama_lengkap ?? $user?->username ?? $user?->name ?? 'User',
+            'operator_email' => $user?->email ?? null,
+            'source_portal'  => 'Digimon',
+        ]);
+
+        try {
+            $response = Http::timeout(15)->acceptJson()->post("{$this->warehouseApi}/kempu/edit-data/" . rawurlencode((string) $id), $payload);
+            return response()->json($response->json(), $response->status());
+        } catch (\Throwable $e) {
+            return response()->json([
+                'status'  => false,
+                'message' => 'Gagal menyimpan perubahan data Kempu ke Warehouse: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
 }
