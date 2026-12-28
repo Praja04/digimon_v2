@@ -1187,10 +1187,14 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/traceability/history/{id}', [ScanKempuController::class, 'traceabilityHistory'])->name('traceability.history');
         Route::get('/traceability/stats', [ScanKempuController::class, 'traceabilityStats'])->name('traceability.stats');
 
-        // Edit Data Kempu (Master, Siklus Reused / PO, Status) - Otorisasi Khusus
+        // Edit Data Kempu (Master, Siklus Reused / PO, Status) & Edit Transaksi Scan - Otorisasi Khusus
         Route::prefix('edit-data')->name('edit-data.')->middleware(['permission:kempu-edit-data'])->group(function () {
             Route::get('/{id}', [ScanKempuController::class, 'editDataShow'])->name('show');
             Route::post('/{id}', [ScanKempuController::class, 'editDataUpdate'])->name('update');
+        });
+        Route::prefix('edit-scan')->name('edit-scan.')->middleware(['permission:kempu-edit-data'])->group(function () {
+            Route::get('/{historyId}', [ScanKempuController::class, 'editScanShow'])->name('show');
+            Route::post('/{historyId}', [ScanKempuController::class, 'editScanUpdate'])->name('update');
         });
     });
 
