@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Dashboard\TimbanganRetailController;
 use App\Http\Controllers\HomepageController;
 use App\Http\Controllers\IncomingController;
+use App\Http\Controllers\Maintenance\MtcSipilController;
 use App\Http\Controllers\JenisIncomingController;
 use App\Http\Controllers\JenisMaterialController;
 use App\Http\Controllers\MasterAsalBahanController;
@@ -79,6 +80,46 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/profile/update-password', [App\Http\Controllers\ProfileController::class, 'updatePassword'])->name('profile.updatePassword');
     Route::post('/profile/update-image', [App\Http\Controllers\ProfileController::class, 'updateImage'])->name('profile.updateImage');
     Route::post('/profile/delete-image', [App\Http\Controllers\ProfileController::class, 'deleteImage'])->name('profile.deleteImage');
+
+    //------------------------------------------
+    // Maintenance Sipil (Integrated via Engineering API)
+    //------------------------------------------
+    Route::prefix('maintenance/sipil')->name('mtc.sipil.')->middleware(['permission:mtc-sipil-menu'])->group(function () {
+        Route::middleware(['permission:mtc-sipil-form'])->group(function () {
+            Route::get('/form', [MtcSipilController::class, 'formIndex'])->name('form.index');
+            Route::get('/config', [MtcSipilController::class, 'getConfig'])->name('config');
+            Route::post('/store', [MtcSipilController::class, 'store'])->name('store');
+        });
+
+        Route::middleware(['permission:mtc-sipil-agenda'])->group(function () {
+            Route::get('/agenda', [MtcSipilController::class, 'agendaIndex'])->name('agenda.index');
+            Route::get('/agenda/data', [MtcSipilController::class, 'agendaData'])->name('agenda.data');
+        });
+
+        Route::middleware(['permission:mtc-sipil-data'])->group(function () {
+            Route::get('/data', [MtcSipilController::class, 'dataIndex'])->name('data.index');
+            Route::get('/data/list', [MtcSipilController::class, 'getData'])->name('data.list');
+            Route::get('/download/{id}', [MtcSipilController::class, 'downloadPdf'])->name('download');
+        });
+
+        Route::middleware(['permission:mtc-sipil-data-plus'])->group(function () {
+            Route::post('/update/{id}', [MtcSipilController::class, 'update'])->name('update');
+            Route::delete('/delete/{id}', [MtcSipilController::class, 'destroy'])->name('delete');
+        });
+
+        Route::get('/detail/{id}', [MtcSipilController::class, 'detail'])->name('detail');
+        Route::get('/tracking/{id}', [MtcSipilController::class, 'tracking'])->name('tracking');
+
+        Route::prefix('approval')->name('approval.')->middleware(['permission:mtc-sipil-approval'])->group(function () {
+            Route::get('/', [MtcSipilController::class, 'approvalIndex'])->name('index');
+            Route::get('/list', [MtcSipilController::class, 'approvalData'])->name('list');
+            Route::get('/detail/{id}', [MtcSipilController::class, 'detail'])->name('detail');
+            Route::post('/approve/{id}', [MtcSipilController::class, 'approve'])->name('approve');
+            Route::post('/reject/{id}', [MtcSipilController::class, 'reject'])->name('reject');
+            Route::post('/mass-approve', [MtcSipilController::class, 'massApprove'])->name('mass-approve');
+            Route::post('/mass-reject', [MtcSipilController::class, 'massReject'])->name('mass-reject');
+        });
+    });
 
     /*------------------------------------------
     Dashboard

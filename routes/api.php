@@ -3,6 +3,9 @@
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\TimbanganRetailMesinController;
+use App\Http\Controllers\Maintenance\MtcSipilController;
+
+Route::get('/mtc-sipil/approvers', [MtcSipilController::class, 'apiApprovers']);
 
 // Dashboard - RMPM
 Route::get('/dashboard/rmpm/statistics', [App\Http\Controllers\Api\Dashboard\RMPMController::class, 'getStatistics'])->name('api.dashboard.rmpm.statistics');
