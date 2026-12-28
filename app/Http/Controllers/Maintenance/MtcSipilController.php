@@ -23,13 +23,28 @@ class MtcSipilController extends Controller
     {
         $raw = $rawDept !== null ? $rawDept : (Auth::user()?->departemen ?? '');
         $clean = strtolower(trim((string) $raw));
+        $qcAliases = [
+            'qc',
+            'quality control',
+            'quality_control',
+            'quality-control',
+            'qa',
+            'quality assurance',
+            'qc/qa',
+            'qa/qc',
+        ];
 
-        if ($clean === '' || in_array($clean, ['qc', 'quality control', 'quality_control', 'qa'], true)) {
+        if (
+            $clean === ''
+            || in_array($clean, array_merge($qcAliases, ['it', 'ite']), true)
+            || str_contains($clean, 'quality')
+            || preg_match('/\b(qc|qa)\b/i', $clean)
+        ) {
             return [
                 'source_app' => 'qc',
                 'dept'       => 'qc',
                 'label'      => 'QC',
-                'aliases'    => ['qc', 'quality control', 'quality_control', 'qa'],
+                'aliases'    => $qcAliases,
             ];
         }
 
@@ -227,6 +242,7 @@ class MtcSipilController extends Controller
         }
 
         $ctx = $this->resolveDeptContext();
+        $deptCtx = $this->resolveDeptContext($request->input('departemen'));
         $user = Auth::user();
         $staffUser = User::find($request->input('staff_id'));
         $spvUser = User::find($request->input('supervisor_id'));
@@ -237,7 +253,7 @@ class MtcSipilController extends Controller
             'waktu_selesai'      => $request->input('waktu_selesai'),
             'area'               => $request->input('area'),
             'lokasi'             => $request->input('lokasi'),
-            'departemen'         => $request->input('departemen'),
+            'departemen'         => $deptCtx['label'],
             'catatan'            => $request->input('catatan'),
             'checklists'         => $request->input('checklists'),
             'source_app'         => $ctx['source_app'],
@@ -315,6 +331,7 @@ class MtcSipilController extends Controller
     public function update(Request $request, $id)
     {
         $ctx = $this->resolveDeptContext();
+        $deptCtx = $this->resolveDeptContext($request->input('departemen'));
         $user = Auth::user();
         $payload = $request->only([
             'tanggal',
@@ -326,6 +343,7 @@ class MtcSipilController extends Controller
             'catatan',
             'checklists',
         ]);
+        $payload['departemen'] = $deptCtx['label'];
         $payload['source_app'] = $ctx['source_app'];
         $payload['allow_edit_approved'] = ($user && $user->hasPermission('mtc-sipil-data-plus')) || $this->isSipilAdmin();
 
