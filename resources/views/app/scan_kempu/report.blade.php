@@ -909,14 +909,7 @@
                     </div>
                 </div>
 
-                <div class="modal-footer py-2 d-flex justify-content-between align-items-center">
-                    <div>
-                        @can('permission', 'kempu-edit-data')
-                        <button type="button" class="btn btn-sm btn-warning fw-semibold d-none" id="btnOpenEditFromDetail">
-                            <i class="ri-edit-box-line me-1"></i>Edit Data
-                        </button>
-                        @endcan
-                    </div>
+                <div class="modal-footer py-2">
                     <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Tutup</button>
                 </div>
             </div>
@@ -1529,10 +1522,15 @@
                                 <div class="fw-semibold fs-12 text-body">${escHtml(actor)}</div>
                                 <small class="text-muted text-truncate d-block" style="max-width: 170px;" title="${escHtml(item.notes || '')}">${escHtml(item.notes || '-')}</small>
                             </td>
-                            <td class="text-center">
+                            <td class="text-center text-nowrap">
                                 <button type="button" class="btn btn-sm btn-light border shadow-sm btn-timeline" data-id="${item.id_kempu}" title="Lihat Riwayat Pelacakan">
                                     <i class="ri-history-line me-1"></i> Detail
                                 </button>
+                                @can('permission', 'kempu-edit-data')
+                                <button type="button" class="btn btn-sm btn-warning shadow-sm ms-1" onclick="openKempuEditScanModal(${item.id}, function(){ loadReportData(); })" title="Edit Transaksi Scan">
+                                    <i class="ri-edit-line"></i> Edit
+                                </button>
+                                @endcan
                             </td>
                         </tr>
                     `;
@@ -1630,10 +1628,15 @@
                                 ${item.no_spb ? `<span class="badge bg-light text-muted border me-1">SPB: ${escHtml(item.no_spb)}</span>` : ''}
                                 <small class="text-muted text-truncate d-block" style="max-width: 170px;" title="${escHtml(item.keterangan || '')}">${escHtml(item.keterangan || '-')}</small>
                             </td>
-                            <td class="text-center">
+                            <td class="text-center text-nowrap">
                                 <button type="button" class="btn btn-sm btn-light border shadow-sm btn-timeline" data-id="${item.id_kempu}" title="Lihat Riwayat Pelacakan">
                                     <i class="ri-history-line me-1"></i> Detail
                                 </button>
+                                @can('permission', 'kempu-edit-data')
+                                <button type="button" class="btn btn-sm btn-warning shadow-sm ms-1" onclick="openKempuEditModal('${item.id_kempu}', function(){ loadReportData(); })" title="Edit Data Kempu">
+                                    <i class="ri-edit-box-line"></i> Edit
+                                </button>
+                                @endcan
                             </td>
                         </tr>
                     `;
@@ -1819,7 +1822,6 @@
                     photoGalleryRegistry: {},
                     lightboxList: [],
                     lightboxIndex: 0,
-                    currentKempuId: null,
                 };
 
                 const LOCATION_LABELS = {
@@ -1988,9 +1990,6 @@
                 window.openKempuTraceabilityModal = function(idKempu) {
                     if (!idKempu) return;
 
-                    modalState.currentKempuId = null;
-                    $('#btnOpenEditFromDetail').addClass('d-none');
-
                     $('#modalHistorySubtitle').text('Memuat ID / RFID / PO: ' + idKempu);
                     $('#modalCyclesContainer').html('<div class="text-center py-4 km-text-muted"><i class="ri-loader-4-line ri-spin fs-22 d-block mb-1"></i>Memuat dokumentasi foto siklus...</div>');
                     $('#modalTimelineContainer').html('<div class="text-center py-4 km-text-muted"><i class="ri-loader-4-line ri-spin fs-22 d-block mb-1"></i>Memuat riwayat jejak kempu...</div>');
@@ -2003,9 +2002,6 @@
                             const k = res.kempu;
                             const cycles = res.cycle_fillings || [];
                             const histories = res.histories || [];
-
-                            modalState.currentKempuId = k.id_kempu;
-                            $('#btnOpenEditFromDetail').removeClass('d-none');
 
                             $('#modalHistorySubtitle').text('ID Kempu: ' + k.id_kempu + ' • Update terakhir: ' + k.last_scanned_at);
                             $('#modalKempuId').text(k.id_kempu);
@@ -2188,13 +2184,6 @@
 
                 $(document).on('click', '.btn-timeline, .btn-view-history', function() {
                     window.openKempuTraceabilityModal($(this).data('id'));
-                });
-
-                $(document).on('click', '#btnOpenEditFromDetail', function() {
-                    if (!modalState.currentKempuId || typeof window.openKempuEditModal !== 'function') return;
-                    window.openKempuEditModal(modalState.currentKempuId, function() {
-                        window.openKempuTraceabilityModal(modalState.currentKempuId);
-                    });
                 });
 
                 $(document).on('click', '.btn-open-lightbox', function(e) {

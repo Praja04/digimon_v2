@@ -444,4 +444,44 @@ class ScanKempuController extends Controller
             ], 500);
         }
     }
+
+    /**
+     * Proxy API: Ambil detail transaksi scan untuk modal Edit Transaksi Scan
+     */
+    public function editScanShow(Request $request, $historyId)
+    {
+        try {
+            $response = Http::timeout(10)->acceptJson()->get("{$this->warehouseApi}/kempu/edit-scan/" . (int) $historyId);
+            return response()->json($response->json(), $response->status());
+        } catch (\Throwable $e) {
+            return response()->json([
+                'status'  => false,
+                'message' => 'Gagal mengambil data transaksi scan dari Warehouse: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Proxy API: Simpan perubahan transaksi scan (tanggal/jam, PO, catatan)
+     */
+    public function editScanUpdate(Request $request, $historyId)
+    {
+        $user = auth()->user();
+
+        $payload = array_merge($request->except('_token'), [
+            'operator_name'  => $user?->nama_lengkap ?? $user?->username ?? $user?->name ?? 'User',
+            'operator_email' => $user?->email ?? null,
+            'source_portal'  => 'Digimon',
+        ]);
+
+        try {
+            $response = Http::timeout(15)->acceptJson()->post("{$this->warehouseApi}/kempu/edit-scan/" . (int) $historyId, $payload);
+            return response()->json($response->json(), $response->status());
+        } catch (\Throwable $e) {
+            return response()->json([
+                'status'  => false,
+                'message' => 'Gagal menyimpan perubahan transaksi scan ke Warehouse: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
 }
