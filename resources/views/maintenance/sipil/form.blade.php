@@ -1,8 +1,9 @@
-﻿@extends('layouts.component.main')
+@extends('layouts.component.main')
 
 @section('title', 'Form Inspeksi Sipil (' . ($deptLabel ?? 'QC') . ')')
 
 @section('styles')
+    <link href="{{ asset('assets/libs/flatpickr/flatpickr.min.css') }}" rel="stylesheet" type="text/css" />
     <style>
         .su-card {
             border-radius: 12px;
@@ -265,6 +266,7 @@
 @endsection
 
 @section('scripts')
+    <script src="{{ asset('assets/libs/flatpickr/flatpickr.min.js') }}"></script>
     <script>
         $(document).ready(function() {
             const DEFAULT_DEPT_LABEL = @json($deptLabel ?? 'QC');
