@@ -22,8 +22,10 @@ use App\Models\TransaksiAnalisaRM;
 use App\Models\AnalisaRMSampleDetail;
 use App\Models\AnalisaRMSampleGlassware;
 use App\Services\WarehouseApiService;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Maatwebsite\Excel\Facades\Excel;
 use Milon\Barcode\Facades\DNS2DFacade;
@@ -918,13 +920,13 @@ class RMPMController extends Controller
             ->join('analisa_rm_transaksi', 'analisa_rm_sample_glasswares.transaksi_id', '=', 'analisa_rm_transaksi.id')
             ->where(function ($q) {
                 $q->whereDate('analisa_rm_sample_glasswares.updated_at', today())
-                  ->orWhereDate('analisa_rm_sample_glasswares.created_at', today());
+                    ->orWhereDate('analisa_rm_sample_glasswares.created_at', today());
             })
             ->whereNotNull('analisa_rm_sample_glasswares.no_beaker')
             ->where('analisa_rm_sample_glasswares.no_beaker', '!=', '')
             ->where(function ($q) {
                 $q->whereNotNull('analisa_rm_sample_glasswares.timbang_a')
-                  ->orWhereNotNull('analisa_rm_sample_glasswares.timbang_b');
+                    ->orWhereNotNull('analisa_rm_sample_glasswares.timbang_b');
             })
             ->where('analisa_rm_transaksi.id_identitas', '!=', $id)
             ->select('analisa_rm_sample_glasswares.no_beaker', 'analisa_rm_sample_glasswares.updated_at', 'analisa_rm_sample_glasswares.created_at')
@@ -934,7 +936,7 @@ class RMPMController extends Controller
             ->join('analisa_rm_transaksi', 'analisa_rm_sample_glasswares.transaksi_id', '=', 'analisa_rm_transaksi.id')
             ->where(function ($q) {
                 $q->whereDate('analisa_rm_sample_glasswares.updated_at', today())
-                  ->orWhereDate('analisa_rm_sample_glasswares.created_at', today());
+                    ->orWhereDate('analisa_rm_sample_glasswares.created_at', today());
             })
             ->whereNotNull('analisa_rm_sample_glasswares.no_cawan')
             ->where('analisa_rm_sample_glasswares.no_cawan', '!=', '')
@@ -1240,7 +1242,7 @@ class RMPMController extends Controller
                     'no_plat'                     => $identitas->no_plat,
                     'no_kontainer'                => $identitas->no_kontainer,
                     'tanggal_kedatangan'          => $identitas->tanggal_kedatangan,
-                    'tanggal_kedatangan_formatted'=> $identitas->tanggal_kedatangan
+                    'tanggal_kedatangan_formatted' => $identitas->tanggal_kedatangan
                         ? \Carbon\Carbon::parse($identitas->tanggal_kedatangan)->format('Y-m-d\TH:i')
                         : '',
                     'jenis'                       => $identitas->jenis,
@@ -1461,6 +1463,7 @@ class RMPMController extends Controller
         }
 
         $konfirmasi = KonfirmasiKedatangan::firstOrNew(['id_identitas' => $request->id]);
+        $vmsSync = null;
 
         if ($inputTipe === 'analisa') {
             if (!empty($konfirmasi->waktu_analisa)) {
@@ -1509,12 +1512,24 @@ class RMPMController extends Controller
             $konfirmasi->diterima_by = $user->id;
             $konfirmasi->save();
             $message = 'Konfirmasi Jam Sampling 1 (Awal) berhasil disimpan.';
+
+            $identitas = IdentitasRM::find($request->id);
+            $vmsSync = $this->syncVehicleStartSampling(
+                $identitas,
+                (string) $konfirmasi->waktu_kedatangan,
+                $user?->name
+            );
         }
 
-        return response()->json([
+        $responsePayload = [
             'status' => 'success',
             'message' => $message,
-        ], 200);
+        ];
+        if ($vmsSync !== null) {
+            $responsePayload['vms_sync'] = $vmsSync;
+        }
+
+        return response()->json($responsePayload, 200);
     }
 
     /*
@@ -1782,7 +1797,19 @@ class RMPMController extends Controller
             );
         }
 
-        return response()->json([
+        $vmsSync = null;
+        if (!$isDraft && !$isAutoSave && !$isFieldUser && !empty($disposisi)) {
+            $vmsSync = $this->syncVehicleDisposition(
+                $identitasObj,
+                $disposisi,
+                $request->keterangan ?? null,
+                $group,
+                'long-term',
+                auth()->user()?->name
+            );
+        }
+
+        $responsePayload = [
             'status' => 'success',
             'message' => $isDraft
                 ? 'Data analisa berhasil disimpan sementara (Draft).'
@@ -1793,7 +1820,12 @@ class RMPMController extends Controller
                 'role' => auth()->user()?->role ?? '-',
                 'time' => now()->format('d M Y H:i') . ' WIB',
             ],
-        ], 201);
+        ];
+        if ($vmsSync !== null) {
+            $responsePayload['vms_sync'] = $vmsSync;
+        }
+
+        return response()->json($responsePayload, 201);
     }
 
     /*
@@ -2132,7 +2164,7 @@ class RMPMController extends Controller
                             ->whereNotIn('parameter', $activeParams)
                             ->where(function ($q) {
                                 $q->whereRaw("UPPER(parameter) NOT LIKE '%GROSS%'")
-                                  ->whereRaw("UPPER(parameter) NOT LIKE '%WEIGHT%'");
+                                    ->whereRaw("UPPER(parameter) NOT LIKE '%WEIGHT%'");
                             })
                             ->delete();
                     }
@@ -2145,7 +2177,7 @@ class RMPMController extends Controller
                                 ->where('sampel_ke', $s)
                                 ->where(function ($q) {
                                     $q->whereRaw("UPPER(parameter) LIKE '%GROSS%'")
-                                      ->orWhereRaw("UPPER(parameter) LIKE '%WEIGHT%'");
+                                        ->orWhereRaw("UPPER(parameter) LIKE '%WEIGHT%'");
                                 })
                                 ->whereRaw("UPPER(parameter) NOT LIKE '%BERAT JENIS%'")
                                 ->delete();
@@ -2282,7 +2314,19 @@ class RMPMController extends Controller
 
             DB::commit();
 
-            return response()->json([
+            $vmsSync = null;
+            if (!$isDraft && !$isAutoSave && !$isFieldUser && $statusToSave === 'final' && !empty($effectiveDisposisi)) {
+                $vmsSync = $this->syncVehicleDisposition(
+                    $identitasObj,
+                    $effectiveDisposisi,
+                    $request->keterangan ?? null,
+                    $groupVal,
+                    $kategori,
+                    auth()->user()?->name
+                );
+            }
+
+            $responsePayload = [
                 'status'  => 'success',
                 'message' => $isDraft
                     ? 'Data analisa berhasil disimpan sementara (Draft).'
@@ -2292,7 +2336,12 @@ class RMPMController extends Controller
                     'role' => auth()->user()?->role ?? '-',
                     'time' => now()->format('d M Y H:i') . ' WIB',
                 ],
-            ], 201);
+            ];
+            if ($vmsSync !== null) {
+                $responsePayload['vms_sync'] = $vmsSync;
+            }
+
+            return response()->json($responsePayload, 201);
         } catch (\Exception $e) {
             DB::rollBack();
 
@@ -2428,10 +2477,20 @@ class RMPMController extends Controller
             ]
         );
 
+        $vmsSync = $this->syncVehicleDisposition(
+            $identitasObj,
+            $newDisposisi,
+            $request->keterangan_update ?? $data->keterangan,
+            $newGroup,
+            'long-term',
+            auth()->user()?->name
+        );
+
         return response()->json([
-            'status' => 'success',
-            'message' => 'Disposisi berhasil diperbarui.',
-            'data' => $data,
+            'status'   => 'success',
+            'message'  => 'Disposisi berhasil diperbarui.',
+            'data'     => $data,
+            'vms_sync' => $vmsSync,
         ]);
     }
 
@@ -3201,5 +3260,144 @@ class RMPMController extends Controller
             'count'   => $approvedCount,
             'message' => "Berhasil melakukan Approval Backdate untuk {$approvedCount} data RM.",
         ]);
+    }
+
+    /**
+     * Kirim sinyal mulai proses sampling ke Vehicle Monitoring (Warehouse)
+     * setelah Konfirmasi Jam Sampling 1 (Awal) di RMPM.
+     */
+    private function syncVehicleStartSampling(?IdentitasRM $identitas, ?string $samplingTime, ?string $actorName = null): array
+    {
+        if (!$identitas) {
+            return ['synced' => false, 'status' => 'skipped', 'message' => 'Data identitas RM tidak ditemukan.'];
+        }
+
+        $noSpb = trim((string) ($identitas->no_spb ?? ''));
+        $noPlat = trim((string) ($identitas->no_plat ?? ''));
+
+        if (($noSpb === '' || $noSpb === '-') && $noPlat === '') {
+            return ['synced' => false, 'status' => 'skipped', 'message' => 'No SPB dan No Plat kosong.'];
+        }
+
+        try {
+            $formattedTime = $samplingTime
+                ? Carbon::parse($samplingTime, 'Asia/Jakarta')->format('Y-m-d H:i:s')
+                : now('Asia/Jakarta')->format('Y-m-d H:i:s');
+        } catch (\Throwable $e) {
+            $formattedTime = now('Asia/Jakarta')->format('Y-m-d H:i:s');
+        }
+
+        return app(WarehouseApiService::class)->syncQcStartSampling([
+            'identitas_id'        => $identitas->id,
+            'no_spb'              => $noSpb !== '-' ? $noSpb : null,
+            'no_pol'              => $noPlat !== '' ? $noPlat : null,
+            'jenis_bahan'         => $identitas->jenis ?? null,
+            'start_sampling_time' => $formattedTime,
+            'actor_name'          => $actorName,
+        ]);
+    }
+
+    /**
+     * Kirim sinyal disposisi QC (Release / Reject) ke Vehicle Monitoring (Warehouse)
+     * setelah Simpan Final Analisa / Update Disposisi di RMPM.
+     */
+    private function syncVehicleDisposition(
+        ?IdentitasRM $identitas,
+        ?string $disposisi,
+        ?string $keterangan = null,
+        ?string $group = null,
+        ?string $kategori = null,
+        ?string $actorName = null
+    ): array {
+        if (!$identitas || empty($disposisi)) {
+            return ['synced' => false, 'status' => 'skipped', 'message' => 'Data identitas atau disposisi kosong.'];
+        }
+
+        $noSpb = trim((string) ($identitas->no_spb ?? ''));
+        $noPlat = trim((string) ($identitas->no_plat ?? ''));
+
+        if (($noSpb === '' || $noSpb === '-') && $noPlat === '') {
+            return ['synced' => false, 'status' => 'skipped', 'message' => 'No SPB dan No Plat kosong.'];
+        }
+
+        $normDisp = strtolower(trim($disposisi));
+        $qcStatus = null;
+        if ($normDisp === 'reject') {
+            $qcStatus = 'rejected';
+        } elseif (in_array($normDisp, ['release', 'release bersyarat', 'diterima bersyarat'], true)) {
+            $qcStatus = 'released';
+        }
+
+        if ($qcStatus === null) {
+            return ['synced' => false, 'status' => 'skipped', 'message' => "Disposisi '{$disposisi}' tidak dipetakan ke VMS."];
+        }
+
+        $noteParts = [];
+        if (!empty($group)) {
+            $noteParts[] = "Group: {$group}";
+        }
+        if (!empty($kategori)) {
+            $noteParts[] = 'Kategori: ' . strtoupper($kategori);
+        }
+        if (!empty($keterangan) && trim($keterangan) !== '') {
+            $noteParts[] = trim($keterangan);
+        }
+
+        $actorUser = auth()->user();
+
+        return app(WarehouseApiService::class)->syncQcDisposition([
+            'identitas_id'         => $identitas->id,
+            'no_spb'               => $noSpb !== '-' ? $noSpb : null,
+            'no_pol'               => $noPlat !== '' ? $noPlat : null,
+            'jenis_bahan'          => $identitas->jenis ?? null,
+            'disposisi'            => $disposisi,
+            'qc_status'            => $qcStatus,
+            'finish_sampling_time' => now('Asia/Jakarta')->format('Y-m-d H:i:s'),
+            'notes'                => implode(' | ', $noteParts),
+            'kategori'             => $kategori,
+            'actor_name'           => $actorName ?: $actorUser?->name,
+            'actor_nik'            => $actorUser?->nik,
+            'qc_signature_base64'  => $this->resolveCurrentUserSignatureBase64($actorUser),
+        ]);
+    }
+
+    /**
+     * Ambil tanda tangan user aktif dari user_signatures / signature sebagai data URI base64.
+     */
+    private function resolveCurrentUserSignatureBase64(?\App\Models\User $user): ?string
+    {
+        if (!$user) {
+            return null;
+        }
+
+        try {
+            $user->loadMissing('userSignature');
+            $rawPath = $user->getSignaturePath();
+            if (empty($rawPath)) {
+                return null;
+            }
+
+            $relPath = ltrim(preg_replace('#^storage/#i', '', ltrim((string) $rawPath, '/')), '/');
+            if ($relPath === '' || !Storage::disk('public')->exists($relPath)) {
+                return null;
+            }
+
+            $bytes = Storage::disk('public')->get($relPath);
+            if ($bytes === '' || $bytes === null) {
+                return null;
+            }
+
+            $ext = strtolower(pathinfo($relPath, PATHINFO_EXTENSION));
+            $mime = match ($ext) {
+                'jpg', 'jpeg' => 'jpeg',
+                'webp'        => 'webp',
+                'gif'         => 'gif',
+                default       => 'png',
+            };
+
+            return "data:image/{$mime};base64," . base64_encode($bytes);
+        } catch (\Throwable $e) {
+            return null;
+        }
     }
 }
