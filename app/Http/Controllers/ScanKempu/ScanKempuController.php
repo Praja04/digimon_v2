@@ -13,7 +13,7 @@ class ScanKempuController extends Controller
 
     public function __construct()
     {
-        $this->warehouseApi = env('WAREHOUSE_API_URL', 'http://127.0.0.1:8000/api');
+        $this->warehouseApi = rtrim((string) config('services.warehouse.api_url'), '/');
         $this->productionUrl = rtrim((string) (config('services.production.url') ?: env('PRODUCTION_URL', 'http://10.11.10.130:8095')), '/');
     }
 

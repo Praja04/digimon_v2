@@ -32,7 +32,8 @@ return [
     ],
 
     'warehouse' => [
-        'api_url' => env('WRH_API', 'http://10.11.10.130:8087/api'),
+        'url'     => rtrim(preg_replace('#/api/?$#', '', env('WAREHOUSE_URL', env('WAREHOUSE_API_URL', env('WRH_API', 'http://10.11.10.130:8087')))), '/'),
+        'api_url' => rtrim(preg_replace('#/api/?$#', '', env('WAREHOUSE_URL', env('WAREHOUSE_API_URL', env('WRH_API', 'http://10.11.10.130:8087')))), '/') . '/api',
     ],
 
     'production' => [
