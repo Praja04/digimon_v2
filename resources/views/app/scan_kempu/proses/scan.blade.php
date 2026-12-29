@@ -673,7 +673,7 @@
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 
     <script>
-        const WAREHOUSE_API = "{{ env('WAREHOUSE_API_URL', 'http://127.0.0.1:8000/api') }}";
+        const WAREHOUSE_API = "{{ rtrim((string) config('services.warehouse.api_url'), '/') }}";
         const QC_API_SECRET = "{{ env('QC_API_SECRET') }}";
 
         $(document).ready(function() {

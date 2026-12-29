@@ -32,7 +32,8 @@ return [
     ],
 
     'warehouse' => [
-        'api_url' => env('WRH_API', 'http://10.11.10.130:8087/api'),
+        'url'     => rtrim(preg_replace('#/api/?$#', '', env('WAREHOUSE_URL', env('WAREHOUSE_API_URL', env('WRH_API', 'http://10.11.10.130:8087')))), '/'),
+        'api_url' => rtrim(preg_replace('#/api/?$#', '', env('WAREHOUSE_URL', env('WAREHOUSE_API_URL', env('WRH_API', 'http://10.11.10.130:8087')))), '/') . '/api',
     ],
 
     'production' => [
@@ -45,6 +46,12 @@ return [
 
     'wrm' => [
         'stock_on_hand_url' => env('WRM_STOCK_API_URL', rtrim(env('WRH_API', 'http://10.11.10.130:8087/api'), '/') . '/wrm/stock-on-hand'),
+    ],
+
+    'engineering' => [
+        'url'     => env('ENGINEERING_API_URL', 'http://127.0.0.1:8080'),
+        'api_key' => env('ENGINEERING_MTC_API_KEY', ''),
+        'timeout' => (int) env('ENGINEERING_API_TIMEOUT', 15),
     ],
 
 ];

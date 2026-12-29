@@ -943,6 +943,70 @@
             tu2: 413.70,
             code: "P430G"
         },
+        "Pouch BB 74gr": {
+            min: 75.70,
+            std: 76.20,
+            max: 79.70,
+            tu1: 71.70,
+            tu2: 67.20,
+            code: "P74G-BB"
+        },
+        "Pouch YB 74gr": {
+            min: 75.70,
+            std: 76.20,
+            max: 79.70,
+            tu1: 71.70,
+            tu2: 67.20,
+            code: "P74G-YB"
+        },
+        "Pouch BB 700gr": {
+            min: 705.00,
+            std: 710.00,
+            max: 715.00,
+            tu1: 695.00,
+            tu2: 680.00,
+            code: "P700G-BB"
+        },
+        "Pouch YB 685gr": {
+            min: 691.00,
+            std: 696.00,
+            max: 701.00,
+            tu1: 681.00,
+            tu2: 666.00,
+            code: "P685G"
+        },
+        "Sachet BB 36gr PCS": {
+            min: 35.10,
+            std: 37.10,
+            max: 38.10,
+            tu1: 33.86,
+            tu2: 30.62,
+            code: "S36G-P"
+        },
+        "Sachet BB 36gr RENCENG (12+1)": {
+            min: 482.30,
+            std: 482.30,
+            max: 495.30,
+            tu1: 440.18,
+            tu2: 398.06,
+            code: "S36G-R(12+1)"
+        },
+        "Sachet YB 18gr PCS": {
+            min: 17.14,
+            std: 18.64,
+            max: 19.64,
+            tu1: 17.02,
+            tu2: 15.40,
+            code: "S18G-P"
+        },
+        "Sachet YB 18gr RENCENG (12+1)": {
+            min: 242.32,
+            std: 242.32,
+            max: 255.32,
+            tu1: 221.26,
+            tu2: 200.20,
+            code: "S18G-R(12+1)"
+        },
     };
 
     const VARIANT_MESIN = {
@@ -964,6 +1028,14 @@
         "Sachet YB 20gr RENCENG (6+1)": ["O", "P", "W", "X"],
         "Sachet YB 20gr RENCENG (12+1)": ["O", "P", "W", "X"],
         "Pouch BB 430gr": ["A", "U", "V"],
+        "Pouch BB 74gr": ["C", "L", "AE", "AG", "B", "AF", "AI", "AJ"],
+        "Pouch YB 74gr": ["F", "G", "H", "I", "D", "E", "J", "K", "C", "L", "AE", "AG", "B", "AF", "AI", "AJ"],
+        "Pouch BB 700gr": ["A", "U", "V"],
+        "Pouch YB 685gr": ["A", "U", "V"],
+        "Sachet BB 36gr PCS": ["Q", "R"],
+        "Sachet BB 36gr RENCENG (12+1)": ["Q", "R"],
+        "Sachet YB 18gr PCS": ["O", "P", "W", "X"],
+        "Sachet YB 18gr RENCENG (12+1)": ["O", "P", "W", "X"],
     };
 
     // Reverse map: mesin → variants

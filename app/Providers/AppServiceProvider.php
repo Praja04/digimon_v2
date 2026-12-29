@@ -3,8 +3,10 @@
 namespace App\Providers;
 
 use App\Models\JenisIncoming;
+use App\Models\User;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
@@ -20,6 +22,34 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Paginator::useBootstrapFive();
+
+        Gate::define('permission', function (User $user, string $permissionName) {
+            return $user->hasPermission($permissionName);
+        });
+
+        Gate::define('role', function (User $user, string $roleName) {
+            if (strtolower(trim((string) $user->role)) === strtolower(trim($roleName))) {
+                return true;
+            }
+
+            return $user->rbacRoles()
+                ->where(function ($q) use ($roleName) {
+                    $q->where('slug', $roleName)->orWhere('name', $roleName);
+                })
+                ->exists();
+        });
+
+        Gate::before(function (User $user, string $ability) {
+            if (strtolower(trim((string) $user->role)) === 'admin') {
+                return true;
+            }
+
+            if ($user->hasPermission('super-admin')) {
+                return true;
+            }
+
+            return null;
+        });
 
         $memoizedMenu = null;
 

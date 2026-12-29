@@ -222,7 +222,7 @@ class MonitoringStorageKimiaController extends Controller
                 'drained_at' => now(),
             ]);
 
-            if ($sample->master && $request->has('volume_after')) {
+            if ($sample->master && $request->filled('volume_after')) {
                 $sample->master->update([
                     'volume' => $request->volume_after,
                 ]);

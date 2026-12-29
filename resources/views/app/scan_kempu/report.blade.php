@@ -700,21 +700,17 @@
                                         <tr class="fs-12 text-uppercase text-muted">
                                             <th class="text-center" style="width: 45px;">No</th>
                                             <th class="sortable-th" data-table="history" data-sort="created_at" style="width: 130px;">Waktu Scan <i class="ri-arrow-up-down-line sort-icon"></i></th>
-                                            <th class="sortable-th" data-table="history" data-sort="id_kempu">ID Kempu &amp; RFID <i class="ri-arrow-up-down-line sort-icon"></i></th>
-                                            <th>Klasifikasi QC</th>
-                                            <th class="sortable-th" data-table="history" data-sort="action">Aksi Pemeriksaan <i class="ri-arrow-up-down-line sort-icon"></i></th>
-                                            <th class="sortable-th" data-table="history" data-sort="no_po">No. PO <i class="ri-arrow-up-down-line sort-icon"></i></th>
+                                            <th class="sortable-th" data-table="history" data-sort="id_kempu">Identitas Kempu <i class="ri-arrow-up-down-line sort-icon"></i></th>
+                                            <th class="sortable-th" data-table="history" data-sort="action">Proses QC &amp; Lokasi <i class="ri-arrow-up-down-line sort-icon"></i></th>
                                             <th class="text-center">Foto Filling</th>
-                                            <th>Perpindahan Lokasi</th>
-                                            <th class="text-center sortable-th" data-table="history" data-sort="reused_count">Siklus Reused <i class="ri-arrow-up-down-line sort-icon"></i></th>
-                                            <th class="text-center sortable-th" data-table="history" data-sort="action_result">Hasil <i class="ri-arrow-up-down-line sort-icon"></i></th>
+                                            <th class="text-center sortable-th" data-table="history" data-sort="reused_count">Reused &amp; Hasil <i class="ri-arrow-up-down-line sort-icon"></i></th>
                                             <th>Petugas &amp; Catatan</th>
-                                            <th class="text-center" style="width: 90px;">Aksi</th>
+                                            <th class="text-center" style="width: 145px;">Aksi</th>
                                         </tr>
                                     </thead>
                                     <tbody id="tbodyHistory">
                                         <tr>
-                                            <td colspan="13" class="text-center py-5 text-muted">
+                                            <td colspan="8" class="text-center py-5 text-muted">
                                                 <div class="spinner-border spinner-border-sm text-primary me-2"
                                                     role="status"></div>
                                                 Memuat data riwayat QC...
@@ -740,21 +736,17 @@
                                     <thead class="table-light">
                                         <tr class="fs-12 text-uppercase text-muted">
                                             <th class="text-center" style="width: 45px;">No</th>
-                                            <th class="sortable-th" data-table="current" data-sort="id_kempu">ID Kempu <i class="ri-arrow-up-down-line sort-icon"></i></th>
-                                            <th>RFID</th>
-                                            <th class="sortable-th" data-table="current" data-sort="current_location">Lokasi Fisik <i class="ri-arrow-up-down-line sort-icon"></i></th>
-                                            <th class="sortable-th" data-table="current" data-sort="current_status">Status Saat Ini <i class="ri-arrow-up-down-line sort-icon"></i></th>
-                                            <th class="sortable-th" data-table="current" data-sort="no_po">No. PO Filling <i class="ri-arrow-up-down-line sort-icon"></i></th>
+                                            <th class="sortable-th" data-table="current" data-sort="id_kempu">Identitas Kempu <i class="ri-arrow-up-down-line sort-icon"></i></th>
+                                            <th class="sortable-th" data-table="current" data-sort="current_location">Lokasi &amp; Status <i class="ri-arrow-up-down-line sort-icon"></i></th>
                                             <th class="text-center">Foto Filling</th>
                                             <th class="text-center sortable-th" data-table="current" data-sort="reused_count">Siklus Reused <i class="ri-arrow-up-down-line sort-icon"></i></th>
-                                            <th class="sortable-th" data-table="current" data-sort="last_scanned_at">Terakhir Diperiksa <i class="ri-arrow-up-down-line sort-icon"></i></th>
-                                            <th>Keterangan / SPB</th>
-                                            <th class="text-center" style="width: 90px;">Aksi</th>
+                                            <th class="sortable-th" data-table="current" data-sort="last_scanned_at">Terakhir Diperiksa &amp; Catatan <i class="ri-arrow-up-down-line sort-icon"></i></th>
+                                            <th class="text-center" style="width: 145px;">Aksi</th>
                                         </tr>
                                     </thead>
                                     <tbody id="tbodyCurrent">
                                         <tr>
-                                            <td colspan="11" class="text-center py-5 text-muted">
+                                            <td colspan="7" class="text-center py-5 text-muted">
                                                 <div class="spinner-border spinner-border-sm text-primary me-2"
                                                     role="status"></div>
                                                 Memuat data kempu aktif...
@@ -915,6 +907,7 @@
             </div>
         </div>
     </div>
+    @include('app.scan_kempu.partials.edit_data_modal')
 
     {{-- ===================== MODAL: FULL-SCREEN PHOTO LIGHTBOX ===================== --}}
     <div class="modal fade" id="modalPhotoLightbox" tabindex="-1" aria-hidden="true">
@@ -986,7 +979,7 @@
 
 @section('scripts')
     <script>
-        const WAREHOUSE_API = "{{ env('WAREHOUSE_API_URL', 'http://127.0.0.1:8000/api') }}";
+        const WAREHOUSE_API = "{{ rtrim((string) config('services.warehouse.api_url'), '/') }}";
         const ROUTE_REPORT_DATA = "{{ route('scan-kempu.report.data') }}";
         const ROUTE_REPORT_EXPORT = "{{ route('scan-kempu.report.export') }}";
         const ROUTE_REPORT_STATS = "{{ route('scan-kempu.report.stats') }}";
@@ -1345,6 +1338,10 @@
             }
 
             // AJAX: Load Report Data
+            window.reloadKempuReportTable = function() {
+                loadReportData();
+            };
+
             function loadReportData() {
                 const params = buildQueryParams();
                 const tbody = currentViewMode === 'history' ? $('#tbodyHistory') : $('#tbodyCurrent');
@@ -1501,30 +1498,41 @@
                             <td class="fs-12 text-muted font-monospace">${dt}</td>
                             <td>
                                 <strong class="font-monospace text-primary fs-13 d-block">${item.id_kempu}</strong>
-                                <span class="fs-11 text-muted font-monospace">${item.master_kempu?.rfid || '-'}</span>
+                                <span class="fs-11 text-muted font-monospace d-block">RFID: ${item.master_kempu?.rfid || '-'}</span>
+                                ${noPo && noPo !== '-' ? `<span class="badge bg-primary-subtle text-primary font-monospace fs-11 mt-1">PO: ${escHtml(noPo)}</span>` : ''}
                             </td>
-                            <td>${qcCategoryBadge}</td>
-                            <td><strong class="text-dark fs-12">${item.action || '-'}</strong></td>
-                            <td><span class="font-monospace fw-semibold text-dark fs-12">${noPo}</span></td>
+                            <td>
+                                <div class="d-flex flex-wrap align-items-center gap-1">
+                                    ${qcCategoryBadge}
+                                    <strong class="text-dark fs-12">${item.action || '-'}</strong>
+                                </div>
+                                <div class="fs-11 text-muted mt-1">
+                                    <span>${item.from_location || '-'}</span> &rarr; <strong class="text-dark">${item.to_location || '-'}</strong>
+                                </div>
+                            </td>
                             <td class="text-center">${photosCell}</td>
-                            <td class="fs-12 text-muted">
-                                <span>${item.from_location || '-'}</span> &rarr; <strong class="text-dark">${item.to_location || '-'}</strong>
-                            </td>
-                            <td class="text-center" style="min-width: 90px;">
-                                <span class="fw-bold fs-12">${reused}/21x</span>
+                            <td style="min-width: 130px;">
+                                <div class="d-flex align-items-center justify-content-between gap-2">
+                                    <span class="fw-bold fs-12">${reused}/21x</span>
+                                    ${resultBadge}
+                                </div>
                                 <div class="progress-reused mt-1">
                                     <div class="progress-bar ${reusedColor}" style="width: ${pct}%"></div>
                                 </div>
                             </td>
-                            <td class="text-center">${resultBadge}</td>
                             <td>
                                 <div class="fw-semibold fs-12 text-body">${escHtml(actor)}</div>
                                 <small class="text-muted text-truncate d-block" style="max-width: 170px;" title="${escHtml(item.notes || '')}">${escHtml(item.notes || '-')}</small>
                             </td>
-                            <td class="text-center">
+                            <td class="text-center text-nowrap">
                                 <button type="button" class="btn btn-sm btn-light border shadow-sm btn-timeline" data-id="${item.id_kempu}" title="Lihat Riwayat Pelacakan">
                                     <i class="ri-history-line me-1"></i> Detail
                                 </button>
+                                @can('permission', 'kempu-edit-data')
+                                <button type="button" class="btn btn-sm btn-warning shadow-sm ms-1" onclick="openKempuEditScanModal(${item.id}, window.reloadKempuReportTable)" title="Edit Transaksi Scan">
+                                    <i class="ri-edit-line"></i> Edit
+                                </button>
+                                @endcan
                             </td>
                         </tr>
                     `;
@@ -1547,7 +1555,7 @@
                 if (!items || items.length === 0) {
                     tbody.html(`
                         <tr>
-                            <td colspan="11" class="text-center py-5 text-muted">
+                            <td colspan="7" class="text-center py-5 text-muted">
                                 <i class="ri-inbox-line fs-32 d-block text-muted mb-2"></i>
                                 Tidak ada kempu aktif di lokasi QC saat ini.
                             </td>
@@ -1605,27 +1613,38 @@
                     const row = `
                         <tr>
                             <td class="text-center text-muted fs-12">${startIndex + idx + 1}</td>
-                            <td><strong class="font-monospace text-primary fs-13">${item.id_kempu}</strong></td>
-                            <td class="font-monospace fs-12 text-muted">${item.rfid || '-'}</td>
-                            <td><span class="badge bg-light text-dark border px-2 py-1 fs-12">${loc}</span></td>
-                            <td><span class="badge bg-soft-primary text-primary px-2 py-1 fs-12">${normalizeKempuStatus(status)}</span></td>
-                            <td><span class="font-monospace fw-semibold text-dark fs-12">${noPo}</span></td>
+                            <td>
+                                <strong class="font-monospace text-primary fs-13 d-block">${item.id_kempu}</strong>
+                                <span class="fs-11 text-muted font-monospace d-block">RFID: ${item.rfid || '-'}</span>
+                                <div class="d-flex flex-wrap gap-1 mt-1">
+                                    ${noPo && noPo !== '-' ? `<span class="badge bg-primary-subtle text-primary font-monospace fs-11">PO: ${escHtml(noPo)}</span>` : ''}
+                                    ${item.no_spb ? `<span class="badge bg-light text-muted border fs-11">SPB: ${escHtml(item.no_spb)}</span>` : ''}
+                                </div>
+                            </td>
+                            <td>
+                                <div><span class="badge bg-light text-dark border px-2 py-1 fs-11">${loc}</span></div>
+                                <div class="mt-1"><span class="badge bg-soft-primary text-primary px-2 py-1 fs-11">${normalizeKempuStatus(status)}</span></div>
+                            </td>
                             <td class="text-center">${photosCell}</td>
-                            <td class="text-center" style="min-width: 90px;">
+                            <td class="text-center" style="min-width: 100px;">
                                 <span class="fw-bold fs-12">${reused}/21x</span>
                                 <div class="progress-reused mt-1">
                                     <div class="progress-bar ${reusedColor}" style="width: ${pct}%"></div>
                                 </div>
                             </td>
-                            <td class="fs-12 text-muted font-monospace">${lastScanned}</td>
                             <td class="fs-12 text-muted">
-                                ${item.no_spb ? `<span class="badge bg-light text-muted border me-1">SPB: ${escHtml(item.no_spb)}</span>` : ''}
+                                <div class="font-monospace">${lastScanned}</div>
                                 <small class="text-muted text-truncate d-block" style="max-width: 170px;" title="${escHtml(item.keterangan || '')}">${escHtml(item.keterangan || '-')}</small>
                             </td>
-                            <td class="text-center">
+                            <td class="text-center text-nowrap">
                                 <button type="button" class="btn btn-sm btn-light border shadow-sm btn-timeline" data-id="${item.id_kempu}" title="Lihat Riwayat Pelacakan">
                                     <i class="ri-history-line me-1"></i> Detail
                                 </button>
+                                @can('permission', 'kempu-edit-data')
+                                <button type="button" class="btn btn-sm btn-warning shadow-sm ms-1" onclick="openKempuEditModal('${item.id_kempu}', window.reloadKempuReportTable)" title="Edit Data Kempu">
+                                    <i class="ri-edit-box-line"></i> Edit
+                                </button>
+                                @endcan
                             </td>
                         </tr>
                     `;
@@ -1827,6 +1846,7 @@
                     'SCRAP': 'Scrap / Afkir',
                     'PRODUKSI_FORCE': 'Produksi (Force)',
                     'QC_FORCE': 'QC (Force)',
+                    'DATA_EDIT': 'Edit Data',
                 };
 
                 const LOCATION_DOT_COLORS = {
@@ -1834,6 +1854,7 @@
                     'QC_PROSES': '#f97316', 'WFG': '#10b981', 'WAREHOUSE_PAS': '#8b5cf6',
                     'PAS': '#8b5cf6', 'ENGINEERING_WORKSHOP': '#64748b', 'ENG': '#64748b',
                     'IN_TRANSIT': '#06b6d4', 'SCRAP': '#ef4444', 'PRODUKSI_FORCE': '#ef4444', 'QC_FORCE': '#ef4444',
+                    'DATA_EDIT': '#f59e0b',
                 };
 
                 const STATUS_BADGE_MAP = {
@@ -1927,6 +1948,7 @@
                         'TRANSFERRED': { cls: 'st-pill-transit', icon: 'ri-truck-line', label: 'TRANSFERRED' },
                         'HOLD': { cls: 'st-pill-hold', icon: 'ri-pause-circle-line', label: 'HOLD' },
                         'REPRO': { cls: 'st-pill-repro', icon: 'ri-loop-left-line', label: 'REPRO' },
+                        'UPDATED': { cls: 'st-pill-draft', icon: 'ri-edit-box-line', label: 'UPDATED' },
                         'NOT_OK': { cls: 'st-pill-danger', icon: 'ri-close-circle-line', label: 'NOT OK' },
                         'REJECT': { cls: 'st-pill-danger', icon: 'ri-close-circle-line', label: 'REJECT' },
                         'SCRAPPED': { cls: 'st-pill-danger', icon: 'ri-forbid-line', label: 'SCRAPPED' },
@@ -1939,7 +1961,7 @@
                     if (isForce) return 'bullet-danger';
                     const code = (actionResult || '').toString().toUpperCase().trim();
                     if (['OK', 'RELEASE', 'PASSED', 'SUCCESS', 'RESTORED', 'REPRO_COMPLETED'].includes(code)) return 'bullet-ok';
-                    if (['DRAFT', 'BISA_REPAIR'].includes(code)) return 'bullet-warn';
+                    if (['DRAFT', 'BISA_REPAIR', 'UPDATED'].includes(code)) return 'bullet-warn';
                     if (['HOLD', 'EXPIRED_CUCI'].includes(code)) return 'bullet-hold';
                     if (code === 'REPRO') return 'bullet-repro';
                     if (['TRANSFERRED', 'RECEIVED'].includes(code)) return 'bullet-info';
@@ -2110,6 +2132,29 @@
                                         hPhotosHtml += '</div>';
                                     }
 
+                                    let editDiffHtml = '';
+                                    if (h.edit_changes && h.edit_changes.length) {
+                                        let rowsHtml = '';
+                                        h.edit_changes.forEach(c => {
+                                            rowsHtml += `<tr>
+                                                <td class="py-1 px-2 fw-semibold">${esc(c.label || c.field)}</td>
+                                                <td class="py-1 px-2 text-danger text-decoration-line-through font-monospace">${esc(c.old)}</td>
+                                                <td class="py-1 px-2 text-success fw-semibold font-monospace">${esc(c.new)}</td>
+                                            </tr>`;
+                                        });
+                                        editDiffHtml = `
+                                            <div class="mt-2 p-2 rounded border bg-warning bg-opacity-10">
+                                                ${h.edit_reason ? `<div class="fs-11 mb-1"><strong>Alasan Edit:</strong> ${esc(h.edit_reason)}</div>` : ''}
+                                                <div class="table-responsive">
+                                                    <table class="table table-sm table-bordered mb-0 fs-11 bg-body">
+                                                        <thead><tr class="table-light"><th>Field</th><th>Nilai Lama</th><th>Nilai Baru</th></tr></thead>
+                                                        <tbody>${rowsHtml}</tbody>
+                                                    </table>
+                                                </div>
+                                            </div>
+                                        `;
+                                    }
+
                                     tHtml += `
                                         <div class="km-timeline-item">
                                             <div class="km-timeline-bullet ${getResultBulletClass(h.action_result, h.is_force)}"></div>
@@ -2119,6 +2164,7 @@
                                                         ${renderLocationTag(h.stage)}
                                                         ${renderActionBadge(h.action, h.action_result)}
                                                         ${h.is_force ? '<span class="km-pill km-pill-danger"><i class="ri-shield-flash-line"></i>FORCE</span>' : ''}
+                                                        ${h.is_data_edit ? '<span class="km-pill km-pill-warn"><i class="ri-edit-box-line"></i>EDIT DATA</span>' : ''}
                                                         ${renderActionResultBadge(h.action_result)}
                                                     </div>
                                                     <span class="km-timeline-time"><i class="ri-time-line"></i>${esc(h.created_at)}</span>
@@ -2129,7 +2175,7 @@
                                                     <span class="km-timeline-meta-item"><i class="ri-refresh-line text-success"></i><span>Siklus: <strong class="km-text-strong">${h.reused_count}x</strong></span></span>
                                                     ${h.no_po ? '<span class="km-timeline-meta-item"><i class="ri-shopping-bag-3-line text-warning"></i><span>PO: <strong class="km-text-strong font-monospace">' + esc(h.no_po) + '</strong></span></span>' : ''}
                                                 </div>
-                                                ${h.notes ? '<div class="km-timeline-notes"><i class="ri-sticky-note-line me-1"></i>' + esc(h.notes) + '</div>' : ''}
+                                                ${editDiffHtml || (h.notes ? '<div class="km-timeline-notes"><i class="ri-sticky-note-line me-1"></i>' + esc(h.notes) + '</div>' : '')}
                                                 ${hPhotosHtml}
                                             </div>
                                         </div>
