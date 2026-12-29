@@ -987,7 +987,7 @@
 
 @section('scripts')
     <script>
-        const WAREHOUSE_API = "{{ env('WAREHOUSE_API_URL', 'http://127.0.0.1:8000/api') }}";
+        const WAREHOUSE_API = "{{ rtrim((string) config('services.warehouse.api_url'), '/') }}";
         const ROUTE_REPORT_DATA = "{{ route('scan-kempu.report.data') }}";
         const ROUTE_REPORT_EXPORT = "{{ route('scan-kempu.report.export') }}";
         const ROUTE_REPORT_STATS = "{{ route('scan-kempu.report.stats') }}";
