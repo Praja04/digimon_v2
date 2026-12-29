@@ -198,4 +198,127 @@ class WarehouseApiService
             throw $exception;
         }
     }
+
+    /**
+     * Sinkronisasi mulai proses sampling QC ke Vehicle Monitoring (Warehouse).
+     * Dipicu setelah Konfirmasi Jam Sampling 1 (Awal) di RMPM.
+     *
+     * @param array $payload
+     * @return array
+     */
+    public function syncQcStartSampling(array $payload): array
+    {
+        $url = "{$this->baseUrl}/vehicle/qc/start-sampling";
+
+        try {
+            $response = $this->vmsHttpClient(5)
+                ->acceptJson()
+                ->asJson()
+                ->post($url, $payload);
+
+            $body = $response->json();
+
+            if ($response->successful()) {
+                Log::info('WarehouseApiService: Sinkronisasi mulai sampling QC berhasil.', [
+                    'no_spb' => $payload['no_spb'] ?? null,
+                    'no_pol' => $payload['no_pol'] ?? null,
+                ]);
+
+                return [
+                    'synced'  => true,
+                    'status'  => (string) ($body['status'] ?? 'success'),
+                    'message' => (string) ($body['message'] ?? 'Sinkronisasi mulai sampling QC berhasil.'),
+                    'data'    => $body['data'] ?? null,
+                ];
+            }
+
+            $msg = (string) ($body['message'] ?? ('Server VMS mengembalikan status HTTP ' . $response->status()));
+            Log::warning("WarehouseApiService: Sinkronisasi mulai sampling QC gagal ({$response->status()}): {$msg}", [
+                'no_spb' => $payload['no_spb'] ?? null,
+                'no_pol' => $payload['no_pol'] ?? null,
+            ]);
+
+            return [
+                'synced'  => false,
+                'status'  => (string) ($body['status'] ?? 'error'),
+                'message' => $msg,
+                'data'    => null,
+            ];
+        } catch (\Throwable $e) {
+            Log::warning('WarehouseApiService: Tidak dapat menghubungi VMS untuk syncQcStartSampling: ' . $e->getMessage(), [
+                'no_spb' => $payload['no_spb'] ?? null,
+                'no_pol' => $payload['no_pol'] ?? null,
+            ]);
+
+            return [
+                'synced'  => false,
+                'status'  => 'error',
+                'message' => 'Tidak dapat terhubung ke server VMS: ' . $e->getMessage(),
+                'data'    => null,
+            ];
+        }
+    }
+
+    /**
+     * Sinkronisasi hasil disposisi QC (Release / Reject) ke Vehicle Monitoring (Warehouse).
+     * Dipicu setelah Simpan Final Analisa / Update Disposisi di RMPM.
+     *
+     * @param array $payload
+     * @return array
+     */
+    public function syncQcDisposition(array $payload): array
+    {
+        $url = "{$this->baseUrl}/vehicle/qc/disposition";
+
+        try {
+            $response = $this->vmsHttpClient(5)
+                ->acceptJson()
+                ->asJson()
+                ->post($url, $payload);
+
+            $body = $response->json();
+
+            if ($response->successful()) {
+                Log::info('WarehouseApiService: Sinkronisasi disposisi QC berhasil.', [
+                    'no_spb'    => $payload['no_spb'] ?? null,
+                    'no_pol'    => $payload['no_pol'] ?? null,
+                    'qc_status' => $payload['qc_status'] ?? null,
+                ]);
+
+                return [
+                    'synced'  => true,
+                    'status'  => (string) ($body['status'] ?? 'success'),
+                    'message' => (string) ($body['message'] ?? 'Sinkronisasi disposisi QC berhasil.'),
+                    'data'    => $body['data'] ?? null,
+                ];
+            }
+
+            $msg = (string) ($body['message'] ?? ('Server VMS mengembalikan status HTTP ' . $response->status()));
+            Log::warning("WarehouseApiService: Sinkronisasi disposisi QC gagal ({$response->status()}): {$msg}", [
+                'no_spb'    => $payload['no_spb'] ?? null,
+                'no_pol'    => $payload['no_pol'] ?? null,
+                'qc_status' => $payload['qc_status'] ?? null,
+            ]);
+
+            return [
+                'synced'  => false,
+                'status'  => (string) ($body['status'] ?? 'error'),
+                'message' => $msg,
+                'data'    => null,
+            ];
+        } catch (\Throwable $e) {
+            Log::warning('WarehouseApiService: Tidak dapat menghubungi VMS untuk syncQcDisposition: ' . $e->getMessage(), [
+                'no_spb'    => $payload['no_spb'] ?? null,
+                'no_pol'    => $payload['no_pol'] ?? null,
+                'qc_status' => $payload['qc_status'] ?? null,
+            ]);
+
+            return [
+                'synced'  => false,
+                'status'  => 'error',
+                'message' => 'Tidak dapat terhubung ke server VMS: ' . $e->getMessage(),
+                'data'    => null,
+            ];
+        }
+    }
 }
