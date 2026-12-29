@@ -709,6 +709,12 @@ class DocRmController extends Controller
             'is_gula_tebu'    => $isGulaTebu,
             'has_disposisi'   => $hasDisposisi,
             'spv_approved'    => (bool) $identitas->spv_approved_at,
+            'default_backdate' => (function () use ($identitas) {
+                $ltLatest = $identitas->analisaLongTerm->whereNotNull('disposisi')->where('disposisi', '!=', '')->where('status', '!=', 'draft')->last();
+                $txLatest = $identitas->transaksiAnalisa->whereNotNull('disposisi')->where('disposisi', '!=', '')->where('status', '!=', 'draft')->last();
+                $dt = $ltLatest?->updated_at ?? $txLatest?->updated_at ?? $identitas->updated_at;
+                return $dt ? Carbon::parse($dt)->format('Y-m-d\TH:i') : '';
+            })(),
             'tgl_incoming'    => $identitas->tanggal_kedatangan ? Carbon::parse($identitas->tanggal_kedatangan)->format('d-M-Y') : '-',
             'jam_kedatangan'  => $jamKedatangan,
             'vendor'          => $identitas->supplier ?? '-',

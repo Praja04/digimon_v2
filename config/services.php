@@ -43,4 +43,8 @@ return [
         'master_barang_url' => env('WPM_API_URL', rtrim(env('WRH_API', 'http://10.11.10.130:8087/api'), '/') . '/wpm/master-barang'),
     ],
 
+    'wrm' => [
+        'stock_on_hand_url' => env('WRM_STOCK_API_URL', rtrim(env('WRH_API', 'http://10.11.10.130:8087/api'), '/') . '/wrm/stock-on-hand'),
+    ],
+
 ];

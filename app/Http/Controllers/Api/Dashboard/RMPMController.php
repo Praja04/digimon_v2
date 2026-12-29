@@ -20,6 +20,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 
 class RMPMController extends Controller
 {
@@ -115,16 +116,48 @@ class RMPMController extends Controller
         } elseif ($materialType !== 'all' && $materialType !== '') {
             $upperType = strtoupper(trim($materialType));
             $query->where(function ($q) use ($upperType) {
-                $q->whereRaw('UPPER(TRIM(jenis)) = ?', [$upperType]);
                 if ($upperType === 'GULA KELAPA') {
-                    $q->orWhereRaw('UPPER(TRIM(jenis)) = ?', ['GK']);
+                    $q->whereRaw('UPPER(TRIM(jenis)) IN (?, ?)', ['GULA KELAPA', 'GK']);
+                } elseif ($upperType === 'GULA KELAPA B') {
+                    $q->whereRaw('UPPER(TRIM(jenis)) IN (?, ?)', ['GULA KELAPA B', 'GKB']);
                 } elseif ($upperType === 'GULA TEBU') {
-                    $q->orWhereRaw('UPPER(TRIM(jenis)) = ?', ['GT']);
+                    $q->whereRaw('UPPER(TRIM(jenis)) IN (?, ?)', ['GULA TEBU', 'GT']);
+                } else {
+                    $q->whereRaw('UPPER(TRIM(jenis)) = ?', [$upperType]);
                 }
             });
         }
 
         return $query;
+    }
+
+    /**
+     * Resolve final RM disposition consistently from IdentitasRM, AnalisaLongTerm, or TransaksiAnalisaRM.
+     * Returns: 'release' | 'bersyarat' | 'reject' | 'pending'
+     */
+    private function resolveRmDisposition(IdentitasRM $rm): string
+    {
+        $tx = $rm->transaksiAnalisa->where('status', '!=', 'draft')->sortByDesc('id')->first()
+            ?? $rm->transaksiAnalisa->sortByDesc('id')->first();
+        $lt = $rm->analisaLongTerm->where('status', '!=', 'draft')->sortByDesc('id')->first()
+            ?? $rm->analisaLongTerm->sortByDesc('id')->first();
+
+        $dispRaw = $rm->disposisi ?: ($lt?->disposisi ?: ($tx?->disposisi ?: ''));
+        $dispLower = strtolower(trim((string) $dispRaw));
+
+        if ($dispLower === '') {
+            return 'pending';
+        }
+        if (str_contains($dispLower, 'reject') || str_contains($dispLower, 'tolak')) {
+            return 'reject';
+        }
+        if (str_contains($dispLower, 'bersyarat')) {
+            return 'bersyarat';
+        }
+        if (str_contains($dispLower, 'release') || str_contains($dispLower, 'terima')) {
+            return 'release';
+        }
+        return 'pending';
     }
 
     /**
@@ -189,11 +222,14 @@ class RMPMController extends Controller
         } elseif ($materialType !== 'all' && $materialType !== '') {
             $upperType = strtoupper(trim($materialType));
             $query->where(function ($q) use ($upperType) {
-                $q->whereRaw('UPPER(TRIM(jenis)) = ?', [$upperType]);
                 if ($upperType === 'GULA KELAPA') {
-                    $q->orWhereRaw('UPPER(TRIM(jenis)) = ?', ['GK']);
+                    $q->whereRaw('UPPER(TRIM(jenis)) IN (?, ?)', ['GULA KELAPA', 'GK']);
+                } elseif ($upperType === 'GULA KELAPA B') {
+                    $q->whereRaw('UPPER(TRIM(jenis)) IN (?, ?)', ['GULA KELAPA B', 'GKB']);
                 } elseif ($upperType === 'GULA TEBU') {
-                    $q->orWhereRaw('UPPER(TRIM(jenis)) = ?', ['GT']);
+                    $q->whereRaw('UPPER(TRIM(jenis)) IN (?, ?)', ['GULA TEBU', 'GT']);
+                } else {
+                    $q->whereRaw('UPPER(TRIM(jenis)) = ?', [$upperType]);
                 }
             });
         }
@@ -270,19 +306,15 @@ class RMPMController extends Controller
 
         // RM Dispositions
         if ($rmIds->isNotEmpty()) {
-            $analisaRecords = TransaksiAnalisaRM::whereIn('id_identitas', $rmIds)->get();
-            $groupedById = $analisaRecords->groupBy('id_identitas');
+            $rmRecords = IdentitasRM::with(['transaksiAnalisa', 'analisaLongTerm'])
+                ->whereIn('id', $rmIds)
+                ->get();
 
-            foreach ($rmIds as $id) {
-                $recs = $groupedById->get($id);
-                if (!$recs || $recs->isEmpty()) {
-                    $pendingCount++;
-                    continue;
-                }
-                $disp = strtolower(trim((string) ($recs->first()->disposisi ?? '')));
-                if (in_array($disp, ['release', 'diterima', 'release bersyarat', 'diterima bersyarat'], true)) {
+            foreach ($rmRecords as $rmRec) {
+                $dispStatus = $this->resolveRmDisposition($rmRec);
+                if ($dispStatus === 'release' || $dispStatus === 'bersyarat') {
                     $acceptCount++;
-                } elseif (in_array($disp, ['reject', 'ditolak'], true)) {
+                } elseif ($dispStatus === 'reject') {
                     $rejectCount++;
                 } else {
                     $pendingCount++;
@@ -577,21 +609,21 @@ class RMPMController extends Controller
         $pendingBreakdown = [];
 
         if ($includeRm) {
-            $rmQuery = $this->applyRmFilters(IdentitasRM::query(), $request)->with('transaksiAnalisa');
+            $rmQuery = $this->applyRmFilters(IdentitasRM::query(), $request)->with(['transaksiAnalisa', 'analisaLongTerm']);
             $rmList = $rmQuery->get();
             $totalItems += $rmList->count();
 
             foreach ($rmList as $rm) {
                 $jenisBahan = trim((string) ($rm->jenis ?? 'Raw Material'));
-                $disp = strtolower(trim((string) ($rm->transaksiAnalisa->first()?->disposisi ?? '')));
+                $dispStatus = $this->resolveRmDisposition($rm);
 
-                if (in_array($disp, ['release', 'diterima'], true)) {
+                if ($dispStatus === 'release') {
                     $release++;
                     $releaseBreakdown[$jenisBahan] = ($releaseBreakdown[$jenisBahan] ?? 0) + 1;
-                } elseif (in_array($disp, ['release bersyarat', 'diterima bersyarat'], true)) {
+                } elseif ($dispStatus === 'bersyarat') {
                     $bersyarat++;
                     $bersyaratBreakdown[$jenisBahan] = ($bersyaratBreakdown[$jenisBahan] ?? 0) + 1;
-                } elseif (in_array($disp, ['reject', 'ditolak'], true)) {
+                } elseif ($dispStatus === 'reject') {
                     $reject++;
                     $rejectBreakdown[$jenisBahan] = ($rejectBreakdown[$jenisBahan] ?? 0) + 1;
                 } else {
@@ -667,12 +699,12 @@ class RMPMController extends Controller
         return response()->json([
             'success' => true,
             'data' => [
-                'labels' => ['Release (Diterima)', 'Diterima Bersyarat', 'Reject (Ditolak)', 'Pending / Belum Sampling'],
+                'labels' => ['Release (Diterima)', 'Diterima Bersyarat', 'Reject (Ditolak)', 'Pending / Belum Disposisi'],
                 'values' => [$release, $bersyarat, $reject, $pending],
                 'total' => $totalItems,
                 'disposition_breakdowns' => [
                     'all' => [
-                        'labels' => ['Release (Diterima)', 'Diterima Bersyarat', 'Reject (Ditolak)', 'Pending / Belum Sampling'],
+                        'labels' => ['Release (Diterima)', 'Diterima Bersyarat', 'Reject (Ditolak)', 'Pending / Belum Disposisi'],
                         'values' => [$release, $bersyarat, $reject, $pending],
                         'colors' => ['#10b981', '#f59e0b', '#ef4444', '#3b82f6'],
                         'total' => $totalItems,
@@ -681,7 +713,7 @@ class RMPMController extends Controller
                             ['label' => 'Release (Diterima)', 'val' => $release, 'color' => 'success'],
                             ['label' => 'Diterima Bersyarat', 'val' => $bersyarat, 'color' => 'warning'],
                             ['label' => 'Reject (Ditolak)', 'val' => $reject, 'color' => 'danger'],
-                            ['label' => 'Pending / Belum', 'val' => $pending, 'color' => 'primary']
+                            ['label' => 'Pending / Belum Disposisi', 'val' => $pending, 'color' => 'primary']
                         ]
                     ],
                     'release' => [
@@ -764,6 +796,14 @@ class RMPMController extends Controller
 
             foreach ($rmMaterials as $rm) {
                 $name = trim((string) $rm->jenis);
+                $upperName = strtoupper($name);
+                if (in_array($upperName, ['GULA KELAPA', 'GK'], true)) {
+                    $name = 'GULA KELAPA';
+                } elseif (in_array($upperName, ['GULA KELAPA B', 'GKB'], true)) {
+                    $name = 'GULA KELAPA B';
+                } elseif (in_array($upperName, ['GULA TEBU', 'GT'], true)) {
+                    $name = 'GULA TEBU';
+                }
                 $materialCounts[$name] = ($materialCounts[$name] ?? 0) + $rm->total;
                 $materialVolumes[$name] = ($materialVolumes[$name] ?? 0) + (float) $rm->total_volume;
             }
@@ -872,14 +912,14 @@ class RMPMController extends Controller
                 }
                 $suppliersData[$sup]['total']++;
 
-                $disp = strtolower(trim((string) ($rm->transaksiAnalisa->first()?->disposisi ?? '')));
-                if (in_array($disp, ['release', 'diterima'], true)) {
+                $dispStatus = $this->resolveRmDisposition($rm);
+                if ($dispStatus === 'release') {
                     $suppliersData[$sup]['release']++;
                     $suppliersData[$sup]['accepted']++;
-                } elseif (in_array($disp, ['release bersyarat', 'diterima bersyarat'], true)) {
+                } elseif ($dispStatus === 'bersyarat') {
                     $suppliersData[$sup]['bersyarat']++;
                     $suppliersData[$sup]['accepted']++;
-                } elseif (in_array($disp, ['reject', 'ditolak', 'tolak'], true)) {
+                } elseif ($dispStatus === 'reject') {
                     $suppliersData[$sup]['reject']++;
                 } else {
                     $suppliersData[$sup]['release']++;
@@ -2361,7 +2401,7 @@ class RMPMController extends Controller
     public function getGulaAnalytics(Request $request): JsonResponse
     {
         $query = IdentitasRM::with([
-            'transaksiAnalisa',
+            'transaksiAnalisa.details',
             'analisaGaramGula',
             'analisaShortTerm',
             'analisaLongTerm',
@@ -2370,15 +2410,31 @@ class RMPMController extends Controller
         $this->applyRmFilters($query, $request);
 
         $materialType = strtoupper(trim((string) $request->input('material_type', 'all')));
+        $isGulaMaterial = in_array($materialType, ['ALL', '', 'GULA TEBU', 'GULA KELAPA', 'GULA KELAPA B', 'GK', 'GKB', 'GT'], true);
+        $isGenericMaterial = !$isGulaMaterial;
+
         if ($materialType === 'ALL' || $materialType === '') {
             $query->where(function ($q) {
                 $q->where('jenis', 'LIKE', '%GULA KELAPA%')
                   ->orWhere('jenis', 'LIKE', '%GULA TEBU%')
-                  ->orWhereRaw('UPPER(TRIM(jenis)) IN (?, ?)', ['GK', 'GT']);
+                  ->orWhereRaw('UPPER(TRIM(jenis)) IN (?, ?, ?)', ['GK', 'GKB', 'GT']);
             });
         }
 
         $items = $query->get();
+
+        $availableSuppliers = $items->pluck('supplier')
+            ->map(fn($s) => strtoupper(trim((string) $s)))
+            ->filter(fn($s) => $s !== '' && $s !== '-')
+            ->unique()
+            ->sort()
+            ->values()
+            ->all();
+
+        $supplierFilter = strtoupper(trim((string) $request->input('supplier', 'all')));
+        if ($supplierFilter !== 'ALL' && $supplierFilter !== '') {
+            $items = $items->filter(fn($item) => strtoupper(trim((string) ($item->supplier ?? ''))) === $supplierFilter)->values();
+        }
 
         $totalSpb = $items->count();
         $totalQtyKg = 0.0;
@@ -2413,8 +2469,88 @@ class RMPMController extends Controller
         $dailyBuckets = [];
 
         $isKelapaSelected = str_contains($materialType, 'KELAPA') || $materialType === 'GK';
-        $phMinLabel = $isKelapaSelected ? '5.3' : '5.5';
-        $phMaxLabel = $isKelapaSelected ? '6.5' : '6.7';
+        $defaultPhMin = $isKelapaSelected ? 5.3 : 5.5;
+        $defaultPhMax = $isKelapaSelected ? 6.5 : 6.7;
+        $defaultKotMax = 10.0;
+        $defaultKotUpper = 14.0;
+        $defaultKaMax = 10.0;
+        $stdBrixMin = null;
+        $stdBrixMax = null;
+
+        // No. 6: Tarik batas standar dinamis dari MasterStandarRm sesuai bahan yang dipilih
+        $lookupMatName = ($materialType !== 'ALL' && $materialType !== '') ? $materialType : 'GULA TEBU';
+        $jbMaster = \App\Models\MasterJenisBahan::whereRaw('UPPER(TRIM(nama)) = ?', [$lookupMatName])->first();
+        if (!$jbMaster && $isKelapaSelected) {
+            $jbMaster = \App\Models\MasterJenisBahan::where('nama', 'LIKE', '%KELAPA%')->first();
+        }
+        $stdRows = $jbMaster
+            ? \App\Models\MasterStandarRm::where('status', true)->where('id_jenis_bahan', $jbMaster->id)->get()
+            : collect();
+
+        $stdPhMin = $defaultPhMin;
+        $stdPhMax = $defaultPhMax;
+        $stdKotMax = $defaultKotMax;
+        $stdKotUpper = $defaultKotUpper;
+        $stdKaMax = $defaultKaMax;
+        $genericStandards = [];
+        $genericStandardMap = [];
+
+        foreach ($stdRows as $sr) {
+            $rawParamName = trim((string) ($sr->parameter ?? ''));
+            $pName = strtolower($rawParamName);
+            $minV = is_numeric($sr->min_standar) ? (float) $sr->min_standar : null;
+            $maxV = is_numeric($sr->max_standar) ? (float) $sr->max_standar : null;
+            $uomStr = trim((string) ($sr->uom ?? ''));
+            $targetTxt = trim((string) ($sr->target_text ?? ''));
+
+            if ($rawParamName !== '') {
+                $fmtNum = fn($n) => rtrim(rtrim(number_format((float) $n, 2, '.', ''), '0'), '.');
+                $valLbl = '-';
+                if ($minV !== null && $maxV !== null) {
+                    $valLbl = $fmtNum($minV) . '–' . $fmtNum($maxV);
+                } elseif ($minV !== null) {
+                    $valLbl = '≥ ' . $fmtNum($minV);
+                } elseif ($maxV !== null) {
+                    $valLbl = '≤ ' . $fmtNum($maxV);
+                } elseif ($targetTxt !== '') {
+                    $valLbl = $targetTxt;
+                }
+                if ($uomStr !== '' && $valLbl !== '-') {
+                    $valLbl .= ' ' . $uomStr;
+                }
+                $genericStandards[] = [
+                    'parameter' => $rawParamName,
+                    'label' => $valLbl,
+                ];
+                $genericStandardMap[$pName] = [
+                    'label' => $valLbl,
+                    'min' => $minV,
+                    'max' => $maxV,
+                    'uom' => $uomStr,
+                ];
+            }
+
+            if (str_contains($pName, 'ph')) {
+                if ($minV !== null) $stdPhMin = $minV;
+                if ($maxV !== null) $stdPhMax = $maxV;
+            } elseif (str_contains($pName, 'brix')) {
+                if ($minV !== null) $stdBrixMin = $minV;
+                if ($maxV !== null) $stdBrixMax = $maxV;
+            } elseif (str_contains($pName, 'kotoran')) {
+                if ($maxV !== null) {
+                    $stdKotMax = $maxV;
+                    $stdKotUpper = $maxV + 4.0;
+                }
+            } elseif (str_contains($pName, 'ka') || str_contains($pName, 'kadar air')) {
+                if ($maxV !== null) $stdKaMax = $maxV;
+            }
+        }
+
+        $phMinLabel = rtrim(rtrim(number_format($stdPhMin, 2, '.', ''), '0'), '.');
+        $phMaxLabel = rtrim(rtrim(number_format($stdPhMax, 2, '.', ''), '0'), '.');
+        $kotMaxLabel = rtrim(rtrim(number_format($stdKotMax, 2, '.', ''), '0'), '.');
+        $kotUpperLabel = rtrim(rtrim(number_format($stdKotUpper, 2, '.', ''), '0'), '.');
+        $kaMaxLabel = rtrim(rtrim(number_format($stdKaMax, 2, '.', ''), '0'), '.');
 
         $organoBuckets = $isKelapaSelected
             ? [
@@ -2439,30 +2575,77 @@ class RMPMController extends Controller
             ];
         $totalOrganoSamples = 0;
 
+        $genericParamBuckets = [];
+
         foreach ($items as $item) {
             $qty = (float) ($item->jumlah_kedatangan ?? 0);
             $totalQtyKg += $qty;
 
             $jenisUpper = strtoupper(trim((string) $item->jenis));
             $isKelapa = str_contains($jenisUpper, 'KELAPA') || $jenisUpper === 'GK';
-            $phMin = $isKelapa ? 5.3 : 5.5;
-            $phMax = $isKelapa ? 6.5 : 6.7;
+            $phMin = ($materialType !== 'ALL' && $materialType !== '') ? $stdPhMin : ($isKelapa ? 5.3 : 5.5);
+            $phMax = ($materialType !== 'ALL' && $materialType !== '') ? $stdPhMax : ($isKelapa ? 6.5 : 6.7);
 
             $tx = $item->transaksiAnalisa->where('status', '!=', 'draft')->sortByDesc('id')->first()
                 ?? $item->transaksiAnalisa->sortByDesc('id')->first();
             $lt = $item->analisaLongTerm->where('status', '!=', 'draft')->sortByDesc('id')->first();
 
-            $dispRaw = $item->disposisi ?: ($lt?->disposisi ?: ($tx?->disposisi ?: 'Pending'));
-            $dispLower = strtolower(trim((string) $dispRaw));
-            if (str_contains($dispLower, 'reject')) {
-                $dispLabel = 'Reject';
-            } elseif (str_contains($dispLower, 'bersyarat')) {
-                $dispLabel = 'Release Bersyarat';
-            } elseif (str_contains($dispLower, 'release') || str_contains($dispLower, 'terima')) {
-                $dispLabel = 'Release';
-            } else {
-                $dispLabel = 'Pending';
+            if ($isGenericMaterial) {
+                $txList = $item->transaksiAnalisa->where('status', '!=', 'draft');
+                if ($txList->isEmpty()) {
+                    $txList = $item->transaksiAnalisa;
+                }
+                $spbParamVals = [];
+                foreach ($txList as $tRec) {
+                    foreach ($tRec->details ?? [] as $det) {
+                        $rawParam = trim((string) ($det->parameter ?? ''));
+                        if ($rawParam === '' || !is_numeric($det->nilai)) {
+                            continue;
+                        }
+                        $pKey = strtolower($rawParam);
+                        if (!isset($genericParamBuckets[$pKey])) {
+                            $genericParamBuckets[$pKey] = [
+                                'parameter' => $rawParam,
+                                'uom' => trim((string) ($det->uom ?? '')),
+                                'spb_avgs' => [],
+                                'sample_count' => 0,
+                                'out_of_spec_count' => 0,
+                            ];
+                        }
+                        $valNum = (float) $det->nilai;
+                        $spbParamVals[$pKey][] = $valNum;
+                        $genericParamBuckets[$pKey]['sample_count']++;
+
+                        $stdInfo = $genericStandardMap[$pKey] ?? null;
+                        $minCheck = $stdInfo['min'] ?? $det->min_standar;
+                        $maxCheck = $stdInfo['max'] ?? $det->max_standar;
+                        $isOut = false;
+                        if ($det->is_sesuai === false) {
+                            $isOut = true;
+                        } elseif (is_numeric($minCheck) && $valNum < (float) $minCheck) {
+                            $isOut = true;
+                        } elseif (is_numeric($maxCheck) && $valNum > (float) $maxCheck) {
+                            $isOut = true;
+                        }
+                        if ($isOut) {
+                            $genericParamBuckets[$pKey]['out_of_spec_count']++;
+                        }
+                    }
+                }
+                foreach ($spbParamVals as $pKey => $vals) {
+                    if (!empty($vals)) {
+                        $genericParamBuckets[$pKey]['spb_avgs'][] = round(array_sum($vals) / count($vals), 2);
+                    }
+                }
             }
+
+            $dispStatus = $this->resolveRmDisposition($item);
+            $dispLabel = match ($dispStatus) {
+                'reject' => 'Reject',
+                'bersyarat' => 'Release Bersyarat',
+                'release' => 'Release',
+                default => 'Pending',
+            };
             $dispQtyKey = $dispLabel;
             $disposisiQty[$dispQtyKey] = ($disposisiQty[$dispQtyKey] ?? 0) + $qty;
 
@@ -2549,28 +2732,28 @@ class RMPMController extends Controller
                     $v = (float) $s->kotoran;
                     $kotVals[] = $v;
                     $totalSampleKot++;
-                    if ($v >= 10 && $v <= 14) {
+                    if ($v >= $stdKotMax && $v <= $stdKotUpper) {
                         $kot10to14Count++;
                         $kot1014Vals[] = $v;
                     }
-                    if ($v > 14) {
+                    if ($v > $stdKotUpper) {
                         $kotOver14Count++;
                         $kotOver14Vals[] = $v;
                     }
                     if ($dateKey) {
                         $dailyBuckets[$dateKey]['kot_total']++;
-                        if ($v >= 10 && $v <= 14) $dailyBuckets[$dateKey]['kot_10_14']++;
-                        if ($v > 14) $dailyBuckets[$dateKey]['kot_over14']++;
+                        if ($v >= $stdKotMax && $v <= $stdKotUpper) $dailyBuckets[$dateKey]['kot_10_14']++;
+                        if ($v > $stdKotUpper) $dailyBuckets[$dateKey]['kot_over14']++;
                     }
                 }
                 if (is_numeric($s->ka)) {
                     $v = (float) $s->ka;
                     $kaVals[] = $v;
                     $totalSampleKa++;
-                    if ($v > 10) $kaOverCount++;
+                    if ($v > $stdKaMax) $kaOverCount++;
                     if ($dateKey) {
                         $dailyBuckets[$dateKey]['ka_total']++;
-                        if ($v > 10) $dailyBuckets[$dateKey]['ka_over']++;
+                        if ($v > $stdKaMax) $dailyBuckets[$dateKey]['ka_over']++;
                     }
                 }
 
@@ -2640,14 +2823,51 @@ class RMPMController extends Controller
             $overTimeSeries['ka_over'][] = $b['ka_total'] > 0 ? round(($b['ka_over'] / $b['ka_total']) * 100, 1) : 0;
         }
 
+        $genericHistograms = [];
+        if ($isGenericMaterial) {
+            foreach ($genericParamBuckets as $pKey => $b) {
+                $avgs = $b['spb_avgs'];
+                $stdInfo = $genericStandardMap[$pKey] ?? null;
+                $genericHistograms[] = [
+                    'parameter' => $b['parameter'],
+                    'uom' => $b['uom'] ?: ($stdInfo['uom'] ?? ''),
+                    'standard_label' => $stdInfo['label'] ?? '-',
+                    'avg' => count($avgs) > 0 ? round(array_sum($avgs) / count($avgs), 2) : null,
+                    'min' => count($avgs) > 0 ? min($avgs) : null,
+                    'max' => count($avgs) > 0 ? max($avgs) : null,
+                    'sample_count' => $b['sample_count'],
+                    'spb_count' => count($avgs),
+                    'out_of_spec_pct' => $b['sample_count'] > 0 ? round(($b['out_of_spec_count'] / $b['sample_count']) * 100, 1) : 0,
+                    'histogram' => $this->buildHistogramBins($avgs, 5, 2),
+                ];
+            }
+        }
+
         return response()->json([
             'success' => true,
             'data' => [
                 'is_kelapa' => $isKelapaSelected,
+                'is_generic_material' => $isGenericMaterial,
+                'generic_standards' => $genericStandards,
+                'generic_histograms' => $genericHistograms,
                 'total_spb' => $totalSpb,
                 'total_qty_kg' => round($totalQtyKg, 2),
                 'ph_min_label' => $phMinLabel,
                 'ph_max_label' => $phMaxLabel,
+                'standards' => [
+                    'ph_min' => $stdPhMin,
+                    'ph_max' => $stdPhMax,
+                    'brix_min' => $stdBrixMin,
+                    'brix_max' => $stdBrixMax,
+                    'kotoran_max' => $stdKotMax,
+                    'kotoran_upper' => $stdKotUpper,
+                    'ka_max' => $stdKaMax,
+                    'ph_min_label' => $phMinLabel,
+                    'ph_max_label' => $phMaxLabel,
+                    'kot_max_label' => $kotMaxLabel,
+                    'kot_upper_label' => $kotUpperLabel,
+                    'ka_max_label' => $kaMaxLabel,
+                ],
                 'supplier_breakdown' => [
                     'labels' => array_keys($topSuppliers),
                     'release' => array_values(array_map(fn($s) => round($s['release'], 2), $topSuppliers)),
@@ -2671,6 +2891,12 @@ class RMPMController extends Controller
                     'kot_over14' => $this->buildHistogramBins($kotOver14Vals, 5, 2),
                     'ka' => $this->buildHistogramBins($avgKaList, 5, 2),
                 ],
+                'hist_avgs' => [
+                    'ph' => count($avgPhList) > 0 ? round(array_sum($avgPhList) / count($avgPhList), 2) : null,
+                    'brix' => count($avgBrixList) > 0 ? round(array_sum($avgBrixList) / count($avgBrixList), 2) : null,
+                    'kotoran' => count($avgKotList) > 0 ? round(array_sum($avgKotList) / count($avgKotList), 2) : null,
+                    'ka' => count($avgKaList) > 0 ? round(array_sum($avgKaList) / count($avgKaList), 2) : null,
+                ],
                 'sample_rates' => [
                     'ph_under_pct' => $totalSamplePh > 0 ? round(($phUnderCount / $totalSamplePh) * 100, 1) : 0,
                     'ph_over_pct' => $totalSamplePh > 0 ? round(($phOverCount / $totalSamplePh) * 100, 1) : 0,
@@ -2684,8 +2910,68 @@ class RMPMController extends Controller
                     'series' => $overTimeSeries,
                 ],
                 'organoleptik' => $organoPct,
+                'suppliers'    => $availableSuppliers,
+                'wrm_stock'    => $this->fetchWrmStockOnHand($materialType),
             ],
         ]);
+    }
+
+    /**
+     * Ambil data Stock On Hand WRM dari API WRM dan filter sesuai bahan aktif.
+     */
+    private function fetchWrmStockOnHand(string $materialType): array
+    {
+        $url = config('services.wrm.stock_on_hand_url');
+        if (!$url) {
+            return ['available' => false, 'rows' => [], 'total_qty' => 0];
+        }
+
+        try {
+            $resp = Http::timeout(4)->acceptJson()->get($url);
+            if (!$resp->successful()) {
+                return ['available' => false, 'rows' => [], 'total_qty' => 0];
+            }
+
+            $json = $resp->json();
+            $rawRows = is_array($json['data'] ?? null) ? $json['data'] : [];
+            $grouped = [];
+
+            foreach ($rawRows as $r) {
+                $nama = strtoupper(trim((string) ($r['nama'] ?? '')));
+                $grp = trim((string) ($r['group'] ?? '-')) ?: '-';
+                $qty = (float) ($r['qty'] ?? 0);
+
+                $match = match (true) {
+                    in_array($materialType, ['GULA TEBU', 'GT'], true) => $nama === 'GULA TEBU',
+                    in_array($materialType, ['GULA KELAPA', 'GK'], true) => $nama === 'GULA KELAPA',
+                    in_array($materialType, ['GULA KELAPA B', 'GKB'], true) => in_array($nama, ['GULA KELAPA GRADE B', 'GULA KELAPA B'], true),
+                    $materialType === 'ALL' || $materialType === '' => str_contains($nama, 'GULA KELAPA') || str_contains($nama, 'GULA TEBU'),
+                    default => $nama !== '' && ($nama === $materialType || str_contains($nama, $materialType) || str_contains($materialType, $nama)),
+                };
+
+                if (!$match) {
+                    continue;
+                }
+
+                $grouped[$grp] = ($grouped[$grp] ?? 0) + $qty;
+            }
+
+            ksort($grouped);
+            $rows = [];
+            $totalQty = 0.0;
+            foreach ($grouped as $grp => $qty) {
+                $rows[] = ['group' => $grp, 'qty' => round($qty, 2)];
+                $totalQty += $qty;
+            }
+
+            return [
+                'available' => true,
+                'rows' => $rows,
+                'total_qty' => round($totalQty, 2),
+            ];
+        } catch (\Throwable $e) {
+            return ['available' => false, 'rows' => [], 'total_qty' => 0];
+        }
     }
 
     private function buildHistogramBins(array $values, int $binCount = 5, int $decimals = 2): array

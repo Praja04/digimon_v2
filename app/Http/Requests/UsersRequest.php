@@ -56,6 +56,11 @@ class UsersRequest extends FormRequest
                 'max:150',
             ],
 
+            'is_active' => [
+                'nullable',
+                'boolean',
+            ],
+
             'email' => [
                 'required',
                 'email',

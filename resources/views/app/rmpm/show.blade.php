@@ -39,6 +39,7 @@ $isQcField = $authUser?->isQcFieldRm() ?? false;
 $isAnalisField = $isQcField;
 $isAnalisLab = (!$isQcField && in_array($userRoleNorm, ['analis rm', 'analis kimia', 'analis mikro', 'foreman'], true))
     || (!$isSupervisor && $authUser?->hasPermission('rm-analisis-konfirmasi-jam'));
+$canSamplingInput = $authUser?->hasPermission('rm-sampling-input') ?? false;
 @endphp
 <div class="page-content">
     <div class="container-fluid">
@@ -70,10 +71,12 @@ $isAnalisLab = (!$isQcField && in_array($userRoleNorm, ['analis rm', 'analis kim
                             </a>
 
                             <div class="d-flex flex-wrap gap-2">
+                                @if ($canSamplingInput)
                                 <button type="button" class="btn btn-success" data-bs-toggle="modal"
                                     data-bs-target="#samplingModal">
                                     <i class="ri-add-line align-bottom me-1"></i> Sampling
                                 </button>
+                                @endif
 
                                 {{-- Tombol Konfirmasi Berdasarkan Otoritas Role (Terpisah 1 & ke-2 Opsional) --}}
                                 @if (($isQcField || $isSupervisor) && empty($konfirmasi?->waktu_kedatangan))
@@ -377,7 +380,7 @@ $isAnalisLab = (!$isQcField && in_array($userRoleNorm, ['analis rm', 'analis kim
                             <div class="card shadow-sm">
                                 <div class="card-header bg-light d-flex justify-content-between align-items-center">
                                     <h5 class="mb-0 fw-semibold text-muted">Sample Kondisi Mobil</h5>
-                                    @if ($data_mobil && in_array(auth()->user()->role, ['Head Of Dapartement', 'Supervisor', 'Foreman'], true))
+                                    @if ($data_mobil && $canSamplingInput)
                                     <button class="btn btn-primary" data-bs-toggle="modal"
                                         data-bs-target="#editModalMobil">
                                         <i class="ri-edit-box-line me-1"></i>Update
@@ -442,7 +445,7 @@ $isAnalisLab = (!$isQcField && in_array($userRoleNorm, ['analis rm', 'analis kim
                             <div class="card shadow-sm">
                                 <div class="card-header bg-light d-flex justify-content-between align-items-center">
                                     <h5 class="mb-0 fw-semibold text-muted">Dokumen Pendukung</h5>
-                                    @if ($data_dokumen && in_array(auth()->user()->role, ['Head Of Dapartement', 'Supervisor', 'Foreman'], true))
+                                    @if ($data_dokumen && $canSamplingInput)
                                     <button class="btn btn-primary" data-bs-toggle="modal"
                                         data-bs-target="#editModalDokumen">
                                         <i class="ri-edit-box-line me-1"></i>Update
@@ -490,7 +493,7 @@ $isAnalisLab = (!$isQcField && in_array($userRoleNorm, ['analis rm', 'analis kim
                             <div class="card shadow-sm">
                                 <div class="card-header bg-light d-flex justify-content-between align-items-center">
                                     <h5 class="mb-0 fw-semibold text-muted">Sample Fisik Kemasan</h5>
-                                    @if ($data_kemasan && in_array(auth()->user()->role, ['Head Of Dapartement', 'Supervisor', 'Foreman'], true))
+                                    @if ($data_kemasan && $canSamplingInput)
                                     <button class="btn btn-primary" data-bs-toggle="modal"
                                         data-bs-target="#editModalKemasan">
                                         <i class="ri-edit-box-line me-1"></i>Update
@@ -599,7 +602,7 @@ $isAnalisLab = (!$isQcField && in_array($userRoleNorm, ['analis rm', 'analis kim
                             <div class="card shadow-sm">
                                 <div class="card-header bg-light d-flex justify-content-between align-items-center">
                                     <h5 class="mb-0 fw-semibold text-muted">Sample Fisik Raw</h5>
-                                    @if ($data_raw && in_array(auth()->user()->role, ['Head Of Dapartement', 'Supervisor', 'Foreman'], true))
+                                    @if ($data_raw && $canSamplingInput)
                                     <button class="btn btn-primary" data-bs-toggle="modal"
                                         data-bs-target="#editModalRaw">
                                         <i class="ri-edit-box-line me-1"></i>Update

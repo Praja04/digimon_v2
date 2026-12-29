@@ -33,6 +33,7 @@ class UsersController extends Controller
                         'role' => $user->role,
                         'departemen' => $user->departemen,
                         'bagian' => $user->bagian,
+                        'is_active' => (bool) ($user->is_active ?? true),
                         'photo' => $this->getUserPhotoUrl($user),
                     ];
                 });
@@ -55,6 +56,12 @@ class UsersController extends Controller
                 })
                 ->editColumn('bagian', function (User $user): string {
                     return $user->bagian ? e($user->bagian) : '-';
+                })
+                ->addColumn('status', function (User $user): string {
+                    $isActive = (bool) ($user->is_active ?? true);
+                    $cls = $isActive ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger';
+                    $lbl = $isActive ? 'Aktif' : 'Tidak Aktif';
+                    return '<button type="button" class="btn btn-sm badge ' . $cls . ' border-0 btn-toggle-user-status" data-id="' . $user->id . '" title="Klik untuk ubah status">' . $lbl . '</button>';
                 })
 
                 /*
@@ -116,6 +123,7 @@ class UsersController extends Controller
 
                 ->rawColumns([
                     'photo',
+                    'status',
                     'action',
                 ])
 
@@ -144,6 +152,7 @@ class UsersController extends Controller
                     'role' => $user->role,
                     'departemen' => $user->departemen,
                     'bagian' => $user->bagian,
+                    'is_active' => (bool) ($user->is_active ?? true),
                     'photo' => $this->getUserPhotoUrl($user),
                 ];
             });
@@ -178,6 +187,9 @@ class UsersController extends Controller
             $user->bagian = $request->filled('bagian') ? trim($request->bagian) : null;
             $user->email = trim($request->email);
             $user->role = $request->role;
+            $user->is_active = $request->has('is_active')
+                ? $request->boolean('is_active')
+                : ($isEdit ? (bool) ($user->is_active ?? true) : true);
 
             /*
              * Pengguna baru wajib memiliki password.
@@ -279,6 +291,7 @@ class UsersController extends Controller
                     'bagian' => $user->bagian,
                     'email' => $user->email,
                     'role' => $user->getRawOriginal('role'),
+                    'is_active' => (bool) ($user->is_active ?? true),
                     'rbac_role_id' => $user->rbacRoles()->value('rbac_roles.id'),
                     'photo' => $this->getUserPhotoUrl($user),
                     'signature_url' => $user->getSignaturePath() ? asset('storage/' . $user->getSignaturePath()) : null,
@@ -321,6 +334,7 @@ class UsersController extends Controller
                     'bagian' => $user->bagian,
                     'email' => $user->email,
                     'role' => $user->getRawOriginal('role'),
+                    'is_active' => (bool) ($user->is_active ?? true),
                     'rbac_role_id' => $user->rbacRoles()->value('rbac_roles.id'),
                     'photo' => $this->getUserPhotoUrl($user),
                     'signature_url' => $user->getSignaturePath() ? asset('storage/' . $user->getSignaturePath()) : null,
@@ -333,6 +347,46 @@ class UsersController extends Controller
                 'status' => 'error',
                 'message' => 'Terjadi kesalahan saat mengambil data pengguna.',
                 'error' => $exception->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Toggle status aktif / nonaktif pengguna.
+     */
+    public function toggleStatus(int $id): JsonResponse
+    {
+        try {
+            $user = User::find($id);
+            if (! $user) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Data pengguna tidak ditemukan.',
+                ], 404);
+            }
+
+            if ($user->id === auth()->id()) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Akun yang sedang digunakan tidak dapat dinonaktifkan.',
+                ], 422);
+            }
+
+            $user->is_active = ! (bool) ($user->is_active ?? true);
+            $user->save();
+
+            return response()->json([
+                'status' => 'success',
+                'message' => $user->is_active
+                    ? 'Akun pengguna berhasil diaktifkan.'
+                    : 'Akun pengguna berhasil dinonaktifkan.',
+                'is_active' => (bool) $user->is_active,
+            ]);
+        } catch (\Throwable $exception) {
+            report($exception);
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Gagal mengubah status pengguna.',
             ], 500);
         }
     }

@@ -129,6 +129,10 @@
                                                 Bagian
                                             </th>
 
+                                            <th>
+                                                Status
+                                            </th>
+
                                             <th style="width: 170px;">
                                                 Aksi
                                             </th>
@@ -430,6 +434,17 @@
                             <small class="text-danger errorBagian"></small>
                         </div>
 
+                        {{-- STATUS AKUN --}}
+                        <div class="mb-3">
+                            <label for="is_active" class="form-label">
+                                Status Akun
+                            </label>
+                            <select id="is_active" name="is_active" class="form-select">
+                                <option value="1">Aktif</option>
+                                <option value="0">Tidak Aktif</option>
+                            </select>
+                        </div>
+
                         {{-- UPLOAD PHOTO --}}
                         <div class="mb-3">
 
@@ -455,37 +470,6 @@
                             <br>
 
                             <small class="text-danger errorPhoto"></small>
-
-                            {{-- PHOTO PREVIEW --}}
-                            <div
-                                id="photoPreviewWrapper"
-                                class="mt-3 d-none"
-                            >
-                                <div class="d-flex align-items-center gap-3">
-
-                                    <img
-                                        id="photoPreview"
-                                        src=""
-                                        alt="Preview foto pengguna"
-                                        class="rounded-circle border"
-                                        width="100"
-                                        height="100"
-                                        style="object-fit: cover;"
-                                    >
-
-                                    <div>
-                                        <div class="fw-semibold">
-                                            Preview Foto
-                                        </div>
-
-                                        <small class="text-muted">
-                                            Foto baru akan disimpan setelah tombol Simpan ditekan.
-                                        </small>
-                                    </div>
-
-                                </div>
-                            </div>
-
                         </div>
 
                         {{-- TANDA TANGAN DIGITAL --}}
@@ -499,17 +483,40 @@
                             <input type="hidden" name="signature_data" id="userSignatureData">
                             <input type="hidden" name="clear_signature" id="userClearSignature" value="0">
 
-                            <div id="userSignaturePreviewWrapper" class="mb-2 d-none">
-                                <div class="border rounded p-2 bg-light d-inline-flex align-items-center gap-3">
-                                    <img id="userSignaturePreview" src="" alt="TTD Pengguna" style="max-height: 60px; max-width: 180px; object-fit: contain; background: #fff; border: 1px solid #dee2e6; padding: 4px; border-radius: 4px;">
-                                    <small class="text-muted">TTD tersimpan saat ini.<br>Gambar di kotak bawah jika ingin mengganti.</small>
-                                </div>
-                            </div>
-
-                            <div class="border rounded bg-white p-1" style="max-width: 440px;">
-                                <canvas id="userSignatureCanvas" width="420" height="140" style="width: 100%; height: 140px; cursor: crosshair; touch-action: none; display: block;"></canvas>
+                            <div class="border rounded bg-white p-1">
+                                <canvas id="userSignatureCanvas" width="520" height="140" style="width: 100%; height: 140px; cursor: crosshair; touch-action: none; display: block;"></canvas>
                             </div>
                             <small class="text-muted">Gunakan mouse atau sentuhan jari untuk menggambar tanda tangan langsung di kotak atas.</small>
+                        </div>
+
+                        {{-- PREVIEW GAMBAR & PREVIEW TANDA TANGAN (2 KOLOM) --}}
+                        <div class="row g-3 mt-2 pt-3 border-top text-center">
+                            <div class="col-6">
+                                <div class="fw-semibold small mb-2 text-dark">Preview Gambar</div>
+                                <div id="photoPreviewWrapper" class="d-inline-flex align-items-center justify-content-center border rounded bg-light p-2" style="width: 130px; height: 130px;">
+                                    <img
+                                        id="photoPreview"
+                                        src=""
+                                        alt="Preview foto pengguna"
+                                        class="d-none rounded"
+                                        style="max-width: 100%; max-height: 100%; object-fit: cover;"
+                                    >
+                                    <span id="photoPreviewEmpty" class="text-muted small">Belum ada foto</span>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="fw-semibold small mb-2 text-dark">Preview Tanda Tangan</div>
+                                <div id="userSignaturePreviewWrapper" class="d-inline-flex align-items-center justify-content-center border rounded bg-light p-2" style="width: 100%; max-width: 220px; height: 130px;">
+                                    <img
+                                        id="userSignaturePreview"
+                                        src=""
+                                        alt="Preview TTD Pengguna"
+                                        class="d-none"
+                                        style="max-width: 100%; max-height: 100%; object-fit: contain; background: #fff; border-radius: 4px;"
+                                    >
+                                    <span id="userSignaturePreviewEmpty" class="text-muted small">Belum ada tanda tangan</span>
+                                </div>
+                            </div>
                         </div>
 
                     </div>
@@ -610,7 +617,7 @@
                                 <div class="card-body d-flex flex-column">
                                     <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
                                         <h6 class="fw-semibold mb-0 text-truncate" title="${escapeHtml(u.name)}">${escapeHtml(u.name)}</h6>
-                                        <span class="text-success fs-12 fw-medium flex-shrink-0">Aktif</span>
+                                        <span class="fs-12 fw-medium flex-shrink-0 ${u.is_active !== false ? 'text-success' : 'text-danger'}">${u.is_active !== false ? 'Aktif' : 'Nonaktif'}</span>
                                     </div>
                                     <div class="mb-2">
                                         <span class="badge ${badgeCls}">${escapeHtml(u.role || '-')}</span>
@@ -618,13 +625,16 @@
                                     <div class="text-muted fs-12 mb-1 text-truncate" title="${escapeHtml(u.email)}">${escapeHtml(u.email)}</div>
                                     <div class="text-muted fs-12 mb-1">${escapeHtml(u.nik || '-')}</div>
                                     <div class="text-muted fs-12 mb-3 text-truncate" title="${escapeHtml(subText)}">${escapeHtml(subText)}</div>
-                                    <div class="mt-auto d-flex gap-2 pt-2 border-top">
+                                    <div class="mt-auto d-flex align-items-center gap-2 pt-2 border-top">
                                         <button type="button" class="btn btn-sm btn-outline-primary" id="btnEdit" data-id="${u.id}">
                                             Edit
                                         </button>
                                         <button type="button" class="btn btn-sm btn-outline-danger" id="btnDelete" data-id="${u.id}">
                                             Delete
                                         </button>
+                                        <div class="form-check form-switch mb-0 ms-auto">
+                                            <input class="form-check-input switch-toggle-user-status" type="checkbox" role="switch" style="cursor: pointer; width: 2.2em; height: 1.15em;" data-id="${u.id}" ${u.is_active !== false ? 'checked' : ''} title="Aktifkan / Nonaktifkan Akun">
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -764,6 +774,11 @@
                         name: 'bagian'
                     },
                     {
+                        data: 'status',
+                        name: 'is_active',
+                        className: 'text-center'
+                    },
+                    {
                         data: 'action',
                         name: 'action',
                         orderable: false,
@@ -818,11 +833,8 @@
              * Membersihkan preview foto.
              */
             function clearPhotoPreview() {
-                $('#photoPreview')
-                    .attr('src', '');
-
-                $('#photoPreviewWrapper')
-                    .addClass('d-none');
+                $('#photoPreview').attr('src', '').addClass('d-none');
+                $('#photoPreviewEmpty').removeClass('d-none');
             }
 
             /*
@@ -834,11 +846,8 @@
                     return;
                 }
 
-                $('#photoPreview')
-                    .attr('src', photoUrl);
-
-                $('#photoPreviewWrapper')
-                    .removeClass('d-none');
+                $('#photoPreview').attr('src', photoUrl).removeClass('d-none');
+                $('#photoPreviewEmpty').addClass('d-none');
             }
 
             function filterBagianByDepartemen(deptVal) {
@@ -885,8 +894,8 @@
                 hasDrawnSig = false;
                 $('#userSignatureData').val('');
                 if (clearSavedPreview) {
-                    $('#userSignaturePreview').attr('src', '');
-                    $('#userSignaturePreviewWrapper').addClass('d-none');
+                    $('#userSignaturePreview').attr('src', '').addClass('d-none');
+                    $('#userSignaturePreviewEmpty').removeClass('d-none');
                     $('#userClearSignature').val('0');
                 }
             }
@@ -927,8 +936,11 @@
                     if (!isDrawingSig) return;
                     isDrawingSig = false;
                     if (hasDrawnSig) {
-                        $('#userSignatureData').val(sigCanvas.toDataURL('image/png'));
+                        const dataUrl = sigCanvas.toDataURL('image/png');
+                        $('#userSignatureData').val(dataUrl);
                         $('#userClearSignature').val('0');
+                        $('#userSignaturePreview').attr('src', dataUrl).removeClass('d-none');
+                        $('#userSignaturePreviewEmpty').addClass('d-none');
                     }
                 };
 
@@ -957,6 +969,7 @@
                 $('#role').val('').trigger('change');
                 $('#departemen').val('').trigger('change');
                 $('#bagian').val('').trigger('change');
+                $('#is_active').val('1');
                 resetUserSignatureCanvas(true);
 
                 $('#password')
@@ -1025,6 +1038,34 @@
             /*
              * Tombol Edit.
              */
+            function handleUserStatusToggle(id) {
+                if (!id) return;
+
+                $.ajax({
+                    url: `{{ url('pengguna') }}/${id}/toggle-status`,
+                    type: 'PATCH',
+                    data: {
+                        _token: "{{ csrf_token() }}"
+                    },
+                    success: function () {
+                        if (typeof table !== 'undefined') table.ajax.reload(null, false);
+                        refreshUsersGrid();
+                    },
+                    error: function (xhr) {
+                        alert(xhr.responseJSON?.message || 'Gagal mengubah status akun.');
+                        refreshUsersGrid();
+                    }
+                });
+            }
+
+            $('body').on('click', '.btn-toggle-user-status', function () {
+                handleUserStatusToggle($(this).data('id'));
+            });
+
+            $('body').on('change', '.switch-toggle-user-status', function () {
+                handleUserStatusToggle($(this).data('id'));
+            });
+
             $('body').on('click', '#btnEdit', function () {
                 const id = $(this).data('id');
 
@@ -1067,6 +1108,7 @@
                         setSelectWithFallback('#bagian', user.bagian);
                         $('#email').val(user.email ?? '');
                         $('#role').val(user.role ?? '');
+                        $('#is_active').val(user.is_active === false || user.is_active === 0 ? '0' : '1');
 
                         if (user.photo) {
                             showPhotoPreview(user.photo);
@@ -1076,8 +1118,8 @@
 
                         resetUserSignatureCanvas(true);
                         if (user.signature_url) {
-                            $('#userSignaturePreview').attr('src', user.signature_url);
-                            $('#userSignaturePreviewWrapper').removeClass('d-none');
+                            $('#userSignaturePreview').attr('src', user.signature_url).removeClass('d-none');
+                            $('#userSignaturePreviewEmpty').addClass('d-none');
                         }
 
                         modalElement.modal('show');
@@ -1413,6 +1455,7 @@
                 $('#role').val('').trigger('change');
                 $('#departemen').val('').trigger('change');
                 $('#bagian').val('').trigger('change');
+                $('#is_active').val('1');
 
                 $('#password')
                     .attr('type', 'password');

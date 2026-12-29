@@ -64,6 +64,12 @@ class LoginController extends Controller
         }
 
         if (Hash::check($password, $user->password)) {
+            if (!$user->is_active) {
+                return response()->json(['errors' => [
+                    'email' => ['Akun Anda sedang nonaktif. Silakan hubungi Admin atau Supervisor.']
+                ]], 422);
+            }
+
             Auth::loginUsingId($user->id);
             return response()->json(['redirect' => route('homepage.index')]);
         }

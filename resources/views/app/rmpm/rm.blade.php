@@ -891,7 +891,12 @@
                                         Pilih data melalui tombol Lihat untuk analisa, atau tombol Export untuk dokumen kalkulasi.
                                     </p>
                                 </div>
-                                <div>
+                                <div class="d-flex flex-wrap gap-2">
+                                    @if (auth()->user() && in_array(strtolower(trim((string) auth()->user()->role)), ['supervisor', 'supervisor rmpm', 'head of dapartement', 'head of department', 'head of dept'], true))
+                                    <button type="button" id="btnBulkApproveSpv" class="btn btn-primary btn-sm" title="Approve sekaligus data RM lama yang sudah punya disposisi (TTD Backdate)">
+                                        <i class="mdi mdi-check-decagram me-1"></i> Approval Data Lama (Backdate)
+                                    </button>
+                                    @endif
                                     <a href="{{ route('doc-rm.index', ['from' => 'rm']) }}" class="btn btn-success btn-sm">
                                         <i class="ri-file-excel-2-line me-1"></i> Form Dokumen Kalkulasi RM
                                     </a>
@@ -1529,6 +1534,66 @@
                     $('#qrImageArea').html('<p class="text-danger">Terjadi kesalahan saat memuat QR Code</p>');
                     $('#qrLabelText').html('');
                 }
+            });
+        });
+
+        $('body').on('click', '#btnBulkApproveSpv', function() {
+            Swal.fire({
+                title: 'Approval Data Lama (TTD Backdate)',
+                html: `
+                    <p class="text-muted small mb-3">Menyetujui sekaligus seluruh data RM lama yang sudah memiliki <strong>Disposisi Final</strong> tetapi belum di-Approve SPV, sehingga TTD SPV langsung muncul di laporan.</p>
+                    <div class="row g-2 text-start mb-3">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold mb-1">Dari Tanggal (Opsional)</label>
+                            <input type="date" id="bulkApproveStart" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold mb-1">Sampai Tanggal (Opsional)</label>
+                            <input type="date" id="bulkApproveEnd" class="form-control form-control-sm">
+                        </div>
+                    </div>
+                    <div class="form-check text-start">
+                        <input class="form-check-input" type="checkbox" id="bulkUseDisposisiDate" checked>
+                        <label class="form-check-label small" for="bulkUseDisposisiDate">
+                            Gunakan tanggal disposisi masing-masing data (Backdate)
+                        </label>
+                    </div>
+                `,
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#405189',
+                cancelButtonColor: '#6c757d',
+                confirmButtonText: '<i class="mdi mdi-check-decagram me-1"></i> Proses Approval',
+                cancelButtonText: 'Batal',
+                preConfirm: () => ({
+                    start_date: document.getElementById('bulkApproveStart').value,
+                    end_date: document.getElementById('bulkApproveEnd').value,
+                    use_disposisi_date: document.getElementById('bulkUseDisposisiDate').checked ? 1 : 0,
+                })
+            }).then(function(result) {
+                if (!result.isConfirmed) return;
+
+                Swal.fire({ title: 'Memproses Approval...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+
+                $.post("{{ route('rmpm.rm.bulk-approve-spv') }}", {
+                    _token: $('meta[name="csrf-token"]').attr('content'),
+                    start_date: result.value.start_date,
+                    end_date: result.value.end_date,
+                    use_disposisi_date: result.value.use_disposisi_date
+                }).done(function(res) {
+                    Swal.fire({
+                        icon: res.status === 'info' ? 'info' : 'success',
+                        title: res.status === 'info' ? 'Info' : 'Berhasil!',
+                        text: res.message
+                    });
+                    table.ajax.reload(null, false);
+                }).fail(function(xhr) {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Gagal',
+                        text: xhr.responseJSON?.message || 'Gagal memproses Approval Backdate.'
+                    });
+                });
             });
         });
 
