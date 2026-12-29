@@ -1338,6 +1338,10 @@
             }
 
             // AJAX: Load Report Data
+            window.reloadKempuReportTable = function() {
+                loadReportData();
+            };
+
             function loadReportData() {
                 const params = buildQueryParams();
                 const tbody = currentViewMode === 'history' ? $('#tbodyHistory') : $('#tbodyCurrent');
@@ -1525,7 +1529,7 @@
                                     <i class="ri-history-line me-1"></i> Detail
                                 </button>
                                 @can('permission', 'kempu-edit-data')
-                                <button type="button" class="btn btn-sm btn-warning shadow-sm ms-1" onclick="openKempuEditScanModal(${item.id}, function(){ loadReportData(); })" title="Edit Transaksi Scan">
+                                <button type="button" class="btn btn-sm btn-warning shadow-sm ms-1" onclick="openKempuEditScanModal(${item.id}, window.reloadKempuReportTable)" title="Edit Transaksi Scan">
                                     <i class="ri-edit-line"></i> Edit
                                 </button>
                                 @endcan
@@ -1637,7 +1641,7 @@
                                     <i class="ri-history-line me-1"></i> Detail
                                 </button>
                                 @can('permission', 'kempu-edit-data')
-                                <button type="button" class="btn btn-sm btn-warning shadow-sm ms-1" onclick="openKempuEditModal('${item.id_kempu}', function(){ loadReportData(); })" title="Edit Data Kempu">
+                                <button type="button" class="btn btn-sm btn-warning shadow-sm ms-1" onclick="openKempuEditModal('${item.id_kempu}', window.reloadKempuReportTable)" title="Edit Data Kempu">
                                     <i class="ri-edit-box-line"></i> Edit
                                 </button>
                                 @endcan
