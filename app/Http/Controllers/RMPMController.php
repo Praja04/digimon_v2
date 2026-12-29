@@ -3072,10 +3072,10 @@ class RMPMController extends Controller
     }
 
     /**
-     * Verifikasi & Approval SPV atas hasil analisis & disposisi RM.
+     * Verifikasi & Approval SPV atas hasil analisis & disposisi RM (mendukung backdate).
      * Menandatangani kolom "Dicek oleh" pada dokumen laporan RM.
      */
-    public function approveSpv(int $id): \Illuminate\Http\JsonResponse
+    public function approveSpv(Request $request, int $id): \Illuminate\Http\JsonResponse
     {
         if (!$this->isSupervisorUp()) {
             return response()->json([
@@ -3097,9 +3097,20 @@ class RMPMController extends Controller
             ], 422);
         }
 
+        $approvedAt = now();
+        $isBackdate = false;
+        if ($request->filled('approved_at')) {
+            try {
+                $approvedAt = \Carbon\Carbon::parse($request->input('approved_at'));
+                $isBackdate = true;
+            } catch (\Throwable $e) {
+                $approvedAt = now();
+            }
+        }
+
         $identitas->update([
             'spv_approved_by' => auth()->id(),
-            'spv_approved_at' => now(),
+            'spv_approved_at' => $approvedAt,
         ]);
 
         AnalisaRmLogger::create([
@@ -3107,14 +3118,88 @@ class RMPMController extends Controller
             'user_id'      => auth()->id(),
             'user_name'    => auth()->user()->name ?? 'Supervisor',
             'user_role'    => auth()->user()->role ?? 'Supervisor',
-            'action'       => 'Approval SPV',
+            'action'       => $isBackdate ? 'Approval SPV (Backdate)' : 'Approval SPV',
             'disposisi'    => $disposisiAktif,
-            'keterangan'   => 'Crosscheck & validasi hasil disposisi oleh Supervisor.',
+            'keterangan'   => $isBackdate
+                ? 'Approval backdate oleh Supervisor (tanggal ' . $approvedAt->format('d/m/Y H:i') . ').'
+                : 'Crosscheck & validasi hasil disposisi oleh Supervisor.',
         ]);
 
         return response()->json([
             'status'  => 'success',
             'message' => 'Data RM berhasil diverifikasi & di-Approve oleh Supervisor.',
+        ]);
+    }
+
+    /**
+     * Bulk Approval SPV untuk data RM lama (TTD Backdate) yang sudah punya disposisi namun belum di-Approve SPV.
+     */
+    public function bulkApproveSpv(Request $request): \Illuminate\Http\JsonResponse
+    {
+        if (!$this->isSupervisorUp()) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Hanya Supervisor atau Head of Department yang dapat melakukan Approval Backdate.',
+            ], 403);
+        }
+
+        $query = IdentitasRM::with(['analisaLongTerm', 'transaksiAnalisa'])
+            ->whereNull('spv_approved_at');
+
+        if ($request->filled('start_date')) {
+            $query->whereDate('tanggal_kedatangan', '>=', $request->input('start_date'));
+        }
+        if ($request->filled('end_date')) {
+            $query->whereDate('tanggal_kedatangan', '<=', $request->input('end_date'));
+        }
+
+        $useDisposisiDate = $request->boolean('use_disposisi_date', true);
+        $candidates = $query->get();
+        $approvedCount = 0;
+
+        foreach ($candidates as $identitas) {
+            $lt = $identitas->analisaLongTerm->whereNotNull('disposisi')->where('disposisi', '!=', '')->where('status', '!=', 'draft')->last();
+            $tx = $identitas->transaksiAnalisa->whereNotNull('disposisi')->where('disposisi', '!=', '')->where('status', '!=', 'draft')->last();
+
+            $disposisiAktif = $identitas->disposisi ?: ($lt?->disposisi ?: $tx?->disposisi);
+            if (empty($disposisiAktif)) {
+                continue;
+            }
+
+            $approvedAt = now();
+            if ($useDisposisiDate) {
+                $approvedAt = $lt?->updated_at ?? $tx?->updated_at ?? $identitas->updated_at ?? now();
+            }
+
+            $identitas->update([
+                'spv_approved_by' => auth()->id(),
+                'spv_approved_at' => $approvedAt,
+            ]);
+
+            AnalisaRmLogger::create([
+                'id_identitas' => $identitas->id,
+                'user_id'      => auth()->id(),
+                'user_name'    => auth()->user()->name ?? 'Supervisor',
+                'user_role'    => auth()->user()->role ?? 'Supervisor',
+                'action'       => 'Approval SPV (Backdate)',
+                'disposisi'    => $disposisiAktif,
+                'keterangan'   => 'Bulk Approval data sebelumnya (tanggal ' . \Carbon\Carbon::parse($approvedAt)->format('d/m/Y H:i') . ').',
+            ]);
+
+            $approvedCount++;
+        }
+
+        if ($approvedCount === 0) {
+            return response()->json([
+                'status'  => 'info',
+                'message' => 'Tidak ada data RM lama yang menunggu Approval SPV pada rentang tersebut.',
+            ]);
+        }
+
+        return response()->json([
+            'status'  => 'success',
+            'count'   => $approvedCount,
+            'message' => "Berhasil melakukan Approval Backdate untuk {$approvedCount} data RM.",
         ]);
     }
 }

@@ -27,9 +27,23 @@ class RMPMController extends Controller
             $defaultDate = $latestRmDate ? date('Y-m-d', strtotime($latestRmDate)) : $today;
         }
 
+        $normalizeJenis = function ($v) {
+            $u = strtoupper(trim((string) $v));
+            if ($u === 'GK') {
+                return 'GULA KELAPA';
+            }
+            if ($u === 'GKB') {
+                return 'GULA KELAPA B';
+            }
+            if ($u === 'GT') {
+                return 'GULA TEBU';
+            }
+            return $u;
+        };
+
         $masterJenis = MasterJenisBahan::where('status', true)
             ->pluck('nama')
-            ->map(fn($v) => strtoupper(trim((string) $v)))
+            ->map($normalizeJenis)
             ->filter();
 
         $dbJenis = IdentitasRM::select('jenis')
@@ -37,7 +51,7 @@ class RMPMController extends Controller
             ->where('jenis', '!=', '')
             ->distinct()
             ->pluck('jenis')
-            ->map(fn($v) => strtoupper(trim((string) $v)))
+            ->map($normalizeJenis)
             ->filter();
 
         $jenisBahanOptions = $masterJenis->merge($dbJenis)

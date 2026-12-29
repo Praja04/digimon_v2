@@ -343,6 +343,11 @@ Route::middleware(['auth'])->group(function () {
             [App\Http\Controllers\RMPMController::class, 'approveSpv']
         )->name('rmpm.rm.approve-spv');
 
+        Route::post(
+            '/rmpm/rm/bulk-approve-spv',
+            [App\Http\Controllers\RMPMController::class, 'bulkApproveSpv']
+        )->name('rmpm.rm.bulk-approve-spv');
+
         Route::get(
             '/rmpm/qrcode/{id}',
             [App\Http\Controllers\RMPMController::class, 'getQRCode']
@@ -651,12 +656,12 @@ Route::middleware(['auth'])->group(function () {
         Route::post(
             '/sampling/kondisi_mobil',
             [App\Http\Controllers\Sampling\KondisiMobilController::class, 'store']
-        )->name('sampling-kondisi-mobil.store');
+        )->name('sampling-kondisi-mobil.store')->middleware('permission:rm-sampling-input');
 
         Route::post(
             '/sampling/kondisi_mobil/update',
             [App\Http\Controllers\Sampling\KondisiMobilController::class, 'update']
-        )->name('sampling-kondisi-mobil.update');
+        )->name('sampling-kondisi-mobil.update')->middleware('permission:rm-sampling-input');
 
         /*
     |--------------------------------------------------------------------------
@@ -672,12 +677,12 @@ Route::middleware(['auth'])->group(function () {
         Route::post(
             '/sampling/dokumen',
             [App\Http\Controllers\Sampling\DokumenController::class, 'store']
-        )->name('sampling-dokumen.store');
+        )->name('sampling-dokumen.store')->middleware('permission:rm-sampling-input');
 
         Route::post(
             '/sampling/dokumen/update',
             [App\Http\Controllers\Sampling\DokumenController::class, 'update']
-        )->name('sampling-dokumen.update');
+        )->name('sampling-dokumen.update')->middleware('permission:rm-sampling-input');
 
         /*
     |--------------------------------------------------------------------------
@@ -693,12 +698,12 @@ Route::middleware(['auth'])->group(function () {
         Route::post(
             '/sampling/kemasan',
             [App\Http\Controllers\Sampling\KemasanController::class, 'store']
-        )->name('sampling-kemasan.store');
+        )->name('sampling-kemasan.store')->middleware('permission:rm-sampling-input');
 
         Route::post(
             '/sampling/kemasan/update',
             [App\Http\Controllers\Sampling\KemasanController::class, 'update']
-        )->name('sampling-kemasan.update');
+        )->name('sampling-kemasan.update')->middleware('permission:rm-sampling-input');
 
         /*
     |--------------------------------------------------------------------------
@@ -714,12 +719,12 @@ Route::middleware(['auth'])->group(function () {
         Route::post(
             '/sampling/raw',
             [App\Http\Controllers\Sampling\RawController::class, 'store']
-        )->name('sampling-raw.store');
+        )->name('sampling-raw.store')->middleware('permission:rm-sampling-input');
 
         Route::post(
             '/sampling/raw/update',
             [App\Http\Controllers\Sampling\RawController::class, 'update']
-        )->name('sampling-raw.update');
+        )->name('sampling-raw.update')->middleware('permission:rm-sampling-input');
 
         /*
     |--------------------------------------------------------------------------
@@ -994,6 +999,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/pengguna', [App\Http\Controllers\UsersController::class, 'index'])->name('users.index');
         Route::post('/pengguna', [App\Http\Controllers\UsersController::class, 'store'])->name('users.store');
         Route::get('/pengguna/{id}', [App\Http\Controllers\UsersController::class, 'edit'])->name('users.edit');
+        Route::patch('/pengguna/{id}/toggle-status', [App\Http\Controllers\UsersController::class, 'toggleStatus'])->name('users.toggle-status');
         Route::delete('/pengguna/{id}', [App\Http\Controllers\UsersController::class, 'destroy'])->name('users.destroy');
 
         // Master Organisasi (khusus Admin / Head Of Dapartement)

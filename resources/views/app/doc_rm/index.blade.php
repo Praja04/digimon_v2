@@ -527,7 +527,7 @@
                         $canApproveSpv = auth()->user() && in_array(strtolower(trim((string) auth()->user()->role)), ['supervisor', 'head of dapartement'], true);
                         @endphp
                         @if($docData && !empty($docData['has_disposisi']) && empty($docData['spv_approved']) && $canApproveSpv)
-                        <button type="button" id="btnApproveSpvDoc" data-id="{{ $docData['id'] }}" data-spb="{{ $docData['spb'] }}" class="btn btn-primary btn-sm">
+                        <button type="button" id="btnApproveSpvDoc" data-id="{{ $docData['id'] }}" data-spb="{{ $docData['spb'] }}" data-default-backdate="{{ $docData['default_backdate'] ?? '' }}" class="btn btn-primary btn-sm">
                             <i class="mdi mdi-check-decagram me-1"></i> Approve SPV
                         </button>
                         @elseif($docData && !empty($docData['spv_approved']))
@@ -1377,23 +1377,60 @@
             window.location.href = "{{ route('doc-rm.export') }}?id=" + id + "&standart_bps=" + standartBps;
         });
 
-        // Approve SPV langsung dari Dokumen RM
+        // Approve SPV langsung dari Dokumen RM (mendukung backdate otomatis dari DB / ubah manual)
         $('#btnApproveSpvDoc').on('click', function() {
             const id = $(this).data('id');
             const spb = $(this).data('spb') || ('#' + id);
+            const defaultBackdate = $(this).data('default-backdate') || '';
             Swal.fire({
-                title: 'Approve / Verifikasi SPV?',
-                text: 'Konfirmasi hasil analisis & disposisi SPB "' + spb + '" sudah sesuai. Tanda tangan Anda akan langsung muncul di kolom "Dicek oleh".',
-                icon: 'question',
+                title: '',
+                width: 440,
+                padding: '1.25rem',
+                html: `
+                    <div class="text-center mb-3">
+                        <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-2" style="width:46px; height:46px; background:#eef2ff; color:#405189;">
+                            <i class="mdi mdi-check-decagram fs-3"></i>
+                        </div>
+                        <h5 class="fw-bold mb-2 text-dark">Verifikasi &amp; Approval SPV</h5>
+                        <div class="mb-1">
+                            <span class="badge bg-light text-dark border px-2 py-1 font-monospace" style="font-size:12px;">SPB: ${spb}</span>
+                        </div>
+                        <div style="font-size:12.5px; color:#64748b;">
+                            Tanda tangan Anda akan muncul pada kolom <strong>Dicek oleh</strong>
+                        </div>
+                    </div>
+                    <div class="text-start bg-light border rounded-3 p-3">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <label class="form-label small fw-semibold mb-0 text-dark">Tanggal Approval</label>
+                            <span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size:10px;">Otomatis dari DB</span>
+                        </div>
+                        <input type="datetime-local" id="docApproveBackdateInput" class="form-control form-control-sm bg-white" value="${defaultBackdate}">
+                        <div class="text-muted mt-1" style="font-size:11px;">
+                            Terisi sesuai tanggal disposisi data ini (ubah manual jika perlu).
+                        </div>
+                    </div>
+                `,
                 showCancelButton: true,
-                confirmButtonColor: '#405189',
-                cancelButtonColor: '#6c757d',
-                confirmButtonText: 'Ya, Approve',
-                cancelButtonText: 'Batal'
+                reverseButtons: true,
+                buttonsStyling: false,
+                customClass: {
+                    confirmButton: 'btn btn-sm px-3 text-white',
+                    cancelButton: 'btn btn-sm btn-light border px-3 me-2'
+                },
+                didOpen: () => {
+                    const cBtn = Swal.getConfirmButton();
+                    if (cBtn) cBtn.style.backgroundColor = '#405189';
+                },
+                confirmButtonText: '<i class="mdi mdi-check-bold me-1"></i> Ya, Approve',
+                cancelButtonText: 'Batal',
+                preConfirm: () => ({
+                    approved_at: document.getElementById('docApproveBackdateInput').value || ''
+                })
             }).then(function(result) {
                 if (!result.isConfirmed) return;
                 $.post("{{ url('/rmpm/rm') }}/" + id + "/approve-spv", {
-                    _token: $('meta[name="csrf-token"]').attr('content')
+                    _token: $('meta[name="csrf-token"]').attr('content'),
+                    approved_at: result.value.approved_at
                 }).done(function(res) {
                     Swal.fire({ icon: 'success', title: 'Berhasil', text: res.message, timer: 1400, showConfirmButton: false })
                         .then(() => location.reload());
