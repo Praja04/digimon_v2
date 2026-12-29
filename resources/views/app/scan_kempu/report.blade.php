@@ -700,21 +700,17 @@
                                         <tr class="fs-12 text-uppercase text-muted">
                                             <th class="text-center" style="width: 45px;">No</th>
                                             <th class="sortable-th" data-table="history" data-sort="created_at" style="width: 130px;">Waktu Scan <i class="ri-arrow-up-down-line sort-icon"></i></th>
-                                            <th class="sortable-th" data-table="history" data-sort="id_kempu">ID Kempu &amp; RFID <i class="ri-arrow-up-down-line sort-icon"></i></th>
-                                            <th>Klasifikasi QC</th>
-                                            <th class="sortable-th" data-table="history" data-sort="action">Aksi Pemeriksaan <i class="ri-arrow-up-down-line sort-icon"></i></th>
-                                            <th class="sortable-th" data-table="history" data-sort="no_po">No. PO <i class="ri-arrow-up-down-line sort-icon"></i></th>
+                                            <th class="sortable-th" data-table="history" data-sort="id_kempu">Identitas Kempu <i class="ri-arrow-up-down-line sort-icon"></i></th>
+                                            <th class="sortable-th" data-table="history" data-sort="action">Proses QC &amp; Lokasi <i class="ri-arrow-up-down-line sort-icon"></i></th>
                                             <th class="text-center">Foto Filling</th>
-                                            <th>Perpindahan Lokasi</th>
-                                            <th class="text-center sortable-th" data-table="history" data-sort="reused_count">Siklus Reused <i class="ri-arrow-up-down-line sort-icon"></i></th>
-                                            <th class="text-center sortable-th" data-table="history" data-sort="action_result">Hasil <i class="ri-arrow-up-down-line sort-icon"></i></th>
+                                            <th class="text-center sortable-th" data-table="history" data-sort="reused_count">Reused &amp; Hasil <i class="ri-arrow-up-down-line sort-icon"></i></th>
                                             <th>Petugas &amp; Catatan</th>
-                                            <th class="text-center" style="width: 90px;">Aksi</th>
+                                            <th class="text-center" style="width: 145px;">Aksi</th>
                                         </tr>
                                     </thead>
                                     <tbody id="tbodyHistory">
                                         <tr>
-                                            <td colspan="13" class="text-center py-5 text-muted">
+                                            <td colspan="8" class="text-center py-5 text-muted">
                                                 <div class="spinner-border spinner-border-sm text-primary me-2"
                                                     role="status"></div>
                                                 Memuat data riwayat QC...
@@ -740,21 +736,17 @@
                                     <thead class="table-light">
                                         <tr class="fs-12 text-uppercase text-muted">
                                             <th class="text-center" style="width: 45px;">No</th>
-                                            <th class="sortable-th" data-table="current" data-sort="id_kempu">ID Kempu <i class="ri-arrow-up-down-line sort-icon"></i></th>
-                                            <th>RFID</th>
-                                            <th class="sortable-th" data-table="current" data-sort="current_location">Lokasi Fisik <i class="ri-arrow-up-down-line sort-icon"></i></th>
-                                            <th class="sortable-th" data-table="current" data-sort="current_status">Status Saat Ini <i class="ri-arrow-up-down-line sort-icon"></i></th>
-                                            <th class="sortable-th" data-table="current" data-sort="no_po">No. PO Filling <i class="ri-arrow-up-down-line sort-icon"></i></th>
+                                            <th class="sortable-th" data-table="current" data-sort="id_kempu">Identitas Kempu <i class="ri-arrow-up-down-line sort-icon"></i></th>
+                                            <th class="sortable-th" data-table="current" data-sort="current_location">Lokasi &amp; Status <i class="ri-arrow-up-down-line sort-icon"></i></th>
                                             <th class="text-center">Foto Filling</th>
                                             <th class="text-center sortable-th" data-table="current" data-sort="reused_count">Siklus Reused <i class="ri-arrow-up-down-line sort-icon"></i></th>
-                                            <th class="sortable-th" data-table="current" data-sort="last_scanned_at">Terakhir Diperiksa <i class="ri-arrow-up-down-line sort-icon"></i></th>
-                                            <th>Keterangan / SPB</th>
-                                            <th class="text-center" style="width: 90px;">Aksi</th>
+                                            <th class="sortable-th" data-table="current" data-sort="last_scanned_at">Terakhir Diperiksa &amp; Catatan <i class="ri-arrow-up-down-line sort-icon"></i></th>
+                                            <th class="text-center" style="width: 145px;">Aksi</th>
                                         </tr>
                                     </thead>
                                     <tbody id="tbodyCurrent">
                                         <tr>
-                                            <td colspan="11" class="text-center py-5 text-muted">
+                                            <td colspan="7" class="text-center py-5 text-muted">
                                                 <div class="spinner-border spinner-border-sm text-primary me-2"
                                                     role="status"></div>
                                                 Memuat data kempu aktif...
@@ -1502,22 +1494,28 @@
                             <td class="fs-12 text-muted font-monospace">${dt}</td>
                             <td>
                                 <strong class="font-monospace text-primary fs-13 d-block">${item.id_kempu}</strong>
-                                <span class="fs-11 text-muted font-monospace">${item.master_kempu?.rfid || '-'}</span>
+                                <span class="fs-11 text-muted font-monospace d-block">RFID: ${item.master_kempu?.rfid || '-'}</span>
+                                ${noPo && noPo !== '-' ? `<span class="badge bg-primary-subtle text-primary font-monospace fs-11 mt-1">PO: ${escHtml(noPo)}</span>` : ''}
                             </td>
-                            <td>${qcCategoryBadge}</td>
-                            <td><strong class="text-dark fs-12">${item.action || '-'}</strong></td>
-                            <td><span class="font-monospace fw-semibold text-dark fs-12">${noPo}</span></td>
+                            <td>
+                                <div class="d-flex flex-wrap align-items-center gap-1">
+                                    ${qcCategoryBadge}
+                                    <strong class="text-dark fs-12">${item.action || '-'}</strong>
+                                </div>
+                                <div class="fs-11 text-muted mt-1">
+                                    <span>${item.from_location || '-'}</span> &rarr; <strong class="text-dark">${item.to_location || '-'}</strong>
+                                </div>
+                            </td>
                             <td class="text-center">${photosCell}</td>
-                            <td class="fs-12 text-muted">
-                                <span>${item.from_location || '-'}</span> &rarr; <strong class="text-dark">${item.to_location || '-'}</strong>
-                            </td>
-                            <td class="text-center" style="min-width: 90px;">
-                                <span class="fw-bold fs-12">${reused}/21x</span>
+                            <td style="min-width: 130px;">
+                                <div class="d-flex align-items-center justify-content-between gap-2">
+                                    <span class="fw-bold fs-12">${reused}/21x</span>
+                                    ${resultBadge}
+                                </div>
                                 <div class="progress-reused mt-1">
                                     <div class="progress-bar ${reusedColor}" style="width: ${pct}%"></div>
                                 </div>
                             </td>
-                            <td class="text-center">${resultBadge}</td>
                             <td>
                                 <div class="fw-semibold fs-12 text-body">${escHtml(actor)}</div>
                                 <small class="text-muted text-truncate d-block" style="max-width: 170px;" title="${escHtml(item.notes || '')}">${escHtml(item.notes || '-')}</small>
@@ -1553,7 +1551,7 @@
                 if (!items || items.length === 0) {
                     tbody.html(`
                         <tr>
-                            <td colspan="11" class="text-center py-5 text-muted">
+                            <td colspan="7" class="text-center py-5 text-muted">
                                 <i class="ri-inbox-line fs-32 d-block text-muted mb-2"></i>
                                 Tidak ada kempu aktif di lokasi QC saat ini.
                             </td>
@@ -1611,21 +1609,27 @@
                     const row = `
                         <tr>
                             <td class="text-center text-muted fs-12">${startIndex + idx + 1}</td>
-                            <td><strong class="font-monospace text-primary fs-13">${item.id_kempu}</strong></td>
-                            <td class="font-monospace fs-12 text-muted">${item.rfid || '-'}</td>
-                            <td><span class="badge bg-light text-dark border px-2 py-1 fs-12">${loc}</span></td>
-                            <td><span class="badge bg-soft-primary text-primary px-2 py-1 fs-12">${normalizeKempuStatus(status)}</span></td>
-                            <td><span class="font-monospace fw-semibold text-dark fs-12">${noPo}</span></td>
+                            <td>
+                                <strong class="font-monospace text-primary fs-13 d-block">${item.id_kempu}</strong>
+                                <span class="fs-11 text-muted font-monospace d-block">RFID: ${item.rfid || '-'}</span>
+                                <div class="d-flex flex-wrap gap-1 mt-1">
+                                    ${noPo && noPo !== '-' ? `<span class="badge bg-primary-subtle text-primary font-monospace fs-11">PO: ${escHtml(noPo)}</span>` : ''}
+                                    ${item.no_spb ? `<span class="badge bg-light text-muted border fs-11">SPB: ${escHtml(item.no_spb)}</span>` : ''}
+                                </div>
+                            </td>
+                            <td>
+                                <div><span class="badge bg-light text-dark border px-2 py-1 fs-11">${loc}</span></div>
+                                <div class="mt-1"><span class="badge bg-soft-primary text-primary px-2 py-1 fs-11">${normalizeKempuStatus(status)}</span></div>
+                            </td>
                             <td class="text-center">${photosCell}</td>
-                            <td class="text-center" style="min-width: 90px;">
+                            <td class="text-center" style="min-width: 100px;">
                                 <span class="fw-bold fs-12">${reused}/21x</span>
                                 <div class="progress-reused mt-1">
                                     <div class="progress-bar ${reusedColor}" style="width: ${pct}%"></div>
                                 </div>
                             </td>
-                            <td class="fs-12 text-muted font-monospace">${lastScanned}</td>
                             <td class="fs-12 text-muted">
-                                ${item.no_spb ? `<span class="badge bg-light text-muted border me-1">SPB: ${escHtml(item.no_spb)}</span>` : ''}
+                                <div class="font-monospace">${lastScanned}</div>
                                 <small class="text-muted text-truncate d-block" style="max-width: 170px;" title="${escHtml(item.keterangan || '')}">${escHtml(item.keterangan || '-')}</small>
                             </td>
                             <td class="text-center text-nowrap">
