@@ -1221,6 +1221,16 @@ Route::middleware(['auth'])->group(function () {
             'destroy',
         ]);
 
+        Route::resource(
+            'master-data-rm/form-laporan',
+            App\Http\Controllers\MasterFormRmController::class
+        )->names('master-form-rm')->only([
+            'index',
+            'store',
+            'edit',
+            'destroy',
+        ]);
+
         Route::get(
             'master-data-rm/group/get-by-jenis-bahan/{jenisBahanId}',
             [MasterGroupRmController::class, 'getByJenisBahan']

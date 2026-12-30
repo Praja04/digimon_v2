@@ -84,6 +84,7 @@
 
                 $masterDataRmActive = request()->routeIs([
                     'master-jenis-bahan.*',
+                    'master-form-rm.*',
                     'master-group-rm.*',
                     'master-supplier-rm.*',
                     'master-asal-bahan.*',
@@ -864,6 +865,14 @@
                                             class="nav-link {{ request()->routeIs('master-standar-rm.*') ? 'active' : '' }}">
                                             <i class="mdi mdi-clipboard-text-outline"></i>
                                             Standar Mutu
+                                        </a>
+                                    </li>
+
+                                    <li class="nav-item">
+                                        <a href="{{ Route::has('master-form-rm.index') ? route('master-form-rm.index') : '#' }}"
+                                            class="nav-link {{ request()->routeIs('master-form-rm.*') ? 'active' : '' }}">
+                                            <i class="mdi mdi-file-document-edit-outline"></i>
+                                            Form Laporan
                                         </a>
                                     </li>
 
