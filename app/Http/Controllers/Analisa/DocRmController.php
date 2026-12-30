@@ -186,7 +186,7 @@ class DocRmController extends Controller
                 return [
                     'type'         => 'minor',
                     'doc_no'       => 'FRM/QRP/01/005/001-00',
-                    'title'        => 'HASIL PENGECEKAN FISIK DAN ANALISIS MINOR INGREDIENT',
+                    'title'        => 'HASIL PENGECEKAN FISIK DAN ANALISIS MSG / ND / PREMIX',
                     'kemasan'      => 'zak',
                     'param_keys'   => ['fisik', 'ka', 'kotoran', 'organo', 'warna', 'aroma'],
                     'param_labels' => ['Fisik', '% KA', '% Kotoran', 'Organo*', 'Warna', 'Aroma*'],
@@ -242,8 +242,33 @@ class DocRmController extends Controller
     {
         $id = $identitas->id;
         $jenisRaw = trim($identitas->jenis ?? 'Raw Material');
-        $templateType = self::resolveTemplateType($jenisRaw);
+        $masterJenis = null;
+        try {
+            $masterJenis = app(\App\Http\Controllers\RMPMController::class)->resolveMasterJenisBahan($jenisRaw);
+        } catch (\Throwable $e) {
+            $masterJenis = \App\Models\MasterJenisBahan::whereRaw('UPPER(TRIM(nama)) = ?', [strtoupper(trim($jenisRaw))])->first();
+        }
+
+        $masterForm = $masterJenis
+            ? \App\Models\MasterFormRm::resolveForJenisBahan($masterJenis->id, $identitas->tanggal_kedatangan ? (string) $identitas->tanggal_kedatangan : null)
+            : null;
+
+        $templateType = ($masterForm && !empty($masterForm->template_form))
+            ? $masterForm->template_form
+            : (($masterJenis && !empty($masterJenis->template_form))
+                ? $masterJenis->template_form
+                : self::resolveTemplateType($jenisRaw));
         $templateMeta = self::getTemplateMeta($templateType);
+        if ($masterForm && !empty($masterForm->no_form)) {
+            $templateMeta['doc_no'] = trim((string) $masterForm->no_form);
+        } elseif ($masterJenis && !empty($masterJenis->no_form)) {
+            $templateMeta['doc_no'] = trim((string) $masterJenis->no_form);
+        }
+        if ($masterForm && !empty($masterForm->header_form)) {
+            $templateMeta['title'] = trim((string) $masterForm->header_form);
+        } elseif ($masterJenis && !empty($masterJenis->header_form)) {
+            $templateMeta['title'] = trim((string) $masterJenis->header_form);
+        }
 
         $jenisUpper = strtoupper($jenisRaw);
         $isGulaKelapa = str_contains($jenisUpper, 'KELAPA') || $jenisUpper === 'GK';
@@ -384,11 +409,11 @@ class DocRmController extends Controller
             'total_bagus' => $identitas->jumlah_kedatangan ? number_format((float)$identitas->jumlah_kedatangan, 0, ',', '.') : '-',
         ];
 
-        // Serah terima & Disposisi
-        $jamSampling = $konfirmasi?->waktu_kedatangan ? Carbon::parse($konfirmasi->waktu_kedatangan)->format('H:i') : '-';
-        $jamSampling2 = $konfirmasi?->waktu_sampling_2 ? Carbon::parse($konfirmasi->waktu_sampling_2)->format('H:i') : '-';
+        // Serah terima & Disposisi (sertakan Tanggal + Jam sesuai MoM No. 6)
+        $jamSampling = $konfirmasi?->waktu_kedatangan ? Carbon::parse($konfirmasi->waktu_kedatangan)->format('d/m/Y H:i') : '-';
+        $jamSampling2 = $konfirmasi?->waktu_sampling_2 ? Carbon::parse($konfirmasi->waktu_sampling_2)->format('d/m/Y H:i') : '-';
         $ttdSampling2 = $konfirmasi?->waktu_sampling_2 ? ($konfirmasi?->sampling2By?->name ?? 'QC Field') : '-';
-        $jamAnalisa = $konfirmasi?->waktu_analisa ? Carbon::parse($konfirmasi->waktu_analisa)->format('H:i') : '-';
+        $jamAnalisa = $konfirmasi?->waktu_analisa ? Carbon::parse($konfirmasi->waktu_analisa)->format('d/m/Y H:i') : '-';
 
         $latestLongTerm = $identitas->analisaLongTerm->last();
         $disposisiVal = $identitas->disposisi
@@ -478,16 +503,20 @@ class DocRmController extends Controller
             ? ($u->role === 'Head Of Dapartement' ? 'Head Of Department' : $u->role)
             : $fallback;
 
+        $qcAnalisDt = $konfirmasi?->waktu_analisa ?? $latestLongTerm?->updated_at ?? $accumulatedSamples->last()?->updated_at;
         $signatures = [
             'qc_field'       => $fieldUser?->name ?? null,
             'qc_field_ttd'   => $fieldUser?->getSignaturePath(),
             'qc_field_role'  => $formatRoleLabel($fieldUser, 'QC Field'),
+            'qc_field_date'  => $konfirmasi?->waktu_kedatangan ? Carbon::parse($konfirmasi->waktu_kedatangan)->format('d-M-Y H:i') : null,
             'qc_analis'      => $foremanAnalis,
             'qc_analis_ttd'  => $foremanUser?->getSignaturePath(),
             'qc_analis_role' => $formatRoleLabel($foremanUser, 'QC Analis'),
+            'qc_analis_date' => ($isAnalisaSelesai && $qcAnalisDt) ? Carbon::parse($qcAnalisDt)->format('d-M-Y H:i') : null,
             'spv'            => $spvName,
             'spv_ttd'        => $spvUser?->getSignaturePath(),
             'spv_role'       => $formatRoleLabel($spvUser, 'Staff / SPV / MNG QC'),
+            'spv_date'       => $identitas->spv_approved_at ? Carbon::parse($identitas->spv_approved_at)->format('d-M-Y H:i') : null,
         ];
 
         // Standar Mutu Dinamis (prioritaskan snapshot yang tersimpan di DB transaksi jika sudah ada)
@@ -698,7 +727,21 @@ class DocRmController extends Controller
             'id'              => $identitas->id,
             'jenis'           => $jenisUpper,
             'nama_bahan'      => $identitas->nama_bahan ?: $identitas->jenis,
-            'title'           => $jenisUpper !== '' ? ('HASIL PENGECEKAN FISIK DAN ANALISIS ' . $jenisUpper) : $templateMeta['title'],
+            'title'           => (function () use ($jenisUpper, $templateMeta, $masterJenis, $masterForm) {
+                if ($masterForm && !empty($masterForm->header_form)) {
+                    return trim((string) $masterForm->header_form);
+                }
+                if ($masterJenis && !empty($masterJenis->header_form)) {
+                    return trim((string) $masterJenis->header_form);
+                }
+                if (str_contains($jenisUpper, 'FRUCTOSE') || str_contains($jenisUpper, 'HFCS')) {
+                    return 'HASIL PENGECEKAN FISIK DAN ANALISIS HIGH FRUCTOSE';
+                }
+                if (str_contains($jenisUpper, 'GLUKOSA')) {
+                    return 'HASIL PENGECEKAN FISIK DAN ANALISIS GLUKOSA';
+                }
+                return $templateMeta['title'];
+            })(),
             'doc_no'          => $templateMeta['doc_no'],
             'template_type'   => $templateType,
             'template_meta'   => $templateMeta,

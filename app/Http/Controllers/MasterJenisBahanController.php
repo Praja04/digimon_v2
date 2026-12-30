@@ -19,6 +19,24 @@ class MasterJenisBahanController extends Controller
 
             return DataTables::of($data)
                 ->addIndexColumn()
+                ->editColumn('template_form', function (MasterJenisBahan $item) {
+                    $labels = [
+                        'gula'      => 'Gula',
+                        'garam'     => 'Garam',
+                        'skm'       => 'SKM',
+                        'karamel'   => 'Karamel',
+                        'gula_cair' => 'Gula Cair / HFCS / Glukosa',
+                        'minor'     => 'Minor Ingredient',
+                    ];
+                    $t = $item->template_form;
+                    return $t ? '<span class="badge bg-info-subtle text-info border border-info-subtle">' . e($labels[$t] ?? $t) . '</span>' : '<span class="text-muted">-</span>';
+                })
+                ->editColumn('no_form', function (MasterJenisBahan $item) {
+                    return $item->no_form ? '<span class="font-monospace small">' . e($item->no_form) . '</span>' : '-';
+                })
+                ->editColumn('header_form', function (MasterJenisBahan $item) {
+                    return $item->header_form ? '<span class="small">' . e($item->header_form) . '</span>' : '-';
+                })
                 ->editColumn('status', function (MasterJenisBahan $item) {
                     if ($item->status) {
                         return '<span class="badge bg-success"><i class="mdi mdi-check-circle-outline me-1"></i>Aktif</span>';
@@ -56,7 +74,7 @@ class MasterJenisBahanController extends Controller
                         </div>
                     ';
                 })
-                ->rawColumns(['status', 'action'])
+                ->rawColumns(['template_form', 'no_form', 'header_form', 'status', 'action'])
                 ->make(true);
         }
 
@@ -73,6 +91,21 @@ class MasterJenisBahanController extends Controller
                 'string',
                 'max:150',
                 Rule::unique('master_jenis_bahans', 'nama')->ignore($id),
+            ],
+            'template_form' => [
+                'nullable',
+                'string',
+                'max:50',
+            ],
+            'no_form' => [
+                'nullable',
+                'string',
+                'max:100',
+            ],
+            'header_form' => [
+                'nullable',
+                'string',
+                'max:255',
             ],
             'status' => [
                 'required',

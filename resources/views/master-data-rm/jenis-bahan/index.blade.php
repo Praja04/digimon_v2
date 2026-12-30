@@ -46,12 +46,15 @@
                             <table id="datatable" class="table table-bordered table-striped table-hover align-middle w-100">
                                 <thead class="table-light">
                                     <tr>
-                                        <th style="width: 70px;">No.</th>
+                                        <th style="width: 60px;">No.</th>
                                         <th>Nama Jenis Bahan</th>
-                                        <th style="width: 140px;">Jumlah Supplier</th>
-                                        <th style="width: 140px;">Jumlah Asal Bahan</th>
-                                        <th style="width: 130px;">Status</th>
-                                        <th style="width: 120px;">Aksi</th>
+                                        <th>Template Form</th>
+                                        <th>No. Form</th>
+                                        <th>Header Form</th>
+                                        <th style="width: 110px;">Supplier</th>
+                                        <th style="width: 110px;">Asal Bahan</th>
+                                        <th style="width: 110px;">Status</th>
+                                        <th style="width: 110px;">Aksi</th>
                                     </tr>
                                 </thead>
                                 <tbody></tbody>
@@ -79,6 +82,36 @@
                                 </label>
                                 <input type="text" class="form-control" id="nama" name="nama" placeholder="Contoh: GULA TEBU, GARAM, MSG" required>
                                 <div class="invalid-feedback" id="errorNama"></div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="template_form" class="form-label">
+                                    Template Form Laporan
+                                </label>
+                                <select class="form-select" id="template_form" name="template_form">
+                                    <option value="">-- Otomatis (Berdasarkan Nama) --</option>
+                                    <option value="gula">Gula (Tebu / Kelapa / Rafinasi)</option>
+                                    <option value="garam">Garam</option>
+                                    <option value="skm">Sari Kecap Murni (SKM)</option>
+                                    <option value="karamel">Karamel</option>
+                                    <option value="gula_cair">Gula Cair / Glukosa / High Fructose</option>
+                                    <option value="minor">Minor Ingredient</option>
+                                </select>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="no_form" class="form-label">
+                                    Nomor Form (Dokumen)
+                                </label>
+                                <input type="text" class="form-control font-monospace" id="no_form" name="no_form" placeholder="Contoh: FRM/QRP/01/001/001-01">
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="header_form" class="form-label">
+                                    Header / Judul Form Laporan
+                                </label>
+                                <input type="text" class="form-control" id="header_form" name="header_form" placeholder="Contoh: HASIL PENGECEKAN FISIK DAN ANALISIS GULA">
+                                <small class="text-muted">Otomatis dipakai pada judul laporan &amp; export Excel. Detail material tetap tampil di kolom Nama Bahan.</small>
                             </div>
 
                             <div class="mb-3">
@@ -141,6 +174,9 @@
             columns: [
                 { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
                 { data: 'nama', name: 'nama' },
+                { data: 'template_form', name: 'template_form' },
+                { data: 'no_form', name: 'no_form' },
+                { data: 'header_form', name: 'header_form' },
                 { data: 'suppliers_count', name: 'suppliers_count', searchable: false },
                 { data: 'asal_bahans_count', name: 'asal_bahans_count', searchable: false },
                 { data: 'status', name: 'status', orderable: false, searchable: false },
@@ -172,9 +208,29 @@
         function resetForm() {
             $('#formJenisBahan')[0].reset();
             $('#id').val('');
+            $('#template_form').val('');
+            $('#no_form').val('');
+            $('#header_form').val('');
             $('#statusAktif').prop('checked', true);
             clearValidation();
         }
+
+        const defaultTemplatePresets = {
+            gula: { no_form: 'FRM/QRP/01/001/001-01', header_form: 'HASIL PENGECEKAN FISIK DAN ANALISIS GULA' },
+            garam: { no_form: 'FRM/QRP/01/002/001-00', header_form: 'HASIL PENGECEKAN FISIK DAN ANALISIS GARAM' },
+            skm: { no_form: 'FRM/QRP/01/003/001-00', header_form: 'HASIL PENGECEKAN FISIK DAN ANALISIS SARI KECAP MURNI (SKM)' },
+            karamel: { no_form: 'FRM/QRP/01/004/001', header_form: 'HASIL PENGECEKAN FISIK DAN ANALISIS KARAMEL' },
+            gula_cair: { no_form: 'FRM/QRP/01/008/001-01', header_form: 'HASIL PENGECEKAN FISIK DAN ANALISIS GULA CAIR' },
+            minor: { no_form: 'FRM/QRP/01/005/001-00', header_form: 'HASIL PENGECEKAN FISIK DAN ANALISIS MINOR INGREDIENT' }
+        };
+
+        $('#template_form').on('change', function () {
+            const preset = defaultTemplatePresets[$(this).val()];
+            if (preset) {
+                if (!$('#no_form').val().trim()) $('#no_form').val(preset.no_form);
+                if (!$('#header_form').val().trim()) $('#header_form').val(preset.header_form);
+            }
+        });
 
         $('#btnAdd').on('click', function () {
             resetForm();
@@ -203,6 +259,9 @@
                     if (response.status) {
                         $('#id').val(response.data.id);
                         $('#nama').val(response.data.nama);
+                        $('#template_form').val(response.data.template_form || '');
+                        $('#no_form').val(response.data.no_form || '');
+                        $('#header_form').val(response.data.header_form || '');
                         if (response.data.status) {
                             $('#statusAktif').prop('checked', true);
                         } else {

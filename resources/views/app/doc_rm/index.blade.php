@@ -1105,7 +1105,7 @@
                                         </tr>
                                         <tr>
                                             <th>Tahap</th>
-                                            <th style="text-align: center;">Jam</th>
+                                            <th style="text-align: center;">Tanggal / Jam</th>
                                             <th style="text-align: center;">Ttd</th>
                                             <th style="text-align: center;">Jumlah</th>
                                         </tr>
@@ -1261,6 +1261,9 @@
                                     </div>
                                     <div class="fw-bold text-dark">({{ $docData['signatures']['qc_field'] ?: '....................................' }})</div>
                                     <div class="small text-muted">{{ $docData['signatures']['qc_field_role'] ?? 'QC Field' }}</div>
+                                    @if(!empty($docData['signatures']['qc_field_date']))
+                                        <div class="text-muted" style="font-size: 11px;">Tgl: {{ $docData['signatures']['qc_field_date'] }}</div>
+                                    @endif
                                 </div>
                                 <div class="col-4">
                                     <div class="small text-muted mb-1">Dianalisis oleh,</div>
@@ -1271,6 +1274,9 @@
                                     </div>
                                     <div class="fw-bold text-dark">({{ $docData['signatures']['qc_analis'] ?: '....................................' }})</div>
                                     <div class="small text-muted">{{ $docData['signatures']['qc_analis_role'] ?? 'QC Analis' }}</div>
+                                    @if(!empty($docData['signatures']['qc_analis_date']))
+                                        <div class="text-muted" style="font-size: 11px;">Tgl: {{ $docData['signatures']['qc_analis_date'] }}</div>
+                                    @endif
                                 </div>
                                 <div class="col-4">
                                     <div class="small text-muted mb-1">Dicek oleh,</div>
@@ -1281,6 +1287,9 @@
                                     </div>
                                     <div class="fw-bold text-dark">({{ $docData['signatures']['spv'] ?: '....................................' }})</div>
                                     <div class="small text-muted">{{ $docData['signatures']['spv_role'] ?? 'Staff / SPV / MNG QC' }}</div>
+                                    @if(!empty($docData['signatures']['spv_date']))
+                                        <div class="text-muted" style="font-size: 11px;">Tgl: {{ $docData['signatures']['spv_date'] }}</div>
+                                    @endif
                                 </div>
                             </div>
                         </div>

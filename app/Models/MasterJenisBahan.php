@@ -14,6 +14,9 @@ class MasterJenisBahan extends Model
 
     protected $fillable = [
         'nama',
+        'template_form',
+        'no_form',
+        'header_form',
         'status',
     ];
 
