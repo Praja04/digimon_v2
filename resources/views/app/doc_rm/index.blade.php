@@ -1131,12 +1131,6 @@
                                             <td class="cell-center">-</td>
                                         </tr>
                                         <tr>
-                                            <td>Sampling 2 / Re-Sampling</td>
-                                            <td class="cell-center">{{ $docData['serah_terima']['jam_sampling_2'] ?? ($docData['serah_terima']['jam_resampling'] ?? '-') }}</td>
-                                            <td class="cell-center">{{ $docData['serah_terima']['ttd_sampling_2'] ?? ($docData['serah_terima']['ttd_resampling'] ?? '-') }}</td>
-                                            <td class="cell-center">-</td>
-                                        </tr>
-                                        <tr>
                                             <td>Analisa</td>
                                             <td class="cell-center">{{ $docData['serah_terima']['jam_analisa'] ?? '-' }}</td>
                                             <td class="cell-center">{{ $docData['serah_terima']['ttd_analisa'] ?? '-' }}</td>
